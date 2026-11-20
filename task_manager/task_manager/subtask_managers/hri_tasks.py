@@ -181,7 +181,14 @@ def match_hotwords(text: str, hotwords: str, exclude: str = "") -> str:
     Hyphens and punctuation count as spaces so "coca-cola" matches "coca cola", and a hotword
     contained in a longer matched one ("tea" in "iced tea") is not counted twice.
     """
+<<<<<<< HEAD
     words = _words
+=======
+
+    def words(s: str) -> str:
+        return " ".join(re.sub(r"[^\w\s]", " ", s.lower()).split())
+
+>>>>>>> 39e2edf30 (HRI: hotword answers without LLM, stricter extraction prompt)
     said = f" {words(text)} "
     excluded = words(exclude)
     found = {}
