@@ -26,7 +26,13 @@ from tf2_ros import Buffer, TransformListener
 import py_trees
 
 from task_manager.gpsr.bt_builder import build_tree, render_tree_ascii
-from task_manager.gpsr.merger import issued_order_plan, merge, replan_remaining
+from task_manager.gpsr.merger import (
+    _GRIPPER_ACQUIRES,
+    _GRIPPER_RELEASES,
+    issued_order_plan,
+    merge,
+    replan_remaining,
+)
 from task_manager.gpsr.recovery import ExecutionHooks, GripperState, RecoveryPolicy
 from task_manager.gpsr.timeouts import ACTION_TIMEOUTS, GLOBAL_BUDGET_S, timeout_for
 from task_manager.subtask_managers.gpsr_single_tasks import GPSRSingleTask
@@ -41,6 +47,8 @@ from task_manager.utils.subtask_manager import SubtaskManager, Task
 ATTEMPT_LIMIT = 3
 MAX_COMMANDS = 3
 BATCH_SIZE = 3
+# Re-asks per command after a bad parse; then the parse is accepted as is.
+PARSE_RETRIES = 1
 GRASP_MAX_AGE_S = 1.5
 GRASP_VERIFICATION_S = 1.25
 
@@ -66,6 +74,33 @@ def search_command(command, objects: list[object]):
             if callable(method):
                 return method
     return None
+
+
+def parse_problem(status, actions):
+    """Why a parsed command cannot fill a batch slot, or None if it can."""
+    if status != Status.EXECUTION_SUCCESS:
+        return "parser failed"
+    if not actions:
+        return "no actions"
+    holding = moved = False
+    for action in actions:
+        kind = getattr(action, "action", "")
+        if kind == "go_to":
+            if not (getattr(action, "location_to_go", None) or "").strip():
+                return "drives to an empty location"
+            moved = True
+        elif kind in _GRIPPER_ACQUIRES:
+            # Objects are never at the instruction point; this is a dropped leading go_to.
+            if not moved:
+                return "picks before driving anywhere"
+            if holding:
+                return "picks while already holding"
+            holding = True
+        elif kind in _GRIPPER_RELEASES:
+            if not holding:
+                return "releases without a pick"
+            holding = False
+    return "never releases what it picks" if holding else None
 
 
 class GPSRTM(Node):
@@ -96,6 +131,7 @@ class GPSRTM(Node):
         )
         self.running_task = True
         self.current_hear_attempt = 0
+        self.rejected_parses = 0
         self.executed_commands = 0
         # self.commands = get_gpsr_comands("custom")
         self.commands = []
@@ -810,7 +846,11 @@ class GPSRTM(Node):
                 self.subtask_manager.hri.say(
                     "I am planning how to perform your command, please wait a moment", wait=False
                 )
-                s, self.commands = self.subtask_manager.hri.command_interpreter(user_command)
+                try:
+                    s, self.commands = self.subtask_manager.hri.command_interpreter(user_command)
+                except Exception as e:  # noqa: BLE001 — BAML raises on unparseable output
+                    self.get_logger().warning(f"command_interpreter raised: {e}")
+                    s, self.commands = Status.EXECUTION_ERROR, []
 
                 self._trace(
                     "command_parsed",
@@ -821,6 +861,20 @@ class GPSRTM(Node):
                 self.get_logger().info(
                     f"Interpreted command: {user_command} -> {str(self.commands)}"
                 )
+
+                problem = parse_problem(s, self.commands)
+                if problem and self.rejected_parses < PARSE_RETRIES:
+                    # Stay in WAITING_FOR_COMMAND so the operator is asked again.
+                    self.get_logger().warning(f"Rejected parsed command: {problem}")
+                    self.subtask_manager.hri.say(
+                        "I am sorry, I could not plan that command. Please tell me again.",
+                        wait=True,
+                    )
+                    self.rejected_parses += 1
+                    self.current_hear_attempt += 1
+                    self.commands = []
+                    return
+                self.rejected_parses = 0
 
                 if self.interleave_enabled:
                     self.batched_commands.append(CommandListLLM(commands=self.commands))

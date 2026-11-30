@@ -180,11 +180,11 @@ def _decompose(
                 cur_end = True
             if kind in _GRIPPER_RELEASES:
                 cur_end = False
-            if kind in _ESCORT_DESTINATION:
-                dest = getattr(action, _ESCORT_DESTINATION[kind], None)
-                if isinstance(dest, str) and dest.strip():
-                    cur_exit = dest
-                    cur_escorts.append((cur_end, dest))
+            if kind in _ESCORT_DESTINATION and _escort_destination(action) is not None:
+                # An unknown destination is priced as if the robot stayed put.
+                dest = getattr(action, _ESCORT_DESTINATION[kind])
+                cur_exit = dest
+                cur_escorts.append((cur_end, dest))
     flush()
     return segments
 
@@ -219,6 +219,16 @@ def _norm_location(loc: Any) -> Optional[str]:
     return loc or None
 
 
+# A follow without a destination asks the person where to go at run time.
+_NO_DESTINATION = frozenset({"cancelled", "canceled"})
+
+
+def _escort_destination(action: Any) -> Optional[str]:
+    """Normalized place an escort ends at, or None when it is not known in advance."""
+    dest = _norm_location(getattr(action, _ESCORT_DESTINATION[_kind(action)], None))
+    return None if dest in _NO_DESTINATION else dest
+
+
 def _action_effects(action: Any, here: Optional[str]) -> Tuple[set, set, Optional[str]]:
     """``(reads, writes, here_after)`` for one action performed at ``here``."""
     kind = _kind(action)
@@ -229,7 +239,8 @@ def _action_effects(action: Any, here: Optional[str]) -> Tuple[set, set, Optiona
     writes = {(d, None if d == _ATTENTION else here) for d in write_domains}
     here_after = here
     if kind in _ESCORT_DESTINATION:
-        here_after = _norm_location(getattr(action, _ESCORT_DESTINATION[kind], None))
+        # An unknown destination (None) may move people anywhere.
+        here_after = _escort_destination(action)
         writes.add((_PEOPLE, here_after))
     return reads, writes, here_after
 
@@ -579,7 +590,6 @@ def merge(
     greedy: bool = False,
     interleaved: Optional[bool] = None,
     return_to: Optional[str] = None,
-    scheduler: Optional[Callable[..., List[int]]] = None,
 ) -> InterleavedPlan:
     """Merge N parsed commands into one interleaved plan.
 
@@ -641,8 +651,6 @@ def merge(
 
     has_origin = origin is not None or origin_name is not None
 
-    if scheduler is not None and (greedy or interleaved is not None or return_to is not None):
-        raise ValueError("a custom scheduler cannot be combined with built-in variants")
     if interleaved is not None and greedy:
         raise ValueError("a fixed interleaving bit requires exact scheduling")
 
@@ -682,12 +690,7 @@ def merge(
             raise InfeasibleResidual("residual DP exceeds the state bound")
         schedule = _sequential_schedule(flat_segments)
     else:
-        variant = (
-            dict(greedy=greedy, interleaved=interleaved, return_to=return_to)
-            if scheduler is None
-            else {}
-        )
-        schedule = (scheduler or _optimal_schedule)(
+        schedule = _optimal_schedule(
             flat_segments,
             seg_ids,
             holding_after,
@@ -697,10 +700,10 @@ def merge(
             origin_name,
             holding_penalty,
             navigation_overhead=navigation_overhead,
-            **variant,
+            greedy=greedy,
+            interleaved=interleaved,
+            return_to=return_to,
         )
-        if schedule is None:
-            schedule = _sequential_schedule(flat_segments)
 
     actions = _flatten(schedule, flat_segments, commands, origin_name)
     if initial_holder is not None:
@@ -827,7 +830,8 @@ def _collapse_redundant_go_tos(
 ) -> List[PlanAction]:
     """Drop a leading ``go_to X`` whenever the previous action ended at X
     (``start`` is where the robot is before the first action)."""
-    last_loc: Optional[str] = start
+    # Compare normalized names so "living_room" and "Living Room" are one place.
+    last_loc: Optional[str] = _norm_location(start)
     last_drive = None
     out: List[PlanAction] = []
     for pa in actions:
@@ -835,7 +839,7 @@ def _collapse_redundant_go_tos(
             last_loc = None  # the escort moved the robot
             last_drive = None
         if _kind(pa.action) == "go_to":
-            tgt = getattr(pa.action, "location_to_go", None)
+            tgt = _norm_location(getattr(pa.action, "location_to_go", None))
             if tgt is not None and tgt == last_loc:
                 if pa.navigation_goals and last_drive is not None:
                     prior = out[last_drive]
@@ -843,8 +847,8 @@ def _collapse_redundant_go_tos(
                         prior, navigation_goals=prior.navigation_goals + pa.navigation_goals
                     )
                 continue
-            if tgt is not None:
-                last_loc = tgt
-                last_drive = len(out)
+            # A drive to an unknown target leaves the robot somewhere unknown.
+            last_loc = tgt
+            last_drive = len(out)
         out.append(pa)
     return out

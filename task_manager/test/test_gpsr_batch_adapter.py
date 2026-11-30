@@ -16,6 +16,7 @@ from task_manager.gpsr.recovery import GripperState
 from task_manager.gpsr.status import Status
 from task_manager.gpsr.timeouts import timeout_for
 from task_manager.subtask_managers.gpsr_single_tasks import GPSRSingleTask
+from task_manager.utils.baml_client.types import CommandListLLM
 
 
 def action(kind, cmd, idx, **fields):
@@ -135,6 +136,56 @@ def test_issued_order_reuses_shared_drive_and_preserves_source_indices():
     assert len(plan.fallback) == 3
 
 
+def test_same_place_spelled_differently_is_one_drive():
+    count = SimpleNamespace(action="count")
+    commands = [
+        SimpleNamespace(commands=[SimpleNamespace(action="go_to", location_to_go=name), count])
+        for name in ("living_room", "Living Room")
+    ]
+    plan = issued_order_plan(merge(commands))
+    assert [(a.source_cmd, a.source_idx) for a in plan.actions] == [(0, 0), (0, 1), (1, 1)]
+
+
+# "canceled" sits far away, like a real place query_location might match it to.
+PLACES = {"bedroom": (1, 0), "kitchen": (6, 0), "bookshelf": (10, 0), "canceled": (-20, 0)}
+
+
+def _at(place, *kinds):
+    steps = [SimpleNamespace(action="go_to", location_to_go=place)]
+    return SimpleNamespace(commands=steps + [SimpleNamespace(action=kind) for kind in kinds])
+
+
+def _open_follow(destination):
+    command = _at("bedroom", "find_person", "follow_person_until")
+    command.commands[-1].destination = destination
+    return command
+
+
+def _order(commands):
+    plan = merge(commands, locator=PLACES.get, origin=(0, 0))
+    return [(a.source_cmd, a.action.action) for a in plan.actions if a.action.action != "go_to"]
+
+
+@pytest.mark.parametrize("destination", ["canceled", "cancelled"])
+def test_open_follow_is_priced_from_where_it_starts(destination):
+    # Kitchen first would be cheaper if the follow ended at the "canceled" match.
+    assert _order([_open_follow(destination), _at("kitchen", "get_visual_info")]) == [
+        (0, "find_person"),
+        (0, "follow_person_until"),
+        (1, "get_visual_info"),
+    ]
+
+
+@pytest.mark.parametrize("destination", ["canceled", "cancelled"])
+def test_open_follow_waits_for_an_earlier_people_count(destination):
+    # Following first is shorter, but the guided person could end up in the count.
+    assert _order([_at("bookshelf", "count"), _open_follow(destination)]) == [
+        (0, "count"),
+        (1, "find_person"),
+        (1, "follow_person_until"),
+    ]
+
+
 def test_plan_only_does_not_build_or_dispatch_the_tree(monkeypatch):
     build_tree = Mock(side_effect=AssertionError("plan-only must not build the execution tree"))
     monkeypatch.setattr(gpsr_task_manager, "build_tree", build_tree)
@@ -162,3 +213,108 @@ def test_plan_only_does_not_build_or_dispatch_the_tree(monkeypatch):
     )
     assert GPSRTM._execute_interleaved_batch(node) is False
     build_tree.assert_not_called()
+
+
+def _parsed(*actions):
+    return CommandListLLM.model_validate({"commands": list(actions)}).commands
+
+
+def _intake_node(parse, rejected_parses=0):
+    """Node with two commands batched, about to hear the third."""
+    hri = Mock()
+    hri.ask_and_confirm.return_value = Status.EXECUTION_SUCCESS, "the command"
+    hri.check_coherence.return_value = True
+    hri.command_interpreter.side_effect = parse
+    question = CommandListLLM(commands=_parsed({"action": "answer_question"}))
+    return SimpleNamespace(
+        current_state=GPSRTM.TaskStates.WAITING_FOR_COMMAND,
+        _track_state_change=Mock(),
+        _trace=Mock(),
+        _publish_command_index=Mock(),
+        plan_only=False,
+        test_mode=False,
+        interleave_enabled=True,
+        batch_size=3,
+        executed_commands=0,
+        current_hear_attempt=0,
+        rejected_parses=rejected_parses,
+        batched_commands=[question, question],
+        subtask_manager=SimpleNamespace(hri=hri, manipulation=Mock()),
+        get_logger=Mock(),
+    )
+
+
+@pytest.mark.parametrize(
+    "actions",
+    [
+        pytest.param([{"action": "answer_question"}], id="question"),
+        pytest.param(
+            [
+                {"action": "go_to", "location_to_go": "kitchen"},
+                {"action": "pick_object", "object_to_pick": "apple"},
+                {"action": "go_to", "location_to_go": "start_location"},
+                {"action": "give_object"},
+            ],
+            id="delivery",
+        ),
+    ],
+)
+def test_valid_third_command_closes_the_batch(actions):
+    node = _intake_node(lambda _: (Status.EXECUTION_SUCCESS, _parsed(*actions)))
+    GPSRTM.run(node)
+    assert len(node.batched_commands) == 3
+    assert node.current_state == GPSRTM.TaskStates.PLAN_AND_EXECUTE_BATCH
+
+
+BAD_PARSES = [
+    pytest.param(lambda _: (Status.EXECUTION_SUCCESS, []), id="empty"),
+    pytest.param(lambda _: (Status.EXECUTION_ERROR, []), id="parser-error"),
+    pytest.param(RuntimeError("unparseable"), id="parser-raises"),
+    pytest.param(
+        lambda _: (
+            Status.EXECUTION_SUCCESS,
+            _parsed({"action": "pick_object", "object_to_pick": "apple"}),
+        ),
+        id="pick-never-released",
+    ),
+    pytest.param(
+        lambda _: (Status.EXECUTION_SUCCESS, _parsed({"action": "give_object"})),
+        id="release-without-pick",
+    ),
+    pytest.param(
+        lambda _: (
+            Status.EXECUTION_SUCCESS,
+            _parsed(
+                {"action": "pick_object", "object_to_pick": "apple"},
+                {"action": "go_to", "location_to_go": "start_location"},
+                {"action": "give_object"},
+            ),
+        ),
+        id="pick-before-any-drive",
+    ),
+    pytest.param(
+        lambda _: (
+            Status.EXECUTION_SUCCESS,
+            _parsed({"action": "go_to", "location_to_go": " "}, {"action": "answer_question"}),
+        ),
+        id="empty-location",
+    ),
+]
+
+
+@pytest.mark.parametrize("parse", BAD_PARSES)
+def test_first_bad_parse_is_asked_again(parse):
+    node = _intake_node(parse)
+    GPSRTM.run(node)
+    assert len(node.batched_commands) == 2
+    assert node.rejected_parses == 1
+    assert node.current_state == GPSRTM.TaskStates.WAITING_FOR_COMMAND
+
+
+@pytest.mark.parametrize("parse", BAD_PARSES)
+def test_second_bad_parse_is_accepted_so_the_batch_still_runs(parse):
+    node = _intake_node(parse, rejected_parses=1)
+    GPSRTM.run(node)
+    assert len(node.batched_commands) == 3
+    assert node.rejected_parses == 0
+    assert node.current_state == GPSRTM.TaskStates.PLAN_AND_EXECUTE_BATCH

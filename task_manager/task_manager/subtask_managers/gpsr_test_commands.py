@@ -96,6 +96,7 @@ GPSR_COMMANDS = [
         "structured_cmd": [
             {"action": "go_to", "location_to_go": "sofa"},
             {"action": "pick_object", "object_to_pick": "cleanser"},
+            {"action": "go_to", "location_to_go": "start_location"},
             {"action": "give_object"},
         ],
     },
