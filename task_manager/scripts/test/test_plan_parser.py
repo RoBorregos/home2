@@ -42,6 +42,7 @@ TEST_CASES = [
         "cmds": [
             GoTo(action="go_to", location_to_go="sofa"),
             PickObject(action="pick_object", object_to_pick="cleanser"),
+            GoTo(action="go_to", location_to_go="start_location"),
             GiveObject(action="give_object"),
         ],
     },
