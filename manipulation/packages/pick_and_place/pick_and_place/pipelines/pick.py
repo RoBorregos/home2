@@ -179,7 +179,9 @@ def _pick(
     arm.snapshot_scene()
 
     outcome = None
-    for grasp_set in _grasp_sets(arm, perception, perceived, request, strategy):
+    for grasp_set in _grasp_sets(
+        arm, perception, perceived, request, strategy, strategy_key
+    ):
         outcome = _run_strategy(arm, strategy, grasp_set)
         if outcome is not None:
             break
@@ -437,7 +439,12 @@ def _cluster_height(cluster) -> Optional[float]:
 
 
 def _grasp_sets(
-    arm, perception, perceived: Perceived, request: PickRequest, strategy
+    arm,
+    perception,
+    perceived: Perceived,
+    request: PickRequest,
+    strategy,
+    strategy_key: str,
 ) -> Iterator[GraspSet]:
     """Yield batches of candidates, best source first.
 
