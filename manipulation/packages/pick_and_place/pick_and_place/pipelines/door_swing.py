@@ -16,6 +16,7 @@ DOOR_WIDTH = 0.80  # m, leaf width
 LEVER_PIVOT_INSET = 0.07  # m from the latch edge to the lever pivot
 # The lever tip points at the hinge; "right" as seen from the robot
 HINGE_SIDE = "right"
+HINGE_SIDES = ("left", "right")
 SWING_ANGLE = 75.0  # deg the base turns
 SWING_RATE = 0.12  # rad/s
 RAMP_TIME = 1.0  # s to reach SWING_RATE

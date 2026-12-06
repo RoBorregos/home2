@@ -1662,14 +1662,17 @@ def test_pull_keeps_the_handle_near_its_arc():
     assert door_pipeline.pull_distance(0.0) == door_pipeline.FALLBACK_PULL
 
 
-def test_lever_is_pressed_straight_down_when_joint5_cannot():
+# The lever's pivot is left of the grasp on a right-hinged door, so it rolls the other way on a left one.
+@pytest.mark.parametrize("side, roll", [("right", "+40"), ("left", "-40")])
+def test_lever_is_pressed_straight_down_when_joint5_cannot(side, roll):
     # Every link at one pose: joint 5 cannot move the fingertips.
     arm = FakeArm(link_pose=make_pose())
-    assert door_pipeline.press_lever(arm) is not None
+    assert door_pipeline.press_lever(arm, side) is not None
     direction, distance, _ = arm.approaches[-1]
     assert list(direction) == [0.0, 0.0, -1.0]
     assert distance == door_pipeline.LEVER_DROP
     assert "force_guarded_descent" not in arm.calls
+    assert f"rolled {roll} deg" in arm.logger.info_messages[-1]
 
 
 def test_open_door_measures_the_handle_then_hands_it_to_the_pick(monkeypatch):
@@ -1682,7 +1685,8 @@ def test_open_door_measures_the_handle_then_hands_it_to_the_pick(monkeypatch):
         base=None,
         door_width=None,
         swing_mode=None,
-        perception=None: picked.append(handle) or False,
+        perception=None,
+        side=None: picked.append(handle) or False,
     )
     arm, perception = FakeArm(), FakePerception(door_handle=_door_handle())
     assert door_pipeline.execute(arm, perception) is False
@@ -1969,14 +1973,15 @@ def test_door_swing_stops_when_the_arm_strains(monkeypatch):
 )
 # A swing up to 5 deg short of the crack still counts as cracked.
 @pytest.mark.parametrize("short, cracked", [(4.0, True), (6.0, False)])
+@pytest.mark.parametrize("side", ["right", "left"])
 def test_door_pull_cracks_with_the_base_then_backs_off(
-    monkeypatch, mode, module, name, short, cracked
+    monkeypatch, mode, module, name, short, cracked, side
 ):
     swings, pushes = [], []
     monkeypatch.setattr(
         module,
         name,
-        lambda arm, base, hinge, **kwargs: swings.append((hinge, kwargs["angle"]))
+        lambda arm, base, hinge, **kwargs: swings.append((hinge, kwargs))
         or kwargs["angle"] - short,
     )
     monkeypatch.setattr(
@@ -1995,16 +2000,23 @@ def test_door_pull_cracks_with_the_base_then_backs_off(
         length=0.12,
         standoff=0.043,
     )
-    result = door_pipeline.pick_handle(arm, handle, FakeBase(), swing_mode=mode)
+    result = door_pipeline.pick_handle(
+        arm, handle, FakeBase(), swing_mode=mode, side=side
+    )
     assert result is cracked
     # The 150 mm pull opened 12.9 deg of the 30 deg crack (0.671 m from the hinge)
     assert len(swings) == 1 and swings[0][0].header.frame_id == "odom"
-    assert swings[0][1] == pytest.approx(17.1, abs=0.1)
+    assert swings[0][1]["angle"] == pytest.approx(17.1, abs=0.1)
+    # The hinge on the robot's right is at -y; the base turns the side's way about it
+    hinge = swings[0][0].point
+    assert np.sign(hinge.y - 0.23) == (-1.0 if side == "right" else 1.0)
+    assert swings[0][1]["side"] == side
     retreat = [a for a in arm.approaches if a[1] == door_pipeline.RETREAT_DISTANCE]
     assert len(retreat) == 1 and list(retreat[0][0]) == [0.0, 1.0, 0.0]
     # Cracked: pushed open from the door angle reached
     angles = [door_pipeline.CRACK_ANGLE - short] if cracked else []
     assert [push[6] for push in pushes] == pytest.approx(angles)
+    assert all(push[8] == side for push in pushes)
 
 
 # Depth after each sweep: 80 deg counts as open, short sweeps once more, unseen goes by odometry.
@@ -2016,8 +2028,9 @@ def test_door_pull_cracks_with_the_base_then_backs_off(
         ([None], [60.0], True),
     ],
 )
+@pytest.mark.parametrize("side", ["right", "left"])
 def test_door_push_open_sweeps_from_behind_then_checks_it_with_depth(
-    monkeypatch, seen, sweeps, opened
+    monkeypatch, seen, sweeps, opened, side
 ):
     asked = []
     monkeypatch.setattr(
@@ -2032,7 +2045,9 @@ def test_door_push_open_sweeps_from_behind_then_checks_it_with_depth(
         length=0.12,
         standoff=0.043,
     )
-    hinge, closed = door_swing.hinge_point(handle), np.array([0.0, 1.0])
+    # The robot faces +x: a right hinge is at -y, its leaf runs +y to the latch
+    hinge = door_swing.hinge_point(handle, side)
+    closed = np.array([0.0, 1.0 if side == "right" else -1.0])
     arm, base = FakeArm(), FakeBase()
     perception = FakePerception(door_angles=seen)
     pushed = door_pipeline.push_open(
@@ -2044,11 +2059,12 @@ def test_door_push_open_sweeps_from_behind_then_checks_it_with_depth(
         door_swing.DOOR_WIDTH,
         30.0,
         perception,
+        side,
     )
     assert pushed is opened
     assert asked == pytest.approx(sweeps)
     # The base goes round the free edge to the push stance, out of the leaf's sweep
-    stance = door_swing.push_stance(hinge, closed, door_swing.DOOR_WIDTH, 30.0)
+    stance = door_swing.push_stance(hinge, closed, door_swing.DOOR_WIDTH, 30.0, side)
     assert any(np.allclose(move, stance) for move in base.moves)
     # The closed gripper slides in behind the leaf, closes in on it, backs off and slides out
     (slide, length, _), backoff, out = arm.approaches[:3]
@@ -2062,7 +2078,7 @@ def test_door_push_open_sweeps_from_behind_then_checks_it_with_depth(
     )
     assert out[0] == pytest.approx(-slide) and out[1] == pytest.approx(length)
     # Then the camera looks at the leaf from in front of the doorway, and the arm tucks
-    view = door_swing.doorway_view(hinge, closed, door_swing.DOOR_WIDTH)
+    view = door_swing.doorway_view(hinge, closed, door_swing.DOOR_WIDTH, side)
     assert any(np.allclose(move, view) for move in base.moves)
     assert "door_handle_stare" in arm.named_positions
     assert arm.named_positions[-1] == "nav_pose"
@@ -2138,7 +2154,8 @@ def test_door_lines_the_base_up_then_measures_the_handle_again(monkeypatch):
         base=None,
         door_width=None,
         swing_mode=None,
-        perception=None: picked.append(handle) or False,
+        perception=None,
+        side=None: picked.append(handle) or False,
     )
     monkeypatch.setattr(door_pipeline.time, "sleep", lambda s: None)
     perception = FakePerception(door_handle=_door_handle())
