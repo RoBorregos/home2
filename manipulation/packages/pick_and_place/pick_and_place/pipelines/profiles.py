@@ -54,11 +54,43 @@ class ForceGuardProfile:
     hard_ceiling: float  # N
     # m along the drive where it ends without contact, on the TCP (min_contact_descent too); None keeps the clock (elapsed x speed, counts start-up lag)
     max_descent: Optional[float] = None
+    # mm/s, used until fast_until; 0 disables the fast phase.
+    fast_descent_speed: float = 0.0
+    # m; depth at which descent_speed is fully reached. 0 => min_contact_descent.
+    fast_until: float = 0.0
+    # m; distance before fast_until over which speed ramps down smoothly.
+    ramp_distance: float = 0.0
 
     def validate(self, profile_name: str) -> None:
         _require_positive(
             self.descent_speed, f"{profile_name}.force_guard.descent_speed"
         )
+        if self.fast_descent_speed < 0.0:
+            raise ProfileError(
+                f"{profile_name}.force_guard.fast_descent_speed must be >= 0, "
+                f"got {self.fast_descent_speed}"
+            )
+        if self.fast_descent_speed and self.fast_descent_speed <= self.descent_speed:
+            raise ProfileError(
+                f"{profile_name}.force_guard.fast_descent_speed "
+                f"({self.fast_descent_speed}) must be greater than descent_speed "
+                f"({self.descent_speed}), otherwise there's no point"
+            )
+        if self.fast_until < 0.0:
+            raise ProfileError(
+                f"{profile_name}.force_guard.fast_until must be >= 0, "
+                f"got {self.fast_until}"
+            )
+        if self.ramp_distance < 0.0:
+            raise ProfileError(
+                f"{profile_name}.force_guard.ramp_distance must be >= 0, "
+                f"got {self.ramp_distance}"
+            )
+        if self.ramp_distance > (self.fast_until or self.min_contact_descent):
+            raise ProfileError(
+                f"{profile_name}.force_guard.ramp_distance "
+                f"({self.ramp_distance}) must not exceed fast_until"
+            )
         _require_positive(self.timeout, f"{profile_name}.force_guard.timeout")
         _require_positive(self.jump_window, f"{profile_name}.force_guard.jump_window")
         _require_positive(self.jump_trip, f"{profile_name}.force_guard.jump_trip")
@@ -97,6 +129,50 @@ class ForceGuardProfile:
 
 
 @dataclass(frozen=True)
+class ShelfProfile:
+    """Shelf numbers, in m and deg: the frontal grasp into a compartment and the way
+    out, facing a level, the place inside the board and how far the base may move.
+
+    Fingertip heights are in the base frame: GPD's tilted grasps do not fit a compartment.
+    """
+
+    board_clearance: float  # fingertips this far above the board
+    ceiling_clearance: float  # ...and this far under the ceiling
+    top_margin: float  # never above the object's top minus this
+    z_steps: Tuple[float, ...]  # heights tried around the object's middle
+    width_margin: float  # the object must fit the open gripper with this to spare
+    max_half_depth: float
+    past_center: float  # the finger pads sit behind the fingertip point
+    pitches: Tuple[float, ...]  # tilt down from horizontal, in order
+    open_top_pitches: Tuple[float, ...]  # also tried with nothing above
+    exit_lift: float  # straight MoveIt path up off the board...
+    exit_retreat: float  # ...then back out along the way in
+    view_distance: float  # facing a level for a pick: camera past the board front...
+    view_height: float  # ...this high above the board, looking at its centre...
+    view_max_reach: float  # ...this far from the centre when farther from the base
+    place_view_height: float  # facing a level for a place: camera above the board
+    place_front_margin: float  # the released object's centre this far inside the board
+    place_back_margin: float
+    place_side_margin: float
+    max_base_shift: float  # the base may move this far before the scan is stale...
+    max_base_turn: float  # ...or turn this much (deg)
+
+    def validate(self, profile_name: str) -> None:
+        for key in (
+            "board_clearance",
+            "ceiling_clearance",
+            "exit_lift",
+            "exit_retreat",
+            "view_distance",
+            "max_base_shift",
+            "max_base_turn",
+        ):
+            _require_positive(getattr(self, key), f"{profile_name}.shelf.{key}")
+        if not self.pitches:
+            raise ProfileError(f"{profile_name}.shelf.pitches must not be empty")
+
+
+@dataclass(frozen=True)
 class PickProfile:
     """Everything that varies between pick behaviors."""
 
@@ -120,6 +196,7 @@ class PickProfile:
     force_guard: Optional[ForceGuardProfile] = None
     fallback_to_gpd: bool = False
     max_drive_joint_speed: Optional[float] = None
+    shelf: Optional[ShelfProfile] = None
 
     @property
     def effective_descent_distance(self) -> float:
@@ -176,6 +253,8 @@ class PickProfile:
 
         if self.strategy == STRATEGY_CARTESIAN and self.force_guard is not None:
             self.force_guard.validate(self.name)
+        if self.shelf is not None:
+            self.shelf.validate(self.name)
 
         if self.strategy == STRATEGY_FORCE_GUARDED:
             if self.force_guard is None:
@@ -200,6 +279,12 @@ class PickProfile:
                     f"{self.name}: force_guard.min_contact_descent "
                     f"({self.force_guard.min_contact_descent} m) exceeds pre_grasp_height "
                     f"({self.pre_grasp_height} m), so contact could never be honored"
+                )
+            if self.force_guard.fast_until > self.pre_grasp_height:
+                raise ProfileError(
+                    f"{self.name}: force_guard.fast_until "
+                    f"({self.force_guard.fast_until} m) exceeds pre_grasp_height "
+                    f"({self.pre_grasp_height} m)"
                 )
 
 
