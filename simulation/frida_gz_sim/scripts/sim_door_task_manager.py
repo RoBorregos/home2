@@ -2,7 +2,8 @@
 """Sim door task manager: drive to the door, open it with OPEN_DOOR, drive through it.
 
 Uses the real NavigationTasks and the manipulation action, and scores from ground truth:
-the door hinge angle and the robot's Gazebo pose on the far side of the wall.
+the door hinge angle, how near the base came to the leaf and the robot's Gazebo pose on the far side of the wall.
+With nav false (run.sh --door, no nav2) it only opens the door from where the robot stands.
 """
 
 import math
@@ -16,6 +17,7 @@ from frida_interfaces.msg import ManipulationTask
 from rclpy.action import ActionClient
 from rclpy.node import Node
 from sensor_msgs.msg import JointState
+from std_msgs.msg import Float32
 from sim_nav_task_manager import gazebo_pose
 from task_manager.subtask_managers.nav_tasks import NavigationTasks
 from task_manager.utils.status import Status
@@ -24,7 +26,7 @@ from task_manager.utils.task import Task
 MANIPULATION_ACTION_SERVER = "/manipulation/manipulation_action_server"
 # The door wall is the world plane x = 0; the robot starts at x > 0
 THROUGH_X = -0.5
-OPEN_ANGLE = 70.0  # deg the door must reach to count as open
+OPEN_ANGLE = 80.0  # deg the door must reach to count as open
 
 
 class SimDoorTM(Node):
@@ -34,7 +36,9 @@ class SimDoorTM(Node):
         self.after = self.declare_parameter("after", "door/beyond_door").value.split(
             "/"
         )
-        self.navigation = NavigationTasks(self, task=Task.DEBUG)
+        self.nav = self.declare_parameter("nav", True).value
+        if self.nav:
+            self.navigation = NavigationTasks(self, task=Task.DEBUG)
         self.manipulation = ActionClient(
             self, ManipulationAction, MANIPULATION_ACTION_SERVER
         )
@@ -44,6 +48,13 @@ class SimDoorTM(Node):
             JointState,
             "/sim/door/joint_states",
             lambda msg: setattr(self, "hinge", max(self.hinge, msg.position[0])),
+            10,
+        )
+        self.clearance = math.inf
+        self.create_subscription(
+            Float32,
+            "/sim/door/base_clearance",
+            lambda msg: setattr(self, "clearance", min(self.clearance, msg.data)),
             10,
         )
 
@@ -95,26 +106,43 @@ class SimDoorTM(Node):
             ("tuck the arm", self.tuck_arm),
             ("drive through", lambda: self.drive(*self.after)),
         ]
+        if not self.nav:
+            steps = steps[1:2]
+        # Timed on sim time (use_sim_time), which starts with the first /clock
+        while self.get_clock().now().nanoseconds == 0:
+            rclpy.spin_once(self, timeout_sec=0.1)
+        took = {}
         for name, step in steps:
-            start = time.time()
+            start = self.get_clock().now()
             ok = step()
+            took[name] = (self.get_clock().now() - start).nanoseconds / 1e9
             self.get_logger().info(
-                f"{name}: {'ok' if ok else 'FAILED'} in {time.time() - start:.0f}s"
+                f"{name}: {'ok' if ok else 'FAILED'} in {took[name]:.0f}s (sim time)"
             )
             if not ok:
                 break
+        rclpy.spin_once(self, timeout_sec=0.5)
         pose = gazebo_pose()
-        through = pose is not None and pose[0] < THROUGH_X
-        opened = math.degrees(self.hinge) >= OPEN_ANGLE
+        through = not self.nav or (pose is not None and pose[0] < THROUGH_X)
+        angle = math.degrees(self.hinge)
+        opened = angle >= OPEN_ANGLE
+        clear = self.clearance > 0.0
         self.get_logger().info("===== SIM DOOR REPORT =====")
         self.get_logger().info(
-            f"  door opened to {math.degrees(self.hinge):.0f} deg: {'ok' if opened else 'no'}"
+            f"  door opened to {angle:.0f} deg: {'ok' if opened else 'no'}"
         )
         self.get_logger().info(
-            f"  robot through the door: {'ok' if through else 'no'} (pose {pose})"
+            f"  base kept {self.clearance * 1000:.0f} mm off the leaf: {'ok' if clear else 'no'}"
         )
+        if self.nav:
+            self.get_logger().info(
+                f"  robot through the door: {'ok' if through else 'no'} (pose {pose})"
+            )
+        # One line for run.sh --door-suite
         self.get_logger().info(
-            f"  RESULT {'success' if opened and through else 'failure'}"
+            f"  RESULT {'success' if ok and opened and clear and through else 'failure'}"
+            f" angle {angle:.0f} open_door {took.get('open the door', 0.0):.0f}s"
+            f" clearance {self.clearance * 1000:.0f}mm"
         )
 
 

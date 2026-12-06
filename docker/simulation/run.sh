@@ -28,6 +28,7 @@ for arg in "${ARGS[@]}"; do
     --all) AREA=all ;;
     --door) AREA=door ;;
     --door-nav) AREA=door_nav ;;
+    --door-suite) AREA=door; RVIZ_VIEW=false ;;
     --headless) GUI=false ;;
     --no-rviz) RVIZ_VIEW=false ;;
     --moveit-rviz) MOVEIT_RVIZ=true ;;
@@ -46,6 +47,9 @@ Tasks:
   --door           Start the manipulation stack on the mobile base in front of a pull door
   --door-nav       The door world with the manipulation and navigation stacks (door_house map)
   --door-tm        Drive to the door, open it and drive through (needs --door-nav)
+  --door-suite     Open every door width and hinge side with random odometry drift, the sim
+                   restarted per run (env DOOR_WIDTHS, DOOR_SIDES, DOOR_RUNS); --door takes
+                   DOOR_WIDTH and DOOR_HINGE. Summary in docker/simulation/logs/door_suite.txt
   --task <name>    Run a real task manager on a seeded rulebook scenario and score it
                    (ppc; flags: --seed N, --gui). Report in docker/simulation/logs/runs/
   --scenario <f>   Replay a saved scenario.json
@@ -73,6 +77,8 @@ Examples:
   ./run.sh simulation --nav-tm
   ./run.sh simulation --manip --headless --no-rviz
   ./run.sh simulation --task ppc --seed 3
+  DOOR_WIDTH=0.9 DOOR_HINGE=left ./run.sh simulation --door
+  ./run.sh simulation --door-suite --headless
 USAGE
 }
 
@@ -159,6 +165,7 @@ sim_args() {
     door|door_nav)
       # Facing the door, the lever ahead of the arm
       echo "gui:=$GUI world:=door_house.sdf mobile_base:=true grasp_assist:=false door:=true odom_drift:=true" \
+           "door_width:=$DOOR_WIDTH door_hinge_side:=$DOOR_HINGE" \
            "spawn_x:=$DOOR_X spawn_y:=$DOOR_Y spawn_z:=0.02 spawn_yaw:=$DOOR_YAW" ;;
     all)
       # Both stacks on one machine: half the camera rate so nav2 keeps its control loop
@@ -167,9 +174,18 @@ sim_args() {
   esac
 }
 
+# The door leaf (m, frida_gz_sim/door.py) and its hinge side seen from the robot facing it
+DOOR_WIDTH=${DOOR_WIDTH:-0.794}
+DOOR_HINGE=${DOOR_HINGE:-right}
+
+# The lever 8 cm outside the robot's middle, wherever the width and hinge side put it
+door_spawn_y() {
+  awk -v w="$DOOR_WIDTH" -v s="$([ "$DOOR_HINGE" = right ] && echo 1 || echo -1)" 'BEGIN { printf "%.3f", s * (0.147 - w / 2) }'
+}
+
 # The door_house map is built from this spawn pose (mapper_params_door.yaml)
 DOOR_X=${DOOR_SPAWN_X:-0.75}
-DOOR_Y=${DOOR_SPAWN_Y:--0.25}
+DOOR_Y=${DOOR_SPAWN_Y:-$(door_spawn_y)}
 DOOR_YAW=${DOOR_SPAWN_YAW:-3.1416}
 
 start_all() {
@@ -203,6 +219,10 @@ start_all() {
     nav) wait_for_logs "navigation:Finished Setup, Starting monitoring" ;;
     all) wait_for_logs "manipulation:Manipulation core started" "vision:Loaded models" "navigation:Finished Setup, Starting monitoring" ;;
   esac
+  # The pipeline's hinge side matches the generated door
+  if [ "$AREA" = door ] || [ "$AREA" = door_nav ]; then
+    in_container "ros2 param set /manipulation_core door_hinge_side $DOOR_HINGE"
+  fi
   # RViz needs the planning scene, so it starts once move_group is up
   if [ "$RVIZ_VIEW" = true ]; then
     start_rviz
@@ -215,6 +235,28 @@ start_rviz() {
   local config=sim.rviz
   [ "$AREA" = nav ] && config=sim_nav.rviz
   in_background rviz "ros2 launch frida_gz_sim sim_rviz.launch.py config:=$config"
+}
+
+door_suite() {
+  local summary=logs/door_suite.txt drift result run
+  : > "$summary"
+  for DOOR_WIDTH in ${DOOR_WIDTHS:-0.75 0.80 0.85 0.90}; do
+    for DOOR_HINGE in ${DOOR_SIDES:-left right}; do
+      for run in $(seq "${DOOR_RUNS:-1}"); do
+        DOOR_Y=${DOOR_SPAWN_Y:-$(door_spawn_y)}
+        # Odometry scale, yaw per metre and yaw per radian turned, drawn as the DoorWorld tests draw them
+        drift=$(awk -v seed="$RANDOM" 'BEGIN { srand(seed); printf "%.3f %.3f %.3f", 0.06 * rand() - 0.03, 0.04 * rand() - 0.02, 0.06 * rand() - 0.03 }')
+        read -r scale per_m per_rad <<< "$drift"
+        # A stack that times out still gets its run, which then fails, so the suite goes on
+        start_all || true
+        in_container "ros2 param set /odom_drift scale $scale && ros2 param set /odom_drift yaw_per_m $per_m && ros2 param set /odom_drift yaw_per_rad $per_rad" >/dev/null || true
+        result=$(in_container "ros2 run frida_gz_sim sim_door_task_manager.py --ros-args -p nav:=false -p use_sim_time:=true" 2>&1 | tr -d '\r' | grep -o 'RESULT.*' | tail -1)
+        echo "width $DOOR_WIDTH hinge $DOOR_HINGE drift $drift: ${result:-RESULT failure (no report)}" | tee -a "$summary"
+      done
+    done
+  done
+  kill_sim
+  echo "$(grep -c 'RESULT success' "$summary")/$(wc -l < "$summary") runs passed (docker/simulation/$summary)"
 }
 
 kill_sim() {
@@ -244,7 +286,8 @@ fi
 
 case $TASK in
   --manip|--nav|--all|--door|--door-nav) start_all ;;
-  --door-tm) in_container "ros2 run frida_gz_sim sim_door_task_manager.py" ;;
+  --door-tm) in_container "ros2 run frida_gz_sim sim_door_task_manager.py --ros-args -p use_sim_time:=true" ;;
+  --door-suite) door_suite ;;
   --task|--scenario)
     kill_sim
     in_container "ros2 run frida_task_sim run_scenario.py ${HARNESS_ARGS[*]}" ;;

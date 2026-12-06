@@ -110,14 +110,14 @@
     <model name="walls">
       <static>true</static>
       <link name="link">
-      <collision name="door_wall_left"><pose>-0.06 -1.7275 1.2 0 0 0</pose><geometry><box><size>0.12 2.545 2.4</size></box></geometry></collision>
-      <visual name="door_wall_left"><pose>-0.06 -1.7275 1.2 0 0 0</pose><geometry><box><size>0.12 2.545 2.4</size></box></geometry>
+      <collision name="door_wall_left"><pose>-0.06 -1.775 1.2 0 0 0</pose><geometry><box><size>0.12 2.45 2.4</size></box></geometry></collision>
+      <visual name="door_wall_left"><pose>-0.06 -1.775 1.2 0 0 0</pose><geometry><box><size>0.12 2.45 2.4</size></box></geometry>
         <material><ambient>0.85 0.85 0.82 1</ambient><diffuse>0.9 0.9 0.87 1</diffuse></material></visual>
-      <collision name="door_wall_right"><pose>-0.06 1.7275 1.2 0 0 0</pose><geometry><box><size>0.12 2.545 2.4</size></box></geometry></collision>
-      <visual name="door_wall_right"><pose>-0.06 1.7275 1.2 0 0 0</pose><geometry><box><size>0.12 2.545 2.4</size></box></geometry>
+      <collision name="door_wall_right"><pose>-0.06 1.775 1.2 0 0 0</pose><geometry><box><size>0.12 2.45 2.4</size></box></geometry></collision>
+      <visual name="door_wall_right"><pose>-0.06 1.775 1.2 0 0 0</pose><geometry><box><size>0.12 2.45 2.4</size></box></geometry>
         <material><ambient>0.85 0.85 0.82 1</ambient><diffuse>0.9 0.9 0.87 1</diffuse></material></visual>
-      <collision name="door_wall_top"><pose>-0.06 0 2.25 0 0 0</pose><geometry><box><size>0.12 0.91 0.3</size></box></geometry></collision>
-      <visual name="door_wall_top"><pose>-0.06 0 2.25 0 0 0</pose><geometry><box><size>0.12 0.91 0.3</size></box></geometry>
+      <collision name="door_wall_top"><pose>-0.06 0 2.25 0 0 0</pose><geometry><box><size>0.12 1.10 0.3</size></box></geometry></collision>
+      <visual name="door_wall_top"><pose>-0.06 0 2.25 0 0 0</pose><geometry><box><size>0.12 1.10 0.3</size></box></geometry>
         <material><ambient>0.85 0.85 0.82 1</ambient><diffuse>0.9 0.9 0.87 1</diffuse></material></visual>
       <collision name="inside_back"><pose>4.06 0 1.2 0 0 0</pose><geometry><box><size>0.12 6.24 2.4</size></box></geometry></collision>
       <visual name="inside_back"><pose>4.06 0 1.2 0 0 0</pose><geometry><box><size>0.12 6.24 2.4</size></box></geometry>
@@ -140,6 +140,7 @@
       </link>
     </model>
 
+    <!-- sim.launch.py generates office_door (frida_gz_sim/door.py) for its door_width and door_hinge_side; its jambs fill the 1.10 m doorway -->
     <include>
       <name>office_door</name>
       <uri>model://office_door</uri>

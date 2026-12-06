@@ -10,7 +10,10 @@ door joints are position-driven from here:
 - Whatever the grip cannot follow becomes a spring force on the gripper
   (/sim/door/virtual_wrench, base_link), which joint_effort_sim.py adds to the joint efforts;
   past ``lose_distance`` the grip is lost.
-- /sim/door/joint_states and /sim/door/latched are the ground truth for scoring.
+- An unlatched, free leaf is pushed by the fingers from either face (the paddle behind it); against its stop the
+  overlap is the spring force instead.
+- /sim/door/joint_states, /sim/door/latched and /sim/door/base_clearance (m from the base footprint to the leaf)
+  are the ground truth for scoring.
 """
 
 import math
@@ -29,15 +32,18 @@ from gz.transport13 import SubscribeOptions
 from rclpy.node import Node
 from rclpy.time import Time
 from scipy.spatial.transform import Rotation
+from frida_gz_sim import door as door_model
 from sensor_msgs.msg import JointState
-from std_msgs.msg import Bool, String
+from std_msgs.msg import Bool, Float32, String
 
 ROBOT_MODEL = "frida"
 # Finger pads sit this far along the finger link Z from its origin
 PAD_OFFSET = 0.06
-# Door geometry in the model frame (see models/office_door/model.sdf)
-HINGE = np.array([0.0, 0.403, 0.0])
-PIVOT_IN_LEAF = np.array([0.0, -0.733, 1.0])
+# Door geometry in a right door's model frame (frida_gz_sim/door.py); the hinge and pivot follow the width
+LEAF_THICKNESS = 0.04  # m behind the leaf frame's x = 0 face
+PADDLE_RADIUS = 0.03  # m of closed fingers round the pads' middle (description.GRIPPER_BOXES half thickness)
+# nav2's footprint in base_link (door_swing.FOOTPRINT): lowest and highest corner
+FOOTPRINT = (np.array([-0.17, -0.21]), np.array([0.32, 0.21]))
 BAR_X = 0.06  # bar axis off the door face
 BAR_SPAN = (-0.01, 0.12)  # bar along the lever, from the pivot
 LEVER_LIMITS = (-0.75, 0.0)
@@ -56,6 +62,14 @@ class DoorSim(Node):
     def __init__(self):
         super().__init__("door_sim")
         self.world = self.declare_parameter("world", "door_house").value
+        self.width = self.declare_parameter("width", door_model.WIDTH).value
+        side = self.declare_parameter("hinge_side", "right").value
+        # A left door is the right one mirrored in y: points go into the right door's frame, forces come back out
+        self.mirror = np.array([1.0, door_model.sign(side), 1.0])
+        self.hinge_point = np.array([0.0, door_model.hinge_y(self.width), 0.0])
+        self.pivot = np.array(
+            [0.0, door_model.pivot_y(self.width), door_model.PIVOT_HEIGHT]
+        )
         self.unlatch_angle = self.declare_parameter("unlatch_angle", -0.35).value
         self.relatch_angle = self.declare_parameter("relatch_angle", 0.005).value
         self.max_gap = self.declare_parameter("max_gap", 0.03).value
@@ -111,6 +125,9 @@ class DoorSim(Node):
         self.wrench_pub = self.create_publisher(
             WrenchStamped, "/sim/door/virtual_wrench", 10
         )
+        self.clearance_pub = self.create_publisher(
+            Float32, "/sim/door/base_clearance", 10
+        )
         # Same topics as grasp_attach.py, so the gripper bridge reports the grasp and stops squeezing
         self.attached_pub = self.create_publisher(Bool, "/sim/grasp_attached", 10)
         self.object_pub = self.create_publisher(
@@ -160,16 +177,16 @@ class DoorSim(Node):
         return (points[0] + points[1]) / 2.0
 
     def _to_leaf(self, point_door: np.ndarray, hinge: float) -> np.ndarray:
-        return _rot_z(-hinge).apply(point_door - HINGE)
+        return _rot_z(-hinge).apply(point_door - self.hinge_point)
 
     def _nearest_on_bar(self, leaf: np.ndarray, x_range) -> tuple[np.ndarray, float]:
         """Closest admissible grip point (leaf frame) to ``leaf`` and the lever angle it gives."""
-        rel = leaf - PIVOT_IN_LEAF
+        rel = leaf - self.pivot
         angle = float(np.clip(math.atan2(rel[2], rel[1]), *LEVER_LIMITS))
         span = BAR_SPAN if self.grip_along is None else (self.grip_along,) * 2
         along = float(np.clip(math.hypot(rel[1], rel[2]), *span))
         x = float(np.clip(leaf[0], *x_range))
-        point = PIVOT_IN_LEAF + np.array(
+        point = self.pivot + np.array(
             [x, along * math.cos(angle), along * math.sin(angle)]
         )
         return point, angle
@@ -199,7 +216,8 @@ class DoorSim(Node):
         grasp_door = None
         if grasp_base is not None:
             world = self.base_position + self.base_rotation.apply(grasp_base)
-            grasp_door = self.door_rotation.inv().apply(world - self.door_origin)
+            local = self.door_rotation.inv().apply(world - self.door_origin)
+            grasp_door = local * self.mirror
 
         if self._close_at is not None and now >= self._close_at:
             self._close_at = None
@@ -212,7 +230,7 @@ class DoorSim(Node):
                 leaf = self._to_leaf(grasp_door, hinge)
                 if not x_range[0] <= leaf[0] <= x_range[1]:
                     target = float(np.clip(leaf[0], *x_range))
-                    hinge = self._swing_to(grasp_door - HINGE, target, hinge)
+                    hinge = self._swing_to(grasp_door - self.hinge_point, target, hinge)
             leaf = self._to_leaf(grasp_door, hinge)
             # Pads pushed deeper slip once the push beats their friction, then stay there
             slipped = leaf[0] + self.slip_force / self.stiffness
@@ -227,7 +245,7 @@ class DoorSim(Node):
             # Resistance to the swing, along the grip's motion about the hinge
             t_prev, h_prev = self._last_hinge
             rate = (self.hinge - h_prev) / max(now - t_prev, 1e-3)
-            radius_vec = grasp_door - HINGE
+            radius_vec = grasp_door - self.hinge_point
             tangent = np.cross([0.0, 0.0, 1.0], radius_vec)
             force_door = force_door - self.swing_damping * rate * tangent
             # In the lever frame: x off the door face, y along the bar, z across it
@@ -247,10 +265,10 @@ class DoorSim(Node):
                 )
                 force_door = np.zeros(3)
         elif self.grip_depth is None:
-            # Free lever springs back up; a free leaf stays where it was left
+            # Free lever springs back up; a free leaf stays where it was left unless the fingers push it
             self.lever_cmd = 0.0
             if not self.latched:
-                self.hinge_cmd = self.hinge
+                self.hinge_cmd, force_door = self._push(grasp_door)
         self._last_hinge = (now, self.hinge)
 
         self._update_latch(now)
@@ -292,7 +310,7 @@ class DoorSim(Node):
         self.grip_depth = float(leaf[0])
         self.grip_floor = self.grip_depth - self.depth_slack
         if not self.slide:
-            rel = nearest - PIVOT_IN_LEAF
+            rel = nearest - self.pivot
             self.grip_along = float(math.hypot(rel[1], rel[2]))
         self.hinge_cmd = self.hinge
         self.attached_pub.publish(Bool(data=True))
@@ -300,6 +318,46 @@ class DoorSim(Node):
         self.get_logger().info(
             f"Gripping the lever ({gap * 1000:.0f} mm off the bar axis, {self.grip_depth * 1000:.0f} mm off the door)"
         )
+
+    def _push(self, point):
+        """(hinge angle, force on the fingers) of a free leaf the fingers at ``point`` (door frame) push."""
+        if point is None:
+            return self.hinge, np.zeros(3)
+        leaf = self._to_leaf(point, self.hinge)
+        r, t = PADDLE_RADIUS, LEAF_THICKNESS
+        span = -(self.width + door_model.HINGE_INSET) - r <= leaf[1] <= r
+        if not (span and -t - r < leaf[0] < r and 0.0 < point[2] < 2.0):
+            return self.hinge, np.zeros(3)
+        # From behind they open it until its back face touches them; from the front, shut
+        target = -t - r if leaf[0] < -t / 2 else r
+        hinge = self._swing_to(point - self.hinge_point, target, self.hinge)
+        # Against a stop, the overlap left pushes back on the fingers
+        overlap = self._to_leaf(point, hinge)[0] - target
+        return hinge, _rot_z(hinge).apply([-self.stiffness * overlap, 0.0, 0.0])
+
+    def _base_clearance(self):
+        """m from the base footprint to the leaf (<= 0 touching), or None before the robot pose."""
+        if self.base_rotation is None:
+            return None
+        to_door = self.door_rotation.inv()
+        origin = to_door.apply(self.base_position - self.door_origin) * self.mirror
+        ahead = (
+            to_door.apply(self.base_rotation.apply([1.0, 0.0, 0.0])) * self.mirror
+        )[:2]
+        ahead /= np.linalg.norm(ahead)
+        # The footprint is symmetric across, so the mirror's flipped left does not matter
+        left = np.array([-ahead[1], ahead[0]])
+        along = -np.linspace(
+            door_model.HINGE_INSET, self.width + door_model.HINGE_INSET, 21
+        )
+        middle = np.column_stack(
+            [np.full_like(along, -LEAF_THICKNESS / 2), along, 0.0 * along]
+        )
+        rel = (self.hinge_point + _rot_z(self.hinge).apply(middle) - origin)[:, :2]
+        local = np.column_stack([rel @ ahead, rel @ left])
+        low, high = FOOTPRINT
+        outside = np.maximum(np.maximum(low - local, local - high), 0.0)
+        return float(np.linalg.norm(outside, axis=1).min()) - LEAF_THICKNESS / 2
 
     def _release(self, why: str):
         if self.grip_depth is None:
@@ -318,11 +376,15 @@ class DoorSim(Node):
         state.position = [float(self.hinge), float(self.lever)]
         self.joints_pub.publish(state)
         self.latched_pub.publish(Bool(data=self.latched))
+        clearance = self._base_clearance()
+        if clearance is not None:
+            self.clearance_pub.publish(Float32(data=clearance))
         wrench = WrenchStamped()
         wrench.header.stamp = stamp
         wrench.header.frame_id = "base_link"
         if self.base_rotation is not None:
-            force = self.base_rotation.inv().apply(self.door_rotation.apply(force_door))
+            force_world = self.door_rotation.apply(force_door * self.mirror)
+            force = self.base_rotation.inv().apply(force_world)
             wrench.wrench.force.x, wrench.wrench.force.y, wrench.wrench.force.z = map(
                 float, force
             )

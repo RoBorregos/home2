@@ -6,6 +6,7 @@ import tempfile
 
 import yaml
 from ament_index_python.packages import get_package_share_directory
+from frida_gz_sim import door as door_model
 from frida_gz_sim.description import build_robot_description
 from launch import LaunchDescription
 from launch.actions import (
@@ -20,9 +21,23 @@ from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
 
-def _resource_path() -> str:
-    """Model and mesh lookup path for gz (package models plus every package share)."""
+def _door_models(width: float, side: str) -> str:
+    """A model directory holding office_door for this leaf, looked up before the package's models."""
+    root = tempfile.mkdtemp(prefix="frida_door_")
+    os.makedirs(os.path.join(root, "office_door"))
+    for name, text in (
+        ("model.sdf", door_model.model_sdf(width, side)),
+        ("model.config", door_model.model_config()),
+    ):
+        with open(os.path.join(root, "office_door", name), "w") as f:
+            f.write(text)
+    return root
+
+
+def _resource_path(doors: str) -> str:
+    """Model and mesh lookup path for gz (the generated door, package models plus every package share)."""
     paths = [
+        doors,
         os.path.join(get_package_share_directory("frida_gz_sim"), "models"),
         os.path.expanduser("~/.gz/sim_models"),
     ]
@@ -75,6 +90,9 @@ def launch_setup(context, *args, **kwargs):
     grasp_max_gap = float(LaunchConfiguration("grasp_max_gap").perform(context))
     door = LaunchConfiguration("door").perform(context).lower() == "true"
     odom_drift = LaunchConfiguration("odom_drift").perform(context).lower() == "true"
+    door_width = float(LaunchConfiguration("door_width").perform(context))
+    door_side = LaunchConfiguration("door_hinge_side").perform(context)
+    doors = _door_models(door_width, door_side)
 
     robot_description = build_robot_description(
         image_width=width,
@@ -85,7 +103,7 @@ def launch_setup(context, *args, **kwargs):
     )
     sim_time = {"use_sim_time": True}
 
-    env = {"GZ_SIM_RESOURCE_PATH": _resource_path()}
+    env = {"GZ_SIM_RESOURCE_PATH": _resource_path(doors)}
     gazebo = ExecuteProcess(
         cmd=["gz", "sim", "-s", "--headless-rendering", "-r", "-v", "3", world],
         output="screen",
@@ -216,12 +234,19 @@ def launch_setup(context, *args, **kwargs):
         package="frida_gz_sim",
         executable="door_sim.py",
         output="screen",
-        parameters=[sim_time, {"world": os.path.splitext(os.path.basename(world))[0]}],
+        parameters=[
+            sim_time,
+            {
+                "world": os.path.splitext(os.path.basename(world))[0],
+                "width": door_width,
+                "hinge_side": door_side,
+            },
+        ],
     )
 
     return (
         [
-            SetEnvironmentVariable("GZ_SIM_RESOURCE_PATH", _resource_path()),
+            SetEnvironmentVariable("GZ_SIM_RESOURCE_PATH", _resource_path(doors)),
             gazebo,
             *(gazebo_gui if gui else []),
             robot_state_publisher,
@@ -256,6 +281,9 @@ def generate_launch_description():
             DeclareLaunchArgument("lidar_rate", default_value="10"),
             # Latch, lever grip and ground truth for the office_door model
             DeclareLaunchArgument("door", default_value="false"),
+            # The office_door leaf (m) and its hinge side seen from the robot facing it
+            DeclareLaunchArgument("door_width", default_value=str(door_model.WIDTH)),
+            DeclareLaunchArgument("door_hinge_side", default_value="right"),
             # Odometry drift between gz and /odom, set at runtime on the odom_drift node
             DeclareLaunchArgument("odom_drift", default_value="false"),
             # Graspable objects of a generated world (JSON); empty = the pnp_table set
