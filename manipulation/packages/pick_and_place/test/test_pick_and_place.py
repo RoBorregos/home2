@@ -1626,7 +1626,9 @@ def test_door_grasps_keep_the_deepest_finger_off_the_door():
         assert handle.standoff - deepest >= door_pipeline.FINGER_CLEARANCE - 1e-6, label
 
 
-def test_door_pulls_unguarded_after_a_tripped_push():
+# A 0.80 m door's arc allows 163 mm, capped where drive_blocked checked; a 0.50 m door's 121 mm.
+@pytest.mark.parametrize("width, pull", [(0.80, 0.15), (0.50, 0.1214)])
+def test_door_pulls_unguarded_after_a_tripped_push(width, pull):
     arm = FakeArm(
         link_pose=make_pose(),
         contact_results=[
@@ -1635,19 +1637,20 @@ def test_door_pulls_unguarded_after_a_tripped_push():
         ],
     )
     handle = SimpleNamespace(
-        center=make_point(0.58, 0.23, 0.97), standoff=0.043, hinge_distance=0.75
+        center=make_point(0.58, 0.23, 0.97),
+        door_normal=SimpleNamespace(x=-1.0, y=0.0, z=0.0),
+        length=0.108,
+        standoff=0.043,
     )
-    assert door_pipeline.pick_handle(arm, handle) is True
+    assert door_pipeline.pick_handle(arm, handle, door_width=width) is True
     # Only the approach and the push are force guarded.
     assert np.allclose(
         [list(d) for d in arm.guard_directions], [[0, -1, 0], [0, -1, 0]]
     )
     pulls = [a[1] for a in arm.approaches if list(a[0]) == [0.0, 1.0, 0.0]]
     assert pulls == pytest.approx(
-        [
-            door_pipeline.UNLATCH_DISTANCE,
-            door_pipeline.pull_distance(0.75) - door_pipeline.UNLATCH_DISTANCE,
-        ]
+        [door_pipeline.UNLATCH_DISTANCE, pull - door_pipeline.UNLATCH_DISTANCE],
+        abs=1e-4,
     )
     up = [a for a in arm.approaches if list(a[0]) == [0.0, 0.0, 1.0]]
     assert len(up) == 1 and up[0][1] == door_pipeline.LEVER_DROP  # back up once

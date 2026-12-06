@@ -201,8 +201,15 @@ def pick_handle(
     if not opened and latched:
         with arm.phase("pull_door"):
             arm.check_abort()
-            hinge = float(getattr(handle, "hinge_distance", 0.0))
-            pull = pull_distance(hinge)
+            c = handle.center.point
+            # The handle's distance from the hinge, from the door width
+            hinge = float(
+                np.linalg.norm(
+                    door_swing.hinge_point(handle, width=door_width) - [c.x, c.y]
+                )
+            )
+            # No further than drive_blocked checked the pull
+            pull = min(pull_distance(hinge), OPEN_DISTANCE)
             arm.logger.info(
                 f"Door pull: {pull * 1000:.0f} mm straight (hinge {hinge * 1000:.0f} mm away, {HINGE_TOLERANCE * 1000:.0f} mm off the arc)"
             )
