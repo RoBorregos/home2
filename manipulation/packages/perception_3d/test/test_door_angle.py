@@ -56,3 +56,40 @@ def test_leaf_angle_comes_from_its_face_not_the_hinge_guess(angle, hinge_error):
 
 def test_no_leaf_angle_without_a_leaf():
     assert leaf_angle(_scene(30.0, leaf=False), HINGE, CLOSED, WIDTH) is None
+
+
+# Odometry drift turns the shut line the robot remembers; the wall seen beside the doorway does not drift
+@pytest.mark.parametrize("drift", [-6.0, 6.0])
+def test_leaf_angle_is_taken_from_the_wall_not_the_remembered_shut_line(drift):
+    turn = np.radians(drift)
+    c, s = np.cos(turn), np.sin(turn)
+    remembered = np.array(
+        [c * CLOSED[0] - s * CLOSED[1], s * CLOSED[0] + c * CLOSED[1], 0.0]
+    )
+    found, _ = leaf_angle(_scene(60.0), HINGE + [0.03, 0.02, 0.0], remembered, WIDTH)
+    assert found == pytest.approx(60.0, abs=1.5)
+
+
+# A face 30 deg off the remembered shut line (a cabinet beside the door) is not taken for the wall
+def test_leaf_angle_keeps_the_shut_line_when_the_face_beside_is_not_the_wall():
+    turn = np.radians(30.0)
+    cabinet = np.cos(turn) * CLOSED + np.sin(turn) * TOWARD_ROBOT
+    heights = np.arange(0.2, 2.0, 0.02)
+    scene = np.vstack(
+        [
+            _face(
+                HINGE + (WIDTH + 0.15) * CLOSED,
+                cabinet,
+                np.arange(0.0, 0.6, 0.01),
+                heights,
+            ),
+            _face(
+                HINGE + 0.04 * TOWARD_ROBOT,
+                TOWARD_ROBOT,
+                np.arange(0.03, WIDTH, 0.01),
+                heights,
+            ),
+        ]
+    )
+    found, _ = leaf_angle(scene, HINGE, CLOSED, WIDTH)
+    assert found == pytest.approx(90.0, abs=1.5)

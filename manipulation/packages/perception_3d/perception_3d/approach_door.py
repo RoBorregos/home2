@@ -368,6 +368,7 @@ class LeafParams:
         0.10  # past the leaf's width still taken (the hinge is a guess)
     )
     wall_angle: float = 10.0  # deg off the wall plane on either side skipped
+    wall_turn: float = 15.0  # deg the wall seen may turn from ``closed`` (odometry drift), else it is not the wall
     min_points: int = 200
     sample: int = 5000  # points the leaf plane is fitted on
 
@@ -379,7 +380,10 @@ LEAF_PLANE = replace(HandleParams(), max_door_yaw=90.0, plane_tolerance=0.01)
 def leaf_angle(
     points: np.ndarray, hinge, closed, width: float, p: LeafParams = LeafParams()
 ) -> Optional[tuple]:
-    """(deg open from ``closed`` toward the robot at the origin, inliers) of the leaf face near ``hinge`` (base_link), or None."""
+    """(deg open from the shut door's plane toward the robot at the origin, inliers) of the leaf face near ``hinge`` (base_link), or None.
+
+    The shut plane is the wall seen beside the doorway, else ``closed`` (from odometry, so it drifts).
+    """
     flat = points.reshape(-1, 3)
     z = flat[:, 2]
     flat = flat[np.isfinite(flat).all(axis=1) & (z > p.z_min) & (z < p.z_max)]
@@ -409,6 +413,21 @@ def leaf_angle(
     along = _along(normal)[:2]
     if (near[inliers, :2] - hinge[:2]).mean(axis=0) @ along < 0:
         along = -along
+    # The wall past the free edge and behind the hinge: where the shut door's plane is now
+    beside = flat[
+        (np.abs(bearing) < p.wall_angle) & (radius > width + p.edge_margin)
+        | (np.abs(bearing) > 180.0 - p.wall_angle) & (radius > p.hinge_clearance)
+    ]
+    if len(beside) > p.sample:
+        beside = beside[rng.choice(len(beside), p.sample, replace=False)]
+    wall = door_plane(beside, LEAF_PLANE, rng)
+    seen = None if wall is None else _along(wall[0])[:2]
+    turned = seen is not None and abs(seen @ shut) < np.cos(np.radians(p.wall_turn))
+    if seen is not None and wall[2].sum() >= p.min_points and not turned:
+        shut = seen if seen @ shut > 0 else -seen
+        # Still toward the robot
+        facing = np.array([-shut[1], shut[0]])
+        across = facing if facing @ across > 0 else -facing
     return float(np.degrees(np.arctan2(along @ across, along @ shut))), int(
         inliers.sum()
     )

@@ -94,12 +94,14 @@ SWEEP_ATTEMPTS = 2  # sweeps before giving up, so the task manager can ask for h
 OPEN_ANGLE = (
     80.0  # deg the door must be open to count (seen with depth, else by odometry)
 )
-PADDLE_BACKOFF = 0.03  # m off the leaf before the paddle slides back out
-SWEEP_ANGLE = 90.0  # deg the paddle sweeps the door open to
+# m off the leaf before the paddle slides back out; a leaf lagging the base 15 deg is ~8 cm nearer past its edge
+PADDLE_BACKOFF = 0.10
+# deg by odometry the paddle sweeps the door open to; a 0.10 m wider door lags ~15% (its hinge is further)
+SWEEP_ANGLE = 100.0
 TUCK_POSE = "nav_pose"  # the arm over the base while it drives round the leaf
 # m below the handle the paddle meets the leaf, clear of the lever on its back
 PUSH_DROP = 0.20
-PADDLE_SPEED = 25.0  # mm/s sliding in behind the leaf
+FREE_SPEED = 40.0  # mm/s, moves clear of the door: off the lever, the paddle in and out behind the leaf
 # Closing in on the leaf's back: contact counts past 2 cm, up to 5 cm past where it should be
 PADDLE_GUARD = replace(
     OPEN_GUARD,
@@ -289,7 +291,7 @@ def swing(
             turned = door_swing.swing_open(arm, base, hinge, side=side, angle=angle)
     let_go(arm, True)
     with arm.phase("retreat_from_door"):
-        if not arm.cartesian_approach(PULL, RETREAT_DISTANCE, PULL_SPEED):
+        if not arm.cartesian_approach(PULL, RETREAT_DISTANCE, FREE_SPEED):
             arm.logger.warn("Door: backing off the lever did not complete")
     cracked = turned >= angle - ANGLE_SLACK
     arm.logger.info(
@@ -362,8 +364,8 @@ def sweep_open(
         slide, push = moves
         length = float(np.linalg.norm(slide))
         if not (
-            arm.cartesian_approach(-push, PADDLE_BACKOFF, PADDLE_SPEED)
-            and arm.cartesian_approach(-slide / length, length, PADDLE_SPEED)
+            arm.cartesian_approach(-push, PADDLE_BACKOFF, FREE_SPEED)
+            and arm.cartesian_approach(-slide / length, length, FREE_SPEED)
         ):
             arm.logger.error("Door paddle: backing out from behind the leaf failed")
             return None
@@ -432,12 +434,12 @@ def insert_paddle(
         rate = None
         if ik is not None:
             rate = arm.drive_joint_rate(poses[0], slide / length, length, ik[2])
-        if rate is not None and rate * PADDLE_SPEED / 1000.0 <= MAX_DRIVE_JOINT_SPEED:
+        if rate is not None and rate * FREE_SPEED / 1000.0 <= MAX_DRIVE_JOINT_SPEED:
             break
         why = (
             "unreachable"
             if rate is None
-            else f"slide at {rate * PADDLE_SPEED / 1000.0:.2f} rad/s"
+            else f"slide at {rate * FREE_SPEED / 1000.0:.2f} rad/s"
         )
         arm.logger.warn(
             f"Door paddle: {why} with the fingers closing along {np.round(closing, 2).tolist()}"
@@ -448,7 +450,7 @@ def insert_paddle(
     if not arm.move_joints(ik[0], velocity=GRASP_VELOCITY):
         arm.logger.error("Door paddle: the joint move past the free edge failed")
         return None
-    if not arm.cartesian_approach(slide / length, length, PADDLE_SPEED):
+    if not arm.cartesian_approach(slide / length, length, FREE_SPEED):
         arm.logger.error("Door paddle: the slide behind the leaf did not complete")
         return None
     push = _position(poses[2]) - _position(poses[1])

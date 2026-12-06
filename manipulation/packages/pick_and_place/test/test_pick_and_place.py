@@ -20,6 +20,7 @@ from contextlib import contextmanager
 from scipy.spatial.transform import Rotation
 
 from fakes import (
+    DoorWorld,
     FakeArm,
     FakeBase,
     FakeGenerateGraspsResponse,
@@ -2019,18 +2020,18 @@ def test_door_pull_cracks_with_the_base_then_backs_off(
     assert all(push[8] == side for push in pushes)
 
 
-# Depth after each sweep: 80 deg counts as open, short sweeps once more, unseen goes by odometry.
+# Depth after each sweep: 80 deg counts as open, short sweeps once more from there, unseen goes by odometry.
 @pytest.mark.parametrize(
-    "seen, sweeps, opened",
+    "seen, starts, opened",
     [
-        ([82.0], [60.0], True),
-        ([70.0, 75.0], [60.0, 20.0], False),
-        ([None], [60.0], True),
+        ([82.0], [30.0], True),
+        ([70.0, 75.0], [30.0, 70.0], False),
+        ([None], [30.0], True),
     ],
 )
 @pytest.mark.parametrize("side", ["right", "left"])
 def test_door_push_open_sweeps_from_behind_then_checks_it_with_depth(
-    monkeypatch, seen, sweeps, opened, side
+    monkeypatch, seen, starts, opened, side
 ):
     asked = []
     monkeypatch.setattr(
@@ -2062,7 +2063,7 @@ def test_door_push_open_sweeps_from_behind_then_checks_it_with_depth(
         side,
     )
     assert pushed is opened
-    assert asked == pytest.approx(sweeps)
+    assert asked == pytest.approx([door_pipeline.SWEEP_ANGLE - a for a in starts])
     # The base goes round the free edge to the push stance, out of the leaf's sweep
     stance = door_swing.push_stance(hinge, closed, door_swing.DOOR_WIDTH, 30.0, side)
     assert any(np.allclose(move, stance) for move in base.moves)
@@ -2163,3 +2164,79 @@ def test_door_lines_the_base_up_then_measures_the_handle_again(monkeypatch):
     door_pipeline.execute(FakeArm(), perception, base)
     assert perception.calls.count("detect_door_handle") == 2
     assert len(base.moves) == 1
+
+
+def _door_world_run(monkeypatch, width, side, seed):
+    """One synthetic run from the pulled lever to the tucked arm (DoorWorld), odometry drifting."""
+    rng = np.random.default_rng(seed)
+    # odom_drift.py's scale, yaw per m and yaw per rad
+    drift = (
+        rng.uniform(-0.03, 0.03),
+        rng.uniform(-0.02, 0.02),
+        rng.uniform(-0.03, 0.03),
+    )
+    world = DoorWorld(width, side, drift, seed)
+    clock = world.clock()
+    for module in (door_pipeline, door_swing, robot_base):
+        monkeypatch.setattr(module, "time", clock)
+    handle = world.handle_answer()
+    c = handle.center.point
+    hinge = float(np.linalg.norm(door_swing.hinge_point(handle, side) - [c.x, c.y]))
+    pull = min(door_pipeline.pull_distance(hinge), door_pipeline.OPEN_DISTANCE)
+    world.pull(pull)
+    pulled = np.degrees(np.arcsin(pull / max(hinge, pull)))
+    opened = door_pipeline.swing(
+        world.arm,
+        world.base,
+        handle,
+        door_swing.DOOR_WIDTH,
+        "rigid",
+        None,
+        pulled,
+        world.perception,
+        side,
+    )
+    return opened, world
+
+
+# Leaves 5 cm narrower to 10 cm wider than the 0.80 m the pipeline assumes, both hinges, 10 drifting runs each
+@pytest.mark.parametrize("side", ["right", "left"])
+@pytest.mark.parametrize("width", [0.75, 0.80, 0.85, 0.90])
+def test_door_world_cracks_then_pushes_the_door_open(monkeypatch, width, side):
+    runs = [_door_world_run(monkeypatch, width, side, seed) for seed in range(10)]
+    lines = []
+    for opened, w in runs:
+        log = w.arm.logger
+        last = (log.warn_messages + log.error_messages)[-1:]
+        lines.append(
+            f"{w.angle:5.1f} deg {'open' if opened else 'shut'} {w.t:4.0f} s, base {w.clearance * 1000:4.0f} mm off the leaf ({w.closest}) {w.hits + w.events} {last}"
+        )
+    timings = {k: round(v) for k, v in runs[0][1].timings.items()}
+    report = f"{width:.2f} m {side} hinge {timings}\n" + "\n".join(lines)
+    print(report)
+    assert sum(w.angle >= door_pipeline.OPEN_ANGLE for _, w in runs) >= 9, report
+    assert all(w.clearance > 0.0 and not w.hits for _, w in runs), report
+    # Never reports a door open that is not
+    assert all(
+        w.angle >= door_pipeline.OPEN_ANGLE - 5.0 for opened, w in runs if opened
+    ), report
+
+
+# A sweep cut short (here by a 7 s timeout) is measured short, so the base goes round the edge again from the doorway view
+@pytest.mark.parametrize("width, side", [(0.80, "right"), (0.90, "left")])
+def test_door_world_sweeps_again_from_the_door_angle_seen(monkeypatch, width, side):
+    monkeypatch.setattr(door_swing, "SWING_TIMEOUT", 7.0)
+    opened, world = _door_world_run(monkeypatch, width, side, 0)
+    seen = [e for e in world.events if e.startswith("seen")]
+    assert opened and world.angle >= door_pipeline.OPEN_ANGLE, world.events
+    assert len(seen) == 2 and world.clearance > 0.0 and not world.hits, world.events
+
+
+# A door that stops at 60 deg: two sweeps, then failure so the task manager can ask for help, the arm tucked
+def test_door_world_gives_up_on_a_door_that_stops_short(monkeypatch):
+    monkeypatch.setattr(DoorWorld, "LIMIT", 60.0)
+    opened, world = _door_world_run(monkeypatch, 0.80, "right", 0)
+    seen = [e for e in world.events if e.startswith("seen")]
+    assert not opened and world.angle <= 60.0, world.events
+    assert len(seen) == 2 and world.arm.named_positions[-1] == "nav_pose"
+    assert world.clearance > 0.0 and not world.hits, world.events
