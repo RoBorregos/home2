@@ -181,8 +181,21 @@ def footprint_clearance(pose, point) -> float:
 def push_stance(hinge_xy, closed, width: float, angle: float, side: str = HINGE_SIDE):
     """(x, y, yaw) on the open leaf's line past its free edge, facing the hinge, LEAF_MARGIN out of its sweep."""
     along = leaf_direction(closed, angle, side)
-    x, y = np.asarray(hinge_xy) + (width + LEAF_MARGIN + FOOTPRINT[:, 0].max()) * along
+    x, y = np.asarray(hinge_xy) + stance_distance(width) * along
     return np.array([x, y, math.atan2(-along[1], -along[0])])
+
+
+def stance_distance(width: float) -> float:
+    """m from the hinge that keeps a base facing it LEAF_MARGIN out of the leaf's sweep."""
+    return width + LEAF_MARGIN + FOOTPRINT[:, 0].max()
+
+
+def doorway_view(hinge_xy, closed, width: float, side: str = HINGE_SIDE):
+    """(x, y, yaw) in front of the doorway's middle, facing it, as far out as the push stance: the leaf is not edge-on from there."""
+    out = leaf_direction(closed, 90.0, side)
+    middle = np.asarray(hinge_xy) + width / 2.0 * np.asarray(closed)
+    x, y = middle + stance_distance(width) * out
+    return np.array([x, y, math.atan2(-out[1], -out[0])])
 
 
 def arc_to(pose, hinge_xy, stance) -> list:
@@ -312,6 +325,7 @@ __all__ = [
     "alignment_needed",
     "arc_to",
     "base_twist",
+    "doorway_view",
     "footprint_clearance",
     "free_edge",
     "hinge_point",
@@ -321,6 +335,7 @@ __all__ = [
     "paddle_points",
     "push_stance",
     "reposition",
+    "stance_distance",
     "swing_open",
     "swing_sign",
 ]

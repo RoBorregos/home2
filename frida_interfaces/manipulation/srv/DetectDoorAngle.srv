@@ -1,0 +1,9 @@
+# How far a door is open, from depth in front of the eye-in-hand ZED: the leaf's vertical face near its hinge.
+geometry_msgs/PointStamped hinge          # the hinge axis (any frame with TF to base_link)
+geometry_msgs/Vector3 closed              # unit, horizontal, along the shut leaf from the hinge toward the latch, in the hinge's frame
+float32 width                             # leaf width, m
+---
+bool success
+string message
+float32 angle                             # deg open, from the shut leaf toward the robot
+int32 points                              # leaf face points the angle comes from

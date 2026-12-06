@@ -1677,10 +1677,12 @@ def test_open_door_measures_the_handle_then_hands_it_to_the_pick(monkeypatch):
     monkeypatch.setattr(
         door_pipeline,
         "pick_handle",
-        lambda arm, handle, base=None, door_width=None, swing_mode=None: picked.append(
-            handle
-        )
-        or False,
+        lambda arm,
+        handle,
+        base=None,
+        door_width=None,
+        swing_mode=None,
+        perception=None: picked.append(handle) or False,
     )
     arm, perception = FakeArm(), FakePerception(door_handle=_door_handle())
     assert door_pipeline.execute(arm, perception) is False
@@ -2002,19 +2004,27 @@ def test_door_pull_cracks_with_the_base_then_backs_off(
     assert len(retreat) == 1 and list(retreat[0][0]) == [0.0, 1.0, 0.0]
     # Cracked: pushed open from the door angle reached
     angles = [door_pipeline.CRACK_ANGLE - short] if cracked else []
-    assert [push[-1] for push in pushes] == pytest.approx(angles)
+    assert [push[6] for push in pushes] == pytest.approx(angles)
 
 
-# From 30 deg, a sweep up to 5 deg short of 90 still counts as open.
-@pytest.mark.parametrize("turned, opened", [(56.0, True), (54.0, False)])
-def test_door_push_open_goes_round_the_free_edge_then_sweeps(
-    monkeypatch, turned, opened
+# Depth after each sweep: 80 deg counts as open, short sweeps once more, unseen goes by odometry.
+@pytest.mark.parametrize(
+    "seen, sweeps, opened",
+    [
+        ([82.0], [60.0], True),
+        ([70.0, 75.0], [60.0, 20.0], False),
+        ([None], [60.0], True),
+    ],
+)
+def test_door_push_open_sweeps_from_behind_then_checks_it_with_depth(
+    monkeypatch, seen, sweeps, opened
 ):
-    sweeps = []
+    asked = []
     monkeypatch.setattr(
         door_swing,
         "swing_open",
-        lambda arm, base, hinge, **kwargs: sweeps.append(kwargs["angle"]) or turned,
+        lambda arm, base, hinge, **kwargs: asked.append(kwargs["angle"])
+        or kwargs["angle"],
     )
     handle = SimpleNamespace(
         center=make_point(0.58, 0.23, 0.97),
@@ -2022,31 +2032,40 @@ def test_door_push_open_goes_round_the_free_edge_then_sweeps(
         length=0.12,
         standoff=0.043,
     )
-    hinge = door_swing.hinge_point(handle)
+    hinge, closed = door_swing.hinge_point(handle), np.array([0.0, 1.0])
     arm, base = FakeArm(), FakeBase()
+    perception = FakePerception(door_angles=seen)
     pushed = door_pipeline.push_open(
         arm,
         base,
         handle,
         make_point(*hinge, 0.0, frame="odom"),
-        np.array([0.0, 1.0]),
+        closed,
         door_swing.DOOR_WIDTH,
         30.0,
+        perception,
     )
     assert pushed is opened
-    # The arm tucks, then the base goes round the free edge out of the leaf's sweep
-    assert arm.named_positions == ["nav_pose"]
-    assert door_swing.footprint_clearance(base.moves[-1], hinge) == pytest.approx(
-        door_swing.DOOR_WIDTH + door_swing.LEAF_MARGIN
-    )
-    # The closed gripper slides in behind the leaf and closes in on it
-    assert "close_gripper" in arm.calls and "clear_octomap" in arm.calls
-    slide, push = arm.approaches[-1], np.asarray(arm.guard_directions[-1])
-    assert slide[1] == pytest.approx(door_swing.EDGE_CLEARANCE + door_swing.PUSH_INSET)
-    assert push @ slide[0] == pytest.approx(0.0, abs=1e-9)
+    assert asked == pytest.approx(sweeps)
+    # The base goes round the free edge to the push stance, out of the leaf's sweep
+    stance = door_swing.push_stance(hinge, closed, door_swing.DOOR_WIDTH, 30.0)
+    assert any(np.allclose(move, stance) for move in base.moves)
+    # The closed gripper slides in behind the leaf, closes in on it, backs off and slides out
+    (slide, length, _), backoff, out = arm.approaches[:3]
+    push = np.asarray(arm.guard_directions[0])
+    assert length == pytest.approx(door_swing.EDGE_CLEARANCE + door_swing.PUSH_INSET)
+    assert push @ slide == pytest.approx(0.0, abs=1e-9)
     assert push[0] < 0.0  # toward the robot, opening the leaf
-    # Then the base turns about the hinge, the paddle sweeping the leaf from 30 to 90 deg
-    assert sweeps == [door_pipeline.SWEEP_ANGLE - 30.0]
+    assert (
+        backoff[0] == pytest.approx(-push)
+        and backoff[1] == door_pipeline.PADDLE_BACKOFF
+    )
+    assert out[0] == pytest.approx(-slide) and out[1] == pytest.approx(length)
+    # Then the camera looks at the leaf from in front of the doorway, and the arm tucks
+    view = door_swing.doorway_view(hinge, closed, door_swing.DOOR_WIDTH)
+    assert any(np.allclose(move, view) for move in base.moves)
+    assert "door_handle_stare" in arm.named_positions
+    assert arm.named_positions[-1] == "nav_pose"
 
 
 @pytest.mark.parametrize("side", ["right", "left"])
@@ -2087,6 +2106,12 @@ def test_door_base_and_paddle_go_round_the_free_edge(side, width):
     # Pushing it opens the leaf further, toward the robot
     assert opening == pytest.approx(door_swing.leaf_direction(closed, 120.0, side))
     assert opening[0] > 0.0
+    # The leaf is checked from in front of the doorway's middle, facing it, out of its sweep
+    view = door_swing.doorway_view(hinge, closed, width, side)
+    assert (view[:2] - hinge) @ closed == pytest.approx(width / 2)
+    assert np.cos(view[2]) == pytest.approx(-1.0)  # facing the wall
+    clearance = door_swing.footprint_clearance(view, hinge)
+    assert clearance >= width + door_swing.LEAF_MARGIN
 
 
 def test_door_alignment_puts_the_handle_on_the_grasp_spot():
@@ -2108,10 +2133,12 @@ def test_door_lines_the_base_up_then_measures_the_handle_again(monkeypatch):
     monkeypatch.setattr(
         door_pipeline,
         "pick_handle",
-        lambda arm, handle, base=None, door_width=None, swing_mode=None: picked.append(
-            handle
-        )
-        or False,
+        lambda arm,
+        handle,
+        base=None,
+        door_width=None,
+        swing_mode=None,
+        perception=None: picked.append(handle) or False,
     )
     monkeypatch.setattr(door_pipeline.time, "sleep", lambda s: None)
     perception = FakePerception(door_handle=_door_handle())

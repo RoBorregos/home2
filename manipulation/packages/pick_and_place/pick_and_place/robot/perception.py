@@ -8,6 +8,7 @@ import time
 from typing import List, Optional, Tuple
 
 from frida_constants.manipulation_constants import (
+    DETECT_DOOR_ANGLE_SERVICE,
     DETECT_DOOR_HANDLE_SERVICE,
     DETECT_SHELF_SERVICE,
     GENERATE_GRASPS_SERVICE,
@@ -23,6 +24,7 @@ from frida_constants.vision_constants import (
 from frida_motion_planning.utils.ros_utils import wait_for_future
 from frida_interfaces.msg import ObjectDetectionArray
 from frida_interfaces.srv import (
+    DetectDoorAngle,
     DetectDoorHandle,
     DetectionHandler,
     DetectShelf,
@@ -81,6 +83,9 @@ class Perception:
         )
         self.detect_door_handle_client = node.create_client(
             DetectDoorHandle, DETECT_DOOR_HANDLE_SERVICE, callback_group=group
+        )
+        self.detect_door_angle_client = node.create_client(
+            DetectDoorAngle, DETECT_DOOR_ANGLE_SERVICE, callback_group=group
         )
         # Newest gallery point per label (door_handle), straight from its topic.
         self._gallery_points = {}
@@ -155,6 +160,23 @@ class Perception:
         if response is None or not response.success:
             reason = response.message if response is not None else "no answer"
             self._log.warn(f"detect_door_handle: {reason}")
+            return None
+        return response
+
+    def detect_door_angle(
+        self,
+        hinge: PointStamped,
+        closed,
+        width: float,
+        timeout: float = DETECT_DOOR_HANDLE_TIMEOUT,
+    ):
+        """DetectDoorAngle about ``hinge`` from ``closed`` (x, y in its frame); None on failure (logged)."""
+        request = DetectDoorAngle.Request(hinge=hinge, width=float(width))
+        request.closed.x, request.closed.y = map(float, closed[:2])
+        response = self._call(self.detect_door_angle_client, request, timeout)
+        if response is None or not response.success:
+            reason = response.message if response is not None else "no answer"
+            self._log.warn(f"detect_door_angle: {reason}")
             return None
         return response
 

@@ -457,10 +457,13 @@ class FakePerception:
         shelf_result: Optional[Any] = None,
         detections: Optional[List[Any]] = None,
         door_handle: Optional[Any] = None,
+        door_angles: Optional[List[Optional[float]]] = None,
         gallery_point: Optional[PointStamped] = None,
     ):
         self.calls: List[str] = []
         self._door_handle = door_handle  # the DetectDoorHandle answer, None = not found
+        # Per detect_door_angle call: the degrees seen, None = no leaf
+        self._door_angles = list(door_angles or [])
         self._gallery_point = gallery_point  # None = not seen
         self.door_seeds: List[Any] = []
         self._shelf_result = shelf_result  # the DetectShelf answer to detect=True
@@ -516,6 +519,11 @@ class FakePerception:
     def gallery_point(self, label, wait=3.0):
         self.calls.append("gallery_point")
         return self._gallery_point
+
+    def detect_door_angle(self, hinge, closed, width, timeout=15.0):
+        self.calls.append("detect_door_angle")
+        angle = self._door_angles.pop(0) if self._door_angles else None
+        return None if angle is None else SimpleNamespace(angle=angle)
 
     def detect_door_handle(self, frames=0, seed=None, timeout=15.0):
         self.calls.append("detect_door_handle")

@@ -1,4 +1,4 @@
-"""Door lever handle from one depth image: door planes, then lever-sized blobs off them."""
+"""Door lever handle and leaf angle from one depth image: door planes, then lever-sized blobs off them."""
 
 from collections import Counter
 from dataclasses import dataclass, replace
@@ -355,3 +355,60 @@ def detect_handle(
         else (f"no lever-sized blob {where}", 0)
     )
     raise HandleNotFound(f"{reason} (x{count})" if count else reason)
+
+
+@dataclass(frozen=True)
+class LeafParams:
+    """Door leaf angle gates; m in base_link."""
+
+    z_min: float = 0.3  # leaf heights, above the floor and its clutter
+    z_max: float = 1.8
+    hinge_clearance: float = 0.10  # points nearer the hinge (frame, wall) are skipped
+    edge_margin: float = (
+        0.10  # past the leaf's width still taken (the hinge is a guess)
+    )
+    wall_angle: float = 10.0  # deg off the wall plane on either side skipped
+    min_points: int = 200
+    sample: int = 5000  # points the leaf plane is fitted on
+
+
+# Any yaw: the leaf is often seen near edge-on
+LEAF_PLANE = replace(HandleParams(), max_door_yaw=90.0, plane_tolerance=0.01)
+
+
+def leaf_angle(
+    points: np.ndarray, hinge, closed, width: float, p: LeafParams = LeafParams()
+) -> Optional[tuple]:
+    """(deg open from ``closed`` toward the robot at the origin, inliers) of the leaf face near ``hinge`` (base_link), or None."""
+    flat = points.reshape(-1, 3)
+    z = flat[:, 2]
+    flat = flat[np.isfinite(flat).all(axis=1) & (z > p.z_min) & (z < p.z_max)]
+    shut = np.asarray(closed[:2], dtype=float) / np.linalg.norm(closed[:2])
+    across = np.array([-shut[1], shut[0]])
+    # The leaf opens toward the robot
+    across = across if -np.asarray(hinge[:2]) @ across > 0 else -across
+    rel = flat[:, :2] - hinge[:2]
+    bearing = np.degrees(np.arctan2(rel @ across, rel @ shut))
+    radius = np.linalg.norm(rel, axis=1)
+    near = flat[
+        (radius > p.hinge_clearance)
+        & (radius < width + p.edge_margin)
+        & (bearing > p.wall_angle)
+        & (bearing < 180.0 - p.wall_angle)
+    ]
+    if len(near) < p.min_points:
+        return None
+    rng = np.random.default_rng(0)
+    if len(near) > p.sample:
+        near = near[rng.choice(len(near), p.sample, replace=False)]
+    plane = door_plane(near, LEAF_PLANE, rng)
+    if plane is None or plane[2].sum() < p.min_points:
+        return None
+    normal, _, inliers = plane
+    # The plane's direction from the hinge out: its angle does not need the hinge to be right
+    along = _along(normal)[:2]
+    if (near[inliers, :2] - hinge[:2]).mean(axis=0) @ along < 0:
+        along = -along
+    return float(np.degrees(np.arctan2(along @ across, along @ shut))), int(
+        inliers.sum()
+    )

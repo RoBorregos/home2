@@ -89,7 +89,12 @@ APPROACH_GUARD = replace(
 RETREAT_DISTANCE = 0.08
 # deg the door is held open to before letting go, the straight pull's share included
 CRACK_ANGLE = 30.0
-ANGLE_SLACK = 5.0  # deg short of the crack or sweep angle that still counts
+ANGLE_SLACK = 5.0  # deg short of the crack angle that still counts
+SWEEP_ATTEMPTS = 2  # sweeps before giving up, so the task manager can ask for help
+OPEN_ANGLE = (
+    80.0  # deg the door must be open to count (seen with depth, else by odometry)
+)
+PADDLE_BACKOFF = 0.03  # m off the leaf before the paddle slides back out
 SWEEP_ANGLE = 90.0  # deg the paddle sweeps the door open to
 TUCK_POSE = "nav_pose"  # the arm over the base while it drives round the leaf
 # m below the handle the paddle meets the leaf, clear of the lever on its back
@@ -135,7 +140,7 @@ def execute(
         handle = line_up(arm, perception, base, handle)
         if handle is None:
             return False
-    return pick_handle(arm, handle, base, door_width, swing_mode)
+    return pick_handle(arm, handle, base, door_width, swing_mode, perception)
 
 
 def line_up(arm, perception, base, handle):
@@ -171,7 +176,12 @@ def vision_point(perception):
 
 
 def pick_handle(
-    arm, handle, base=None, door_width=door_swing.DOOR_WIDTH, swing_mode=SWING_MODE
+    arm,
+    handle,
+    base=None,
+    door_width=door_swing.DOOR_WIDTH,
+    swing_mode=SWING_MODE,
+    perception=None,
 ) -> bool:
     """Grasp straight on (-y), press the lever, push (-y), else pull (+y) and swing with ``base``, let go."""
     poses = grasp_poses(arm, handle)
@@ -232,7 +242,9 @@ def pick_handle(
         if opened and base is not None:
             # The door angle the straight pull opened
             pulled = math.degrees(math.asin(pull / max(hinge, pull)))
-            return swing(arm, base, handle, door_width, swing_mode, baseline, pulled)
+            return swing(
+                arm, base, handle, door_width, swing_mode, baseline, pulled, perception
+            )
     return let_go(arm, opened)
 
 
@@ -244,6 +256,7 @@ def swing(
     swing_mode=SWING_MODE,
     baseline=None,
     pulled=0.0,
+    perception=None,
 ) -> bool:
     """Crack the door (``pulled`` deg open) to CRACK_ANGLE turning the base about the hinge holding the lever, let go, back off, push it open."""
     angle = CRACK_ANGLE - pulled
@@ -269,39 +282,97 @@ def swing(
     )
     if not cracked:
         return False
-    return push_open(arm, base, handle, hinge, closed, door_width, pulled + turned)
+    angle = pulled + turned
+    return push_open(arm, base, handle, hinge, closed, door_width, angle, perception)
 
 
-def push_open(arm, base, handle, hinge, closed, door_width, angle) -> bool:
-    """Drive the base round the free edge of the leaf ``angle`` deg open, get the paddle behind it, sweep it to SWEEP_ANGLE."""
+def push_open(
+    arm, base, handle, hinge, closed, door_width, angle, perception=None
+) -> bool:
+    """Push the leaf ``angle`` deg open to SWEEP_ANGLE from behind, check it with depth, once more if short, tuck."""
+    opened = False
+    for attempt in range(1, SWEEP_ATTEMPTS + 1):
+        swept = sweep_open(arm, base, handle, hinge, closed, door_width, angle)
+        if swept is None:
+            break
+        angle = swept
+        if perception is not None:
+            angle = measure_door(
+                arm, base, perception, hinge, closed, door_width, swept
+            )
+        opened = angle >= OPEN_ANGLE
+        arm.logger.info(
+            f"Door {angle:.0f} deg open after sweep {attempt}{'' if opened else f', short of {OPEN_ANGLE:.0f}'}"
+        )
+        if opened:
+            break
+    with arm.phase("retract_arm"):
+        if not arm.move_to_named_position(TUCK_POSE):
+            arm.logger.warn(f"Door: could not tuck the arm in {TUCK_POSE}")
+    return opened
+
+
+def sweep_open(arm, base, handle, hinge, closed, door_width, angle):
+    """Base round the free edge, paddle behind the leaf, sweep to SWEEP_ANGLE, paddle out: the door angle by odometry, None on failure."""
     with arm.phase("reposition_base"):
         if not arm.move_to_named_position(TUCK_POSE):
             arm.logger.error(f"Door: could not tuck the arm in {TUCK_POSE}")
-            return False
+            return None
         if not door_swing.reposition(arm, base, hinge, closed, door_width, angle):
             arm.logger.error("Door: could not drive the base round the free edge")
-            return False
+            return None
     with arm.phase("insert_paddle"):
-        if not insert_paddle(arm, handle, hinge, closed, door_width, angle):
-            return False
+        moves = insert_paddle(arm, handle, hinge, closed, door_width, angle)
+        if moves is None:
+            return None
     with arm.phase("sweep_door"):
         # The base turns about the hinge with the arm still, the paddle pushing the leaf
         turned = door_swing.swing_open(arm, base, hinge, angle=SWEEP_ANGLE - angle)
-    swept = angle + turned >= SWEEP_ANGLE - ANGLE_SLACK
-    arm.logger.info(
-        f"Door {'swept open' if swept else 'only partly swept'}: {angle + turned:.0f} of {SWEEP_ANGLE:.0f} deg"
-    )
-    return swept
+    with arm.phase("retract_paddle"):
+        # The base turned with the leaf: the insertion's link_base moves, reversed
+        slide, push = moves
+        length = float(np.linalg.norm(slide))
+        if not (
+            arm.cartesian_approach(-push, PADDLE_BACKOFF, PADDLE_SPEED)
+            and arm.cartesian_approach(-slide / length, length, PADDLE_SPEED)
+        ):
+            arm.logger.error("Door paddle: backing out from behind the leaf failed")
+            return None
+    arm.logger.info(f"Door swept to {angle + turned:.0f} deg by odometry")
+    return angle + turned
 
 
-def insert_paddle(arm, handle, hinge, closed, door_width, angle) -> bool:
-    """Close the gripper into a paddle, take it round the free edge behind the leaf, slide it in, close in on the leaf."""
+def measure_door(arm, base, perception, hinge, closed, door_width, swept) -> float:
+    """Degrees the door is open by depth from in front of the doorway; ``swept`` (odometry) when unseen."""
+    with arm.phase("check_door"):
+        # The base turned with the leaf, so it sees the leaf edge-on until it steps aside
+        h = np.array([hinge.point.x, hinge.point.y])
+        view = door_swing.doorway_view(h, closed, door_width)
+        if not (
+            arm.move_to_named_position(TUCK_POSE)
+            and base.move_to(view)
+            and arm.move_to_named_position(
+                DOOR_HANDLE_STARE_POSE, velocity=FAST_VELOCITY
+            )
+        ):
+            arm.logger.warn("Door: could not look at the doorway, going by odometry")
+            return swept
+        time.sleep(SHELF_SURVEY_SETTLE)
+        answer = perception.detect_door_angle(hinge, closed, door_width)
+    if answer is None:
+        return swept
+    arm.logger.info(f"Door seen {answer.angle:.0f} deg open (odometry {swept:.0f})")
+    return float(answer.angle)
+
+
+def insert_paddle(arm, handle, hinge, closed, door_width, angle):
+    """Close the gripper into a paddle, take it round the free edge behind the leaf, slide it in, close in on the leaf: (slide, push) in link_base, None on failure."""
     h = np.array([hinge.point.x, hinge.point.y])
     past, pushing, opening = door_swing.paddle_points(h, closed, door_width, angle)
     centre = arm.to_frame(handle.center, ODOM_FRAME)
     if centre is None:
         arm.logger.error("Door paddle: no TF from the handle to odom")
-        return False
+        return None
     height = centre.point.z - PUSH_DROP
     arm.close_gripper()
     # Voxels of the leaf at its earlier angles would block the IK behind it
@@ -312,7 +383,7 @@ def insert_paddle(arm, handle, hinge, closed, door_width, angle) -> bool:
         poses = [paddle_pose(arm, p, height, pushing - past, closing) for p in points]
         if any(pose is None for pose in poses):
             arm.logger.error("Door paddle: no TF from odom to link_base")
-            return False
+            return None
         slide = _position(poses[1]) - _position(poses[0])
         length = float(np.linalg.norm(slide))
         ik = arm.nearest_ik(poses[0])
@@ -331,22 +402,22 @@ def insert_paddle(arm, handle, hinge, closed, door_width, angle) -> bool:
         )
     else:
         arm.logger.error("Door paddle: no way round the free edge")
-        return False
+        return None
     if not arm.move_joints(ik[0], velocity=GRASP_VELOCITY):
         arm.logger.error("Door paddle: the joint move past the free edge failed")
-        return False
+        return None
     if not arm.cartesian_approach(slide / length, length, PADDLE_SPEED):
         arm.logger.error("Door paddle: the slide behind the leaf did not complete")
-        return False
+        return None
     push = _position(poses[2]) - _position(poses[1])
     result = arm.force_guarded_descent(PADDLE_GUARD, push / np.linalg.norm(push))
     if result.descended_m <= 0.0:
         arm.logger.error("Door paddle: closing in on the leaf could not start")
-        return False
+        return None
     arm.logger.info(
         f"Door paddle: {'touched the leaf' if result.contact else 'no contact'} after {result.descended_m * 1000:.0f} mm"
     )
-    return True
+    return slide, push / np.linalg.norm(push)
 
 
 def paddle_pose(arm, point, height: float, axis, closing):
@@ -594,10 +665,12 @@ __all__ = [
     "grasp_poses",
     "guarded_open",
     "insert_paddle",
+    "measure_door",
     "pick_handle",
     "press_lever",
     "pull_open",
     "pull_distance",
     "push_open",
+    "sweep_open",
     "swing",
 ]

@@ -1,4 +1,4 @@
-"""DetectDoorHandle (approach_door on fresh depth), hosted by grasp_generator."""
+"""DetectDoorHandle and DetectDoorAngle (approach_door on fresh depth), hosted by grasp_generator."""
 
 import threading
 from collections import Counter
@@ -7,10 +7,11 @@ from dataclasses import asdict
 import numpy as np
 import rclpy
 from frida_constants.manipulation_constants import (
+    DETECT_DOOR_ANGLE_SERVICE,
     DETECT_DOOR_HANDLE_SERVICE,
     ZED_DEPTH_SCALE,
 )
-from frida_interfaces.srv import DetectDoorHandle
+from frida_interfaces.srv import DetectDoorAngle, DetectDoorHandle
 from rclpy.duration import Duration
 from scipy.spatial.transform import Rotation
 from tf2_ros import TransformException
@@ -20,6 +21,7 @@ from perception_3d.approach_door import (
     HandleParams,
     deproject,
     detect_handle,
+    leaf_angle,
 )
 
 PARAM_PREFIX = "door."
@@ -49,7 +51,7 @@ NODE_PARAMS = {
 
 
 class DoorService:
-    """Serves DetectDoorHandle on ``node`` with frames from ``fresh_depth``."""
+    """Serves DetectDoorHandle and DetectDoorAngle on ``node`` with frames from ``fresh_depth``."""
 
     def __init__(self, node, tf_buffer, callback_group, fresh_depth, intrinsics):
         self._node = node
@@ -68,20 +70,74 @@ class DoorService:
             self._detect_cb,
             callback_group=callback_group,
         )
+        node.create_service(
+            DetectDoorAngle,
+            DETECT_DOOR_ANGLE_SERVICE,
+            self._angle_cb,
+            callback_group=callback_group,
+        )
 
     def _param(self, name: str):
         return self._node.get_parameter(PARAM_PREFIX + name).value
 
     def _detect_cb(self, request, response):
+        return self._serve("detect_door_handle", self._handle, request, response)
+
+    def _angle_cb(self, request, response):
+        return self._serve("detect_door_angle", self._angle, request, response)
+
+    def _serve(self, name: str, handler, request, response):
         if not self._busy.acquire(blocking=False):
             return self._fail(response, "busy: another request is running")
         try:
-            return self._handle(request, response)
+            return handler(request, response)
         except Exception as error:  # noqa: BLE001 - a service must always answer
-            self._node.get_logger().error(f"detect_door_handle failed: {error!r}")
+            self._node.get_logger().error(f"{name} failed: {error!r}")
             return self._fail(response, f"internal error: {error}")
         finally:
             self._busy.release()
+
+    def _angle(self, request, response):
+        """The leaf's angle about the requested hinge: median of the frames that saw it."""
+        intrinsics = self._intrinsics()
+        if intrinsics is None:
+            return self._fail(response, "camera intrinsics not received yet")
+        frame = request.hinge.header.frame_id
+        try:
+            to_base = self._lookup(BASE_FRAME, frame, TF_TIMEOUT)
+        except TransformException:
+            return self._fail(response, f"no TF {frame} -> {BASE_FRAME} for the hinge")
+        h, c = request.hinge.point, request.closed
+        hinge = (to_base @ [h.x, h.y, h.z, 1.0])[:3]
+        closed = to_base[:3, :3] @ [c.x, c.y, c.z]
+        wanted = int(self._param("frames"))
+        found = []
+        for _ in range(wanted):
+            depth = self._fresh_depth(FRESH_FRAME_TIMEOUT)
+            if depth is None:
+                continue
+            image, frame_id = depth
+            try:
+                cam_to_base = self._lookup(BASE_FRAME, frame_id, TF_TIMEOUT)
+            except TransformException:
+                continue
+            image = np.where(np.isfinite(image) & (image > 0), image, np.nan)
+            points = deproject(
+                image, intrinsics, cam_to_base, float(self._param("depth_scale"))
+            )
+            leaf = leaf_angle(points, hinge, closed, request.width)
+            if leaf is not None:
+                found.append(leaf)
+        if not found:
+            return self._fail(
+                response, f"no door leaf near the hinge in {wanted} frame(s)"
+            )
+        response.angle = float(np.median([angle for angle, _ in found]))
+        response.points = int(np.median([count for _, count in found]))
+        response.success = True
+        response.message = f"door leaf {response.angle:.1f} deg open, {response.points} points, {len(found)}/{wanted} frames"
+        self._node.get_logger().info(response.message)
+        return response
 
     def _handle(self, request, response):
         intrinsics = self._intrinsics()
