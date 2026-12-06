@@ -89,6 +89,7 @@ RETREAT_DISTANCE = 0.08
 # deg the door is held open to before letting go, the straight pull's share included
 CRACK_ANGLE = 30.0
 CRACK_SLACK = 5.0  # deg short of the crack that still counts as cracked
+TUCK_POSE = "nav_pose"  # the arm over the base while it drives round the leaf
 # "compliant": the arm yields to the door while the base turns; "rigid": the arm holds still
 SWING_MODE = "rigid"
 SWING_MODES = ("compliant", "rigid")
@@ -218,9 +219,9 @@ def pick_handle(
             )
             opened = pull_open(arm, unpress, pull)
         if opened and base is not None:
-            # The swing turns the rest of the crack the pull left
-            angle = CRACK_ANGLE - math.degrees(math.asin(pull / max(hinge, pull)))
-            return swing(arm, base, handle, door_width, swing_mode, baseline, angle)
+            # The door angle the straight pull opened
+            pulled = math.degrees(math.asin(pull / max(hinge, pull)))
+            return swing(arm, base, handle, door_width, swing_mode, baseline, pulled)
     return let_go(arm, opened)
 
 
@@ -231,12 +232,14 @@ def swing(
     door_width=door_swing.DOOR_WIDTH,
     swing_mode=SWING_MODE,
     baseline=None,
-    angle=CRACK_ANGLE,
+    pulled=0.0,
 ) -> bool:
-    """Turn the base ``angle`` deg about the hinge holding the lever, then let go and back off it."""
+    """Crack the door (``pulled`` deg open) to CRACK_ANGLE turning the base about the hinge holding the lever, let go, back off, drive round its free edge."""
+    angle = CRACK_ANGLE - pulled
     with arm.phase("swing_door"):
         hinge = door_swing.odom_hinge(arm, handle, width=door_width)
-        if hinge is None:
+        closed = None if hinge is None else door_swing.odom_closed(arm, handle, hinge)
+        if closed is None:
             arm.logger.error("Door swing: no TF from the handle to odom")
             return let_go(arm, False)
         if swing_mode == "compliant":
@@ -253,7 +256,18 @@ def swing(
     arm.logger.info(
         f"Door {'cracked open' if cracked else 'not cracked open'}: swung {turned:.0f} of {angle:.0f} deg"
     )
-    return cracked
+    if not cracked:
+        return False
+    with arm.phase("reposition_base"):
+        if not arm.move_to_named_position(TUCK_POSE):
+            arm.logger.error(f"Door: could not tuck the arm in {TUCK_POSE}")
+            return False
+        if not door_swing.reposition(
+            arm, base, hinge, closed, door_width, pulled + turned
+        ):
+            arm.logger.error("Door: could not drive the base round the free edge")
+            return False
+    return True
 
 
 def grasp_poses(arm, handle) -> list:

@@ -31,6 +31,13 @@ HANDLE_AHEAD = 0.69  # m
 HANDLE_SIDE = 0.03  # m, + to the robot's left
 ALIGN_TOLERANCE = 0.015  # m
 ALIGN_HEADING_TOLERANCE = math.radians(2.0)
+# Base footprint corners in base_link, counter-clockwise (nav2's footprint)
+FOOTPRINT = np.array([[0.32, -0.21], [0.32, 0.21], [-0.17, 0.21], [-0.17, -0.21]])
+# m the footprint stays outside the leaf's sweep disc; a 0.10 m wider door moves its free edge ~6 cm out
+LEAF_MARGIN = 0.15
+ARC_STEP = 15.0  # deg between the base's waypoints round the free edge
+WAYPOINT_TOLERANCE = 0.05  # m
+WAYPOINT_HEADING_TOLERANCE = math.radians(6.0)
 
 
 def hinge_point(
@@ -114,6 +121,95 @@ def odom_hinge(arm, handle, side: str = HINGE_SIDE, width: float = DOOR_WIDTH):
     return arm.to_frame(point, ODOM_FRAME)
 
 
+def odom_closed(arm, handle, hinge):
+    """Unit vector (odom) along the shut leaf from ``hinge`` (odom) toward the latch, or None without TF."""
+    c, n = handle.center.point, handle.door_normal
+    normal = np.array([n.x, n.y]) / math.hypot(n.x, n.y)
+    face = PointStamped()
+    face.header.frame_id = handle.center.header.frame_id
+    face.point.x, face.point.y = map(float, [c.x, c.y] - normal * handle.standoff)
+    face = arm.to_frame(face, ODOM_FRAME)
+    if face is None:
+        return None
+    along = np.array([face.point.x - hinge.point.x, face.point.y - hinge.point.y])
+    return along / np.linalg.norm(along)
+
+
+def leaf_direction(closed, angle: float, side: str = HINGE_SIDE) -> np.ndarray:
+    """Unit vector from the hinge along the leaf opened ``angle`` deg from ``closed``."""
+    turn = math.radians(swing_sign(side) * angle)
+    c, s = math.cos(turn), math.sin(turn)
+    return np.array([c * closed[0] - s * closed[1], s * closed[0] + c * closed[1]])
+
+
+def free_edge(hinge_xy, closed, width: float, angle: float, side: str = HINGE_SIDE):
+    """The leaf's free (latch) edge, ``angle`` deg open."""
+    return np.asarray(hinge_xy) + width * leaf_direction(closed, angle, side)
+
+
+def footprint_clearance(pose, point) -> float:
+    """Distance (m) from ``point`` to the base footprint's outline at ``pose`` (x, y, yaw)."""
+    c, s = math.cos(pose[2]), math.sin(pose[2])
+    corners = np.asarray(pose[:2]) + FOOTPRINT @ np.array([[c, s], [-s, c]])
+    gaps = []
+    for a, b in zip(corners, np.roll(corners, -1, axis=0)):
+        edge, rel = b - a, np.asarray(point) - a
+        t = np.clip(rel.dot(edge) / edge.dot(edge), 0.0, 1.0)
+        gaps.append(np.linalg.norm(rel - t * edge))
+    return float(min(gaps))
+
+
+def push_stance(hinge_xy, closed, width: float, angle: float, side: str = HINGE_SIDE):
+    """(x, y, yaw) on the open leaf's line past its free edge, facing the hinge, LEAF_MARGIN out of its sweep."""
+    along = leaf_direction(closed, angle, side)
+    x, y = np.asarray(hinge_xy) + (width + LEAF_MARGIN + FOOTPRINT[:, 0].max()) * along
+    return np.array([x, y, math.atan2(-along[1], -along[0])])
+
+
+def arc_to(pose, hinge_xy, stance) -> list:
+    """Waypoints (x, y, yaw) facing the hinge at the stance's distance, from ``pose``'s bearing round to ``stance``."""
+    h = np.asarray(hinge_xy)
+    radius = float(np.linalg.norm(stance[:2] - h))
+    start = math.atan2(pose[1] - h[1], pose[0] - h[0])
+    span = math.remainder(
+        math.atan2(stance[1] - h[1], stance[0] - h[0]) - start, 2 * math.pi
+    )
+    steps = max(1, math.ceil(abs(math.degrees(span)) / ARC_STEP))
+    path = []
+    for k in range(steps + 1):
+        bearing = start + span * k / steps
+        out = np.array([math.cos(bearing), math.sin(bearing)])
+        yaw = math.remainder(bearing + math.pi, 2 * math.pi)
+        path.append(np.array([*(h + radius * out), yaw]))
+    return path
+
+
+def reposition(arm, base, hinge, closed, width: float, angle: float, side=HINGE_SIDE):
+    """Drive the base round the free edge of a leaf ``angle`` deg open to the push stance; False when it could not."""
+    pose = base.pose()
+    if pose is None:
+        return False
+    h = np.array([hinge.point.x, hinge.point.y])
+    stance = push_stance(h, closed, width, angle, side)
+    path = arc_to(pose, h, stance)
+    gap = min(footprint_clearance(p, h) for p in path) - width
+    arm.logger.info(
+        f"Door: base round the free edge to ({stance[0]:.2f}, {stance[1]:.2f}) in {len(path)} moves, {gap * 1000:.0f} mm out of the leaf's sweep"
+    )
+    for point in path[:-1]:
+        if not base.move_to(
+            point,
+            tolerance=WAYPOINT_TOLERANCE,
+            heading_tolerance=WAYPOINT_HEADING_TOLERANCE,
+        ):
+            return False
+    return base.move_to(
+        stance,
+        tolerance=ALIGN_TOLERANCE / 2,
+        heading_tolerance=ALIGN_HEADING_TOLERANCE / 2,
+    )
+
+
 def _efforts(arm) -> np.ndarray | None:
     state = arm.joint_state
     if state is None or len(state.effort) < 6:
@@ -195,9 +291,16 @@ __all__ = [
     "align",
     "alignment",
     "alignment_needed",
+    "arc_to",
     "base_twist",
+    "footprint_clearance",
+    "free_edge",
     "hinge_point",
+    "leaf_direction",
+    "odom_closed",
     "odom_hinge",
+    "push_stance",
+    "reposition",
     "swing_open",
     "swing_sign",
 ]

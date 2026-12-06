@@ -1990,13 +1990,48 @@ def test_door_pull_cracks_with_the_base_then_backs_off(
         length=0.12,
         standoff=0.043,
     )
-    result = door_pipeline.pick_handle(arm, handle, FakeBase(), swing_mode=mode)
+    base = FakeBase()
+    result = door_pipeline.pick_handle(arm, handle, base, swing_mode=mode)
     assert result is cracked
     # The 150 mm pull opened 12.9 deg of the 30 deg crack (0.671 m from the hinge)
     assert len(swings) == 1 and swings[0][0].header.frame_id == "odom"
     assert swings[0][1] == pytest.approx(17.1, abs=0.1)
     retreat = [a for a in arm.approaches if a[1] == door_pipeline.RETREAT_DISTANCE]
     assert len(retreat) == 1 and list(retreat[0][0]) == [0.0, 1.0, 0.0]
+    # Cracked: the arm tucks, then the base goes round the free edge out of the leaf's sweep
+    assert ("nav_pose" in arm.named_positions) is cracked
+    assert bool(base.moves) is cracked
+    if cracked:
+        hinge = door_swing.hinge_point(handle)
+        assert door_swing.footprint_clearance(base.moves[-1], hinge) == pytest.approx(
+            door_swing.DOOR_WIDTH + door_swing.LEAF_MARGIN
+        )
+
+
+@pytest.mark.parametrize("side", ["right", "left"])
+@pytest.mark.parametrize("width", [0.75, 0.80, 0.90])
+def test_door_base_goes_round_the_free_edge_outside_the_leafs_sweep(side, width):
+    # The door_house door: wall x = 0, the robot on +x facing it, a right hinge on +y
+    mirror = 1.0 if side == "right" else -1.0
+    hinge, closed = np.array([0.0, 0.403 * mirror]), np.array([0.0, -mirror])
+    # Opening swings the leaf toward the robot
+    edge = door_swing.free_edge(hinge, closed, width, 90.0, side)
+    assert edge == pytest.approx([width, hinge[1]])
+    stance = door_swing.push_stance(hinge, closed, width, 30.0, side)
+    out = stance[:2] - hinge
+    # On the open leaf's line, past its free edge
+    assert out / np.linalg.norm(out) == pytest.approx(
+        door_swing.leaf_direction(closed, 30.0, side)
+    )
+    path = door_swing.arc_to(np.array([0.75, -0.25 * mirror, np.pi]), hinge, stance)
+    assert path[-1] == pytest.approx(stance)
+    for pose in path:
+        clearance = door_swing.footprint_clearance(pose, hinge)
+        assert clearance >= width + door_swing.LEAF_MARGIN - 1e-9
+        # Facing the hinge
+        to_hinge = hinge - pose[:2]
+        ahead = np.array([np.cos(pose[2]), np.sin(pose[2])])
+        assert ahead @ to_hinge == pytest.approx(np.linalg.norm(to_hinge))
 
 
 def test_door_alignment_puts_the_handle_on_the_grasp_spot():
