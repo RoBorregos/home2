@@ -1970,12 +1970,15 @@ def test_door_swing_stops_when_the_arm_strains(monkeypatch):
 def test_door_pull_cracks_with_the_base_then_backs_off(
     monkeypatch, mode, module, name, short, cracked
 ):
-    swings = []
+    swings, pushes = [], []
     monkeypatch.setattr(
         module,
         name,
         lambda arm, base, hinge, **kwargs: swings.append((hinge, kwargs["angle"]))
         or kwargs["angle"] - short,
+    )
+    monkeypatch.setattr(
+        door_pipeline, "push_open", lambda *args: pushes.append(args) or True
     )
     arm = FakeArm(
         link_pose=make_pose(),
@@ -1990,30 +1993,60 @@ def test_door_pull_cracks_with_the_base_then_backs_off(
         length=0.12,
         standoff=0.043,
     )
-    base = FakeBase()
-    result = door_pipeline.pick_handle(arm, handle, base, swing_mode=mode)
+    result = door_pipeline.pick_handle(arm, handle, FakeBase(), swing_mode=mode)
     assert result is cracked
     # The 150 mm pull opened 12.9 deg of the 30 deg crack (0.671 m from the hinge)
     assert len(swings) == 1 and swings[0][0].header.frame_id == "odom"
     assert swings[0][1] == pytest.approx(17.1, abs=0.1)
     retreat = [a for a in arm.approaches if a[1] == door_pipeline.RETREAT_DISTANCE]
     assert len(retreat) == 1 and list(retreat[0][0]) == [0.0, 1.0, 0.0]
-    # Cracked: the arm tucks, then the base goes round the free edge out of the leaf's sweep
-    assert ("nav_pose" in arm.named_positions) is cracked
-    assert bool(base.moves) is cracked
-    if cracked:
-        hinge = door_swing.hinge_point(handle)
-        assert door_swing.footprint_clearance(base.moves[-1], hinge) == pytest.approx(
-            door_swing.DOOR_WIDTH + door_swing.LEAF_MARGIN
-        )
-        # Then the closed gripper slides in behind the leaf and closes in on it
-        assert arm.calls.count("close_gripper") == 2 and "clear_octomap" in arm.calls
-        slide, push = arm.approaches[-1], np.asarray(arm.guard_directions[-1])
-        assert slide[1] == pytest.approx(
-            door_swing.EDGE_CLEARANCE + door_swing.PUSH_INSET
-        )
-        assert push @ slide[0] == pytest.approx(0.0, abs=1e-9)
-        assert push[0] < 0.0  # toward the robot, opening the leaf
+    # Cracked: pushed open from the door angle reached
+    angles = [door_pipeline.CRACK_ANGLE - short] if cracked else []
+    assert [push[-1] for push in pushes] == pytest.approx(angles)
+
+
+# From 30 deg, a sweep up to 5 deg short of 90 still counts as open.
+@pytest.mark.parametrize("turned, opened", [(56.0, True), (54.0, False)])
+def test_door_push_open_goes_round_the_free_edge_then_sweeps(
+    monkeypatch, turned, opened
+):
+    sweeps = []
+    monkeypatch.setattr(
+        door_swing,
+        "swing_open",
+        lambda arm, base, hinge, **kwargs: sweeps.append(kwargs["angle"]) or turned,
+    )
+    handle = SimpleNamespace(
+        center=make_point(0.58, 0.23, 0.97),
+        door_normal=SimpleNamespace(x=-1.0, y=0.0, z=0.0),
+        length=0.12,
+        standoff=0.043,
+    )
+    hinge = door_swing.hinge_point(handle)
+    arm, base = FakeArm(), FakeBase()
+    pushed = door_pipeline.push_open(
+        arm,
+        base,
+        handle,
+        make_point(*hinge, 0.0, frame="odom"),
+        np.array([0.0, 1.0]),
+        door_swing.DOOR_WIDTH,
+        30.0,
+    )
+    assert pushed is opened
+    # The arm tucks, then the base goes round the free edge out of the leaf's sweep
+    assert arm.named_positions == ["nav_pose"]
+    assert door_swing.footprint_clearance(base.moves[-1], hinge) == pytest.approx(
+        door_swing.DOOR_WIDTH + door_swing.LEAF_MARGIN
+    )
+    # The closed gripper slides in behind the leaf and closes in on it
+    assert "close_gripper" in arm.calls and "clear_octomap" in arm.calls
+    slide, push = arm.approaches[-1], np.asarray(arm.guard_directions[-1])
+    assert slide[1] == pytest.approx(door_swing.EDGE_CLEARANCE + door_swing.PUSH_INSET)
+    assert push @ slide[0] == pytest.approx(0.0, abs=1e-9)
+    assert push[0] < 0.0  # toward the robot, opening the leaf
+    # Then the base turns about the hinge, the paddle sweeping the leaf from 30 to 90 deg
+    assert sweeps == [door_pipeline.SWEEP_ANGLE - 30.0]
 
 
 @pytest.mark.parametrize("side", ["right", "left"])

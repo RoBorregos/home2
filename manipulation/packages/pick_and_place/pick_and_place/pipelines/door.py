@@ -89,7 +89,8 @@ APPROACH_GUARD = replace(
 RETREAT_DISTANCE = 0.08
 # deg the door is held open to before letting go, the straight pull's share included
 CRACK_ANGLE = 30.0
-CRACK_SLACK = 5.0  # deg short of the crack that still counts as cracked
+ANGLE_SLACK = 5.0  # deg short of the crack or sweep angle that still counts
+SWEEP_ANGLE = 90.0  # deg the paddle sweeps the door open to
 TUCK_POSE = "nav_pose"  # the arm over the base while it drives round the leaf
 # m below the handle the paddle meets the leaf, clear of the lever on its back
 PUSH_DROP = 0.20
@@ -262,7 +263,7 @@ def swing(
     with arm.phase("retreat_from_door"):
         if not arm.cartesian_approach(PULL, RETREAT_DISTANCE, PULL_SPEED):
             arm.logger.warn("Door: backing off the lever did not complete")
-    cracked = turned >= angle - CRACK_SLACK
+    cracked = turned >= angle - ANGLE_SLACK
     arm.logger.info(
         f"Door {'cracked open' if cracked else 'not cracked open'}: swung {turned:.0f} of {angle:.0f} deg"
     )
@@ -272,7 +273,7 @@ def swing(
 
 
 def push_open(arm, base, handle, hinge, closed, door_width, angle) -> bool:
-    """Drive the base round the free edge of the leaf ``angle`` deg open and get the paddle behind it."""
+    """Drive the base round the free edge of the leaf ``angle`` deg open, get the paddle behind it, sweep it to SWEEP_ANGLE."""
     with arm.phase("reposition_base"):
         if not arm.move_to_named_position(TUCK_POSE):
             arm.logger.error(f"Door: could not tuck the arm in {TUCK_POSE}")
@@ -281,7 +282,16 @@ def push_open(arm, base, handle, hinge, closed, door_width, angle) -> bool:
             arm.logger.error("Door: could not drive the base round the free edge")
             return False
     with arm.phase("insert_paddle"):
-        return insert_paddle(arm, handle, hinge, closed, door_width, angle)
+        if not insert_paddle(arm, handle, hinge, closed, door_width, angle):
+            return False
+    with arm.phase("sweep_door"):
+        # The base turns about the hinge with the arm still, the paddle pushing the leaf
+        turned = door_swing.swing_open(arm, base, hinge, angle=SWEEP_ANGLE - angle)
+    swept = angle + turned >= SWEEP_ANGLE - ANGLE_SLACK
+    arm.logger.info(
+        f"Door {'swept open' if swept else 'only partly swept'}: {angle + turned:.0f} of {SWEEP_ANGLE:.0f} deg"
+    )
+    return swept
 
 
 def insert_paddle(arm, handle, hinge, closed, door_width, angle) -> bool:
