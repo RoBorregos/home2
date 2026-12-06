@@ -1965,13 +1965,17 @@ def test_door_swing_stops_when_the_arm_strains(monkeypatch):
         ("rigid", door_swing, "swing_open"),
     ],
 )
-def test_door_pull_swings_with_the_base_then_backs_off(monkeypatch, mode, module, name):
+# A swing up to 5 deg short of the crack still counts as cracked.
+@pytest.mark.parametrize("short, cracked", [(4.0, True), (6.0, False)])
+def test_door_pull_cracks_with_the_base_then_backs_off(
+    monkeypatch, mode, module, name, short, cracked
+):
     swings = []
     monkeypatch.setattr(
         module,
         name,
-        lambda arm, base, hinge, **kwargs: swings.append(hinge)
-        or door_swing.SWING_ANGLE,
+        lambda arm, base, hinge, **kwargs: swings.append((hinge, kwargs["angle"]))
+        or kwargs["angle"] - short,
     )
     arm = FakeArm(
         link_pose=make_pose(),
@@ -1985,10 +1989,12 @@ def test_door_pull_swings_with_the_base_then_backs_off(monkeypatch, mode, module
         door_normal=SimpleNamespace(x=-1.0, y=0.0, z=0.0),
         length=0.12,
         standoff=0.043,
-        hinge_distance=0.75,
     )
-    assert door_pipeline.pick_handle(arm, handle, FakeBase(), swing_mode=mode) is True
-    assert len(swings) == 1 and swings[0].header.frame_id == "odom"
+    result = door_pipeline.pick_handle(arm, handle, FakeBase(), swing_mode=mode)
+    assert result is cracked
+    # The 150 mm pull opened 12.9 deg of the 30 deg crack (0.671 m from the hinge)
+    assert len(swings) == 1 and swings[0][0].header.frame_id == "odom"
+    assert swings[0][1] == pytest.approx(17.1, abs=0.1)
     retreat = [a for a in arm.approaches if a[1] == door_pipeline.RETREAT_DISTANCE]
     assert len(retreat) == 1 and list(retreat[0][0]) == [0.0, 1.0, 0.0]
 

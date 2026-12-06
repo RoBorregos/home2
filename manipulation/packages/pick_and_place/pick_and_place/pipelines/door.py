@@ -1,4 +1,4 @@
-"""OPEN_DOOR: find the handle, grasp it, press the lever, push, else pull and swing the door open with the base."""
+"""OPEN_DOOR: find the handle, grasp it, press the lever, push, else pull and crack the door open with the base."""
 
 import copy
 import math
@@ -86,8 +86,11 @@ APPROACH_GUARD = replace(
 
 # m the gripper backs off the lever after letting go of a swung door
 RETREAT_DISTANCE = 0.08
+# deg the door is held open to before letting go, the straight pull's share included
+CRACK_ANGLE = 30.0
+CRACK_SLACK = 5.0  # deg short of the crack that still counts as cracked
 # "compliant": the arm yields to the door while the base turns; "rigid": the arm holds still
-SWING_MODE = "compliant"
+SWING_MODE = "rigid"
 SWING_MODES = ("compliant", "rigid")
 
 
@@ -215,7 +218,9 @@ def pick_handle(
             )
             opened = pull_open(arm, unpress, pull)
         if opened and base is not None:
-            return swing(arm, base, handle, door_width, swing_mode, baseline)
+            # The swing turns the rest of the crack the pull left
+            angle = CRACK_ANGLE - math.degrees(math.asin(pull / max(hinge, pull)))
+            return swing(arm, base, handle, door_width, swing_mode, baseline, angle)
     return let_go(arm, opened)
 
 
@@ -226,8 +231,9 @@ def swing(
     door_width=door_swing.DOOR_WIDTH,
     swing_mode=SWING_MODE,
     baseline=None,
+    angle=CRACK_ANGLE,
 ) -> bool:
-    """Turn the base about the hinge holding the lever, then let go and back off it."""
+    """Turn the base ``angle`` deg about the hinge holding the lever, then let go and back off it."""
     with arm.phase("swing_door"):
         hinge = door_swing.odom_hinge(arm, handle, width=door_width)
         if hinge is None:
@@ -235,19 +241,19 @@ def swing(
             return let_go(arm, False)
         if swing_mode == "compliant":
             turned = door_compliance.compliant_swing(
-                arm, base, hinge, baseline=baseline
+                arm, base, hinge, angle=angle, baseline=baseline
             )
         else:
-            turned = door_swing.swing_open(arm, base, hinge)
+            turned = door_swing.swing_open(arm, base, hinge, angle=angle)
     let_go(arm, True)
     with arm.phase("retreat_from_door"):
         if not arm.cartesian_approach(PULL, RETREAT_DISTANCE, PULL_SPEED):
             arm.logger.warn("Door: backing off the lever did not complete")
-    opened = turned >= door_swing.SWING_ANGLE - 5.0
+    cracked = turned >= angle - CRACK_SLACK
     arm.logger.info(
-        f"Door {'open' if opened else 'only partly open'}: swung {turned:.0f} deg"
+        f"Door {'cracked open' if cracked else 'not cracked open'}: swung {turned:.0f} of {angle:.0f} deg"
     )
-    return opened
+    return cracked
 
 
 def grasp_poses(arm, handle) -> list:
