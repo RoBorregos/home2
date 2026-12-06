@@ -2006,11 +2006,19 @@ def test_door_pull_cracks_with_the_base_then_backs_off(
         assert door_swing.footprint_clearance(base.moves[-1], hinge) == pytest.approx(
             door_swing.DOOR_WIDTH + door_swing.LEAF_MARGIN
         )
+        # Then the closed gripper slides in behind the leaf and closes in on it
+        assert arm.calls.count("close_gripper") == 2 and "clear_octomap" in arm.calls
+        slide, push = arm.approaches[-1], np.asarray(arm.guard_directions[-1])
+        assert slide[1] == pytest.approx(
+            door_swing.EDGE_CLEARANCE + door_swing.PUSH_INSET
+        )
+        assert push @ slide[0] == pytest.approx(0.0, abs=1e-9)
+        assert push[0] < 0.0  # toward the robot, opening the leaf
 
 
 @pytest.mark.parametrize("side", ["right", "left"])
 @pytest.mark.parametrize("width", [0.75, 0.80, 0.90])
-def test_door_base_goes_round_the_free_edge_outside_the_leafs_sweep(side, width):
+def test_door_base_and_paddle_go_round_the_free_edge(side, width):
     # The door_house door: wall x = 0, the robot on +x facing it, a right hinge on +y
     mirror = 1.0 if side == "right" else -1.0
     hinge, closed = np.array([0.0, 0.403 * mirror]), np.array([0.0, -mirror])
@@ -2032,6 +2040,20 @@ def test_door_base_goes_round_the_free_edge_outside_the_leafs_sweep(side, width)
         to_hinge = hinge - pose[:2]
         ahead = np.array([np.cos(pose[2]), np.sin(pose[2])])
         assert ahead @ to_hinge == pytest.approx(np.linalg.norm(to_hinge))
+    # The paddle goes past the free edge behind the leaf's back face, then in toward the hinge
+    past, pushing, opening = door_swing.paddle_points(hinge, closed, width, 30.0, side)
+    along = door_swing.leaf_direction(closed, 30.0, side)
+    behind = -door_swing.LEAF_THICKNESS - door_swing.PADDLE_GAP
+    for point, out in (
+        (past, width + door_swing.EDGE_CLEARANCE),
+        (pushing, width - door_swing.PUSH_INSET),
+    ):
+        assert [(point - hinge) @ along, (point - hinge) @ opening] == pytest.approx(
+            [out, behind]
+        )
+    # Pushing it opens the leaf further, toward the robot
+    assert opening == pytest.approx(door_swing.leaf_direction(closed, 120.0, side))
+    assert opening[0] > 0.0
 
 
 def test_door_alignment_puts_the_handle_on_the_grasp_spot():

@@ -38,6 +38,12 @@ LEAF_MARGIN = 0.15
 ARC_STEP = 15.0  # deg between the base's waypoints round the free edge
 WAYPOINT_TOLERANCE = 0.05  # m
 WAYPOINT_HEADING_TOLERANCE = math.radians(6.0)
+# The paddle (closed gripper) behind the leaf
+LEAF_THICKNESS = 0.04  # m
+PADDLE_GAP = 0.08  # m off the leaf's back face it slides in at
+EDGE_CLEARANCE = 0.10  # m past the free edge it goes round
+# m in from the free edge it meets the leaf; still on the leaf when the door is 0.05 m narrower
+PUSH_INSET = 0.15
 
 
 def hinge_point(
@@ -145,6 +151,19 @@ def leaf_direction(closed, angle: float, side: str = HINGE_SIDE) -> np.ndarray:
 def free_edge(hinge_xy, closed, width: float, angle: float, side: str = HINGE_SIDE):
     """The leaf's free (latch) edge, ``angle`` deg open."""
     return np.asarray(hinge_xy) + width * leaf_direction(closed, angle, side)
+
+
+def paddle_points(hinge_xy, closed, width: float, angle: float, side=HINGE_SIDE):
+    """(past, pushing, opening): paddle points (odom) behind the leaf, past its free edge and PUSH_INSET in, and its opening normal."""
+    along = leaf_direction(closed, angle, side)
+    # The leaf's face toward the robot turns this way as it opens
+    opening = leaf_direction(closed, angle + 90.0, side)
+    behind = np.asarray(hinge_xy) - (LEAF_THICKNESS + PADDLE_GAP) * opening
+    return (
+        behind + (width + EDGE_CLEARANCE) * along,
+        behind + (width - PUSH_INSET) * along,
+        opening,
+    )
 
 
 def footprint_clearance(pose, point) -> float:
@@ -299,6 +318,7 @@ __all__ = [
     "leaf_direction",
     "odom_closed",
     "odom_hinge",
+    "paddle_points",
     "push_stance",
     "reposition",
     "swing_open",

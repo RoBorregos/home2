@@ -20,6 +20,7 @@ from scipy.spatial.transform import Rotation
 
 from pick_and_place.pipelines import door_compliance, door_swing
 from pick_and_place.pipelines.profiles import ForceGuardProfile
+from pick_and_place.robot.base import ODOM_FRAME
 from pick_and_place.robot.geometry import offset_along_approach, set_quaternion
 
 PUSH = np.array([0.0, -1.0, 0.0])
@@ -90,6 +91,15 @@ RETREAT_DISTANCE = 0.08
 CRACK_ANGLE = 30.0
 CRACK_SLACK = 5.0  # deg short of the crack that still counts as cracked
 TUCK_POSE = "nav_pose"  # the arm over the base while it drives round the leaf
+# m below the handle the paddle meets the leaf, clear of the lever on its back
+PUSH_DROP = 0.20
+PADDLE_SPEED = 25.0  # mm/s sliding in behind the leaf
+# Closing in on the leaf's back: contact counts past 2 cm, up to 5 cm past where it should be
+PADDLE_GUARD = replace(
+    OPEN_GUARD,
+    max_descent=door_swing.PADDLE_GAP + 0.05,
+    min_contact_descent=0.02,
+)
 # "compliant": the arm yields to the door while the base turns; "rigid": the arm holds still
 SWING_MODE = "rigid"
 SWING_MODES = ("compliant", "rigid")
@@ -234,7 +244,7 @@ def swing(
     baseline=None,
     pulled=0.0,
 ) -> bool:
-    """Crack the door (``pulled`` deg open) to CRACK_ANGLE turning the base about the hinge holding the lever, let go, back off, drive round its free edge."""
+    """Crack the door (``pulled`` deg open) to CRACK_ANGLE turning the base about the hinge holding the lever, let go, back off, push it open."""
     angle = CRACK_ANGLE - pulled
     with arm.phase("swing_door"):
         hinge = door_swing.odom_hinge(arm, handle, width=door_width)
@@ -258,16 +268,89 @@ def swing(
     )
     if not cracked:
         return False
+    return push_open(arm, base, handle, hinge, closed, door_width, pulled + turned)
+
+
+def push_open(arm, base, handle, hinge, closed, door_width, angle) -> bool:
+    """Drive the base round the free edge of the leaf ``angle`` deg open and get the paddle behind it."""
     with arm.phase("reposition_base"):
         if not arm.move_to_named_position(TUCK_POSE):
             arm.logger.error(f"Door: could not tuck the arm in {TUCK_POSE}")
             return False
-        if not door_swing.reposition(
-            arm, base, hinge, closed, door_width, pulled + turned
-        ):
+        if not door_swing.reposition(arm, base, hinge, closed, door_width, angle):
             arm.logger.error("Door: could not drive the base round the free edge")
             return False
+    with arm.phase("insert_paddle"):
+        return insert_paddle(arm, handle, hinge, closed, door_width, angle)
+
+
+def insert_paddle(arm, handle, hinge, closed, door_width, angle) -> bool:
+    """Close the gripper into a paddle, take it round the free edge behind the leaf, slide it in, close in on the leaf."""
+    h = np.array([hinge.point.x, hinge.point.y])
+    past, pushing, opening = door_swing.paddle_points(h, closed, door_width, angle)
+    centre = arm.to_frame(handle.center, ODOM_FRAME)
+    if centre is None:
+        arm.logger.error("Door paddle: no TF from the handle to odom")
+        return False
+    height = centre.point.z - PUSH_DROP
+    arm.close_gripper()
+    # Voxels of the leaf at its earlier angles would block the IK behind it
+    arm.clear_octomap()
+    # Fingers closing toward the leaf first, then away (the wrist turned over)
+    for closing in (opening, -opening):
+        points = (past, pushing, pushing + opening)
+        poses = [paddle_pose(arm, p, height, pushing - past, closing) for p in points]
+        if any(pose is None for pose in poses):
+            arm.logger.error("Door paddle: no TF from odom to link_base")
+            return False
+        slide = _position(poses[1]) - _position(poses[0])
+        length = float(np.linalg.norm(slide))
+        ik = arm.nearest_ik(poses[0])
+        rate = None
+        if ik is not None:
+            rate = arm.drive_joint_rate(poses[0], slide / length, length, ik[2])
+        if rate is not None and rate * PADDLE_SPEED / 1000.0 <= MAX_DRIVE_JOINT_SPEED:
+            break
+        why = (
+            "unreachable"
+            if rate is None
+            else f"slide at {rate * PADDLE_SPEED / 1000.0:.2f} rad/s"
+        )
+        arm.logger.warn(
+            f"Door paddle: {why} with the fingers closing along {np.round(closing, 2).tolist()}"
+        )
+    else:
+        arm.logger.error("Door paddle: no way round the free edge")
+        return False
+    if not arm.move_joints(ik[0], velocity=GRASP_VELOCITY):
+        arm.logger.error("Door paddle: the joint move past the free edge failed")
+        return False
+    if not arm.cartesian_approach(slide / length, length, PADDLE_SPEED):
+        arm.logger.error("Door paddle: the slide behind the leaf did not complete")
+        return False
+    push = _position(poses[2]) - _position(poses[1])
+    result = arm.force_guarded_descent(PADDLE_GUARD, push / np.linalg.norm(push))
+    if result.descended_m <= 0.0:
+        arm.logger.error("Door paddle: closing in on the leaf could not start")
+        return False
+    arm.logger.info(
+        f"Door paddle: {'touched the leaf' if result.contact else 'no contact'} after {result.descended_m * 1000:.0f} mm"
+    )
     return True
+
+
+def paddle_pose(arm, point, height: float, axis, closing):
+    """link_base pose putting the fingertips at odom (``point``, ``height``), pointing ``axis``, closing along ``closing``."""
+    z = np.append(axis / np.linalg.norm(axis), 0.0)
+    y = np.append(closing, 0.0)
+    pose = PoseStamped()
+    pose.header.frame_id = ODOM_FRAME
+    pose.pose.position.x, pose.pose.position.y = map(float, point)
+    pose.pose.position.z = float(height)
+    quat = Rotation.from_matrix(np.column_stack((np.cross(y, z), y, z))).as_quat()
+    set_quaternion(pose, quat)
+    tip = offset_along_approach(pose, arm.tip_offset("geometric_tip_offset"))
+    return arm.to_frame(tip, "link_base")
 
 
 def grasp_poses(arm, handle) -> list:
@@ -500,9 +583,11 @@ __all__ = [
     "execute",
     "grasp_poses",
     "guarded_open",
+    "insert_paddle",
     "pick_handle",
     "press_lever",
     "pull_open",
     "pull_distance",
+    "push_open",
     "swing",
 ]
