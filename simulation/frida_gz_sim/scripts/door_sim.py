@@ -76,6 +76,8 @@ class DoorSim(Node):
         self.close_delay = self.declare_parameter("close_delay", 0.8).value
         self.depth_slack = self.declare_parameter("depth_slack", 0.015).value
         self.stiffness = self.declare_parameter("stiffness", 1500.0).value
+        # N/m once the bar is bottomed in the pads and the leaf cannot give (latched or on its stop), as a real closed door
+        self.stop_stiffness = self.declare_parameter("stop_stiffness", 30000.0).value
         # N the pads hold before the bar slips deeper between them
         self.slip_force = self.declare_parameter("slip_force", 15.0).value
         # N per m/s of the grip along the swing, like a door closer's damper
@@ -240,8 +242,11 @@ class DoorSim(Node):
             )
             error_leaf = leaf - nearest
             self.hinge_cmd, self.lever_cmd = hinge, angle
-            error = _rot_z(hinge).apply(error_leaf)
-            force_door = -self.stiffness * error
+            # Deeper than the bottomed bar means the leaf could not swing away from the push: rigid along the door normal
+            stiffness = np.full(3, self.stiffness)
+            if error_leaf[0] < 0.0:
+                stiffness[0] = self.stop_stiffness
+            force_door = -_rot_z(hinge).apply(stiffness * error_leaf)
             # Resistance to the swing, along the grip's motion about the hinge
             t_prev, h_prev = self._last_hinge
             rate = (self.hinge - h_prev) / max(now - t_prev, 1e-3)

@@ -15,6 +15,7 @@ from frida_constants.xarm_configurations import NAV_POSE
 from frida_interfaces.action import ManipulationAction, MoveJoints
 from frida_interfaces.msg import ManipulationTask
 from rclpy.action import ActionClient
+from rclpy.duration import Duration
 from rclpy.node import Node
 from sensor_msgs.msg import JointState
 from std_msgs.msg import Float32
@@ -26,6 +27,8 @@ from task_manager.utils.task import Task
 MANIPULATION_ACTION_SERVER = "/manipulation/manipulation_action_server"
 # The door wall is the world plane x = 0; the robot starts at x > 0
 THROUGH_X = -0.5
+# Wall-clock limit as a multiple of a sim-time timeout, for a sim that stops publishing /clock
+WALL_BACKSTOP = 10.0
 OPEN_ANGLE = 80.0  # deg the door must reach to count as open
 
 
@@ -59,8 +62,14 @@ class SimDoorTM(Node):
         )
 
     def wait_future(self, future, timeout: float):
-        end = time.time() + timeout
-        while not future.done() and time.time() < end:
+        """Waits ``timeout`` s of sim time (a busy machine runs it slower than real time), with a wall backstop if the sim dies."""
+        end = self.get_clock().now() + Duration(seconds=timeout)
+        wall_end = time.time() + WALL_BACKSTOP * timeout
+        while (
+            not future.done()
+            and self.get_clock().now() < end
+            and time.time() < wall_end
+        ):
             rclpy.spin_once(self, timeout_sec=0.1)
         return future.result() if future.done() else None
 
