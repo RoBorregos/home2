@@ -2029,6 +2029,7 @@ def _arc_clock(monkeypatch):
 
 
 # The fingertips follow the lever's arc, the gripper turning with the leaf, to short of where the arm's IK runs out
+# by as much as backing off the lever needs
 @pytest.mark.parametrize("side", ["right", "left"])
 def test_door_arc_pull_follows_the_lever_round_the_hinge_to_the_arm_reach(
     monkeypatch, side
@@ -2036,8 +2037,8 @@ def test_door_arc_pull_follows_the_lever_round_the_hinge_to_the_arm_reach(
     _arc_clock(monkeypatch)
     arm = _ArcArm(side, reach=35.0)
     turned = door_pipeline.arc_pull(arm, arm.handle, side, door_swing.DOOR_WIDTH, 45.0)
-    # Stopped short of the IK limit, where the stretched arm cannot back off the lever
-    assert turned == pytest.approx(35.0 - door_pipeline.ARC_MARGIN, abs=0.5)
+    # The 8 cm back-off goes ~6 deg further round the hinge: of the 35 deg reach it stops at 25
+    assert turned == pytest.approx(25.0, abs=0.5)
     radius = np.linalg.norm(arm.start[:2] - arm.hinge)
     assert np.linalg.norm(arm.tip()[:2] - arm.hinge) == pytest.approx(radius, abs=0.002)
     assert arm.tip()[2] == pytest.approx(arm.start[2], abs=0.002)
@@ -2059,6 +2060,43 @@ def test_door_arc_pull_stops_when_the_arm_strains(monkeypatch):
     )
     assert turned == pytest.approx(12.0, abs=0.5)
     assert "arm effort up" in arm.logger.info_messages[-1]
+
+
+# Off the lever along the gripper the arc turned, then in toward the arm base (not on if the first move fails)
+def test_door_arc_retreat_backs_off_the_turned_lever_then_draws_in():
+    arm = FakeArm(link_pose=make_pose(-0.40, -0.30, 0.48))
+    assert door_pipeline.arc_retreat(arm, 30.0)
+    (back, backed, _), (inward, drawn, _) = arm.approaches
+    np.testing.assert_allclose(back, [-0.5, np.sqrt(3.0) / 2.0, 0.0], atol=1e-6)
+    np.testing.assert_allclose(inward, [0.8, 0.6, 0.0], atol=1e-6)
+    assert (backed, drawn) == (
+        door_pipeline.RETREAT_DISTANCE,
+        door_pipeline.ARC_PULL_IN,
+    )
+    arm = FakeArm(link_pose=make_pose(-0.40, -0.30, 0.48), descent_results=[False])
+    assert not door_pipeline.arc_retreat(arm, 30.0)
+    assert len(arm.approaches) == 1
+
+
+# The tuck plans round the octomap's leaf, and clears it only when its smear leaves no plan
+def test_door_tuck_clears_the_octomap_only_when_the_leaf_blocks_the_plan():
+    arm = FakeArm()
+    assert door_pipeline.tuck(arm)
+    assert "clear_octomap" not in arm.calls
+    arm = FakeArm(named_position_results=[False, True])
+    assert door_pipeline.tuck(arm)
+    assert arm.calls == [
+        "move_to_named_position",
+        "clear_octomap",
+        "move_to_named_position",
+    ]
+
+
+# Nav leaves the robot away from the latch, so the hinge is on the other side of the handle it sees
+@pytest.mark.parametrize("y, side", [(0.25, "right"), (-0.30, "left")])
+def test_door_hinge_side_is_opposite_the_handle(y, side):
+    handle = SimpleNamespace(center=make_point(0.70, y, 0.98))
+    assert door_swing.hinge_side(handle) == side
 
 
 # Beside the door the base stays out of the leaf's sweep, whose disc a wider door widens (0.75-0.90 m)

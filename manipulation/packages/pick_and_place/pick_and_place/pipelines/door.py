@@ -117,8 +117,9 @@ ARC_ANGLE = (
 )
 ARC_SPEED = 0.02  # m/s of the fingertips along the arc
 ARC_STEP = 5.0  # deg between the reach checks along the arc
-# deg short of the IK limit it stops: the stretched arm crawls there and cannot plan the move back off the lever
-ARC_MARGIN = 5.0
+# m the fingers draw in toward the arm base after backing off the lever, away from the leaf before the tuck
+ARC_PULL_IN = 0.10
+LEAF_SETTLE = 1.0  # s the octomap takes in the open leaf the tuck plans round
 ARC_GAIN = 1.0  # 1/s back onto the fingertips' start radius and height
 ARC_TIMEOUT = 120.0  # s; ~25 s at ARC_SPEED, the sim runs down to ~0.3 real time
 
@@ -153,6 +154,13 @@ def execute(
     if handle is None:
         return False
     arm.logger.info(f"Door handle {describe(handle)}")
+    if side == door_swing.AUTO_SIDE:
+        # Nav leaves the robot away from the latch: the hinge is on the other side of the handle
+        side = door_swing.hinge_side(handle)
+        y = handle.center.point.y
+        arm.logger.info(
+            f"Door: handle {abs(y) * 1000:.0f} mm to the {'left' if y > 0.0 else 'right'}, so the hinge is on the {side}"
+        )
     if base is not None:
         spot = door_swing.grasp_spot(swing_mode, side)
         handle = line_up(arm, perception, base, handle, spot)
@@ -314,12 +322,13 @@ def swing(
             turned = door_swing.swing_open(arm, base, hinge, side=side, angle=angle)
     let_go(arm, True)
     with arm.phase("retreat_from_door"):
-        # Straight back off the lever, which the arc pull turned with the leaf
-        back = PULL
         if swing_mode == "arc":
-            turn = door_swing.swing_sign(side) * turned
-            back = Rotation.from_euler("z", turn, degrees=True).apply(PULL)
-        if not arm.cartesian_approach(back, RETREAT_DISTANCE, FREE_SPEED):
+            backed = arc_retreat(arm, door_swing.swing_sign(side) * turned)
+            # The camera, clear of the leaf now, puts it in the octomap the tuck plans round
+            time.sleep(LEAF_SETTLE)
+        else:
+            backed = arm.cartesian_approach(PULL, RETREAT_DISTANCE, FREE_SPEED)
+        if not backed:
             arm.logger.warn("Door: backing off the lever did not complete")
     cracked = pulled + turned >= CRACK_ANGLE - ANGLE_SLACK
     arm.logger.info(
@@ -342,8 +351,7 @@ def arc_pull(arm, handle, side, door_width, angle) -> float:
         arm.logger.error("Door arc: no TF from the handle or the gripper to link_base")
         return 0.0
     h = np.array([hinge.point.x, hinge.point.y])
-    reach = arc_reach(arm, grasp, h, sign, angle)
-    reach = reach if reach >= angle else reach - ARC_MARGIN
+    reach = arc_exit(arm, grasp, h, sign, arc_reach(arm, grasp, h, sign, angle))
     baseline = door_compliance.effort_baseline(arm)
     eef = door_compliance._in_frame(arm, "link_base", door_compliance.EEF_LINK)
     if reach <= 0.0 or baseline is None or eef is None:
@@ -406,6 +414,49 @@ def arc_reach(arm, grasp, hinge_xy, sign: float, angle: float) -> float:
     return angle
 
 
+def arc_exit(arm, grasp, hinge_xy, sign: float, reach: float) -> float:
+    """Degrees, from ``reach`` down in ARC_STEP, the arc pull may stop at and still back off the lever and draw in (IK as drive_blocked)."""
+    angle = reach
+    while angle > 0.0:
+        pose = _turned(grasp, hinge_xy, sign * angle)
+        back = _back_off(sign * angle)
+        clear = _shifted(pose, back * RETREAT_DISTANCE)
+        moves = ((pose, back, RETREAT_DISTANCE), (clear, _inward(clear), ARC_PULL_IN))
+        rates = (arm.drive_joint_rate(*move) for move in moves)
+        if all(
+            r is not None and r * FREE_SPEED / 1000.0 <= MAX_DRIVE_JOINT_SPEED
+            for r in rates
+        ):
+            arm.logger.info(
+                f"Door arc: stopping at {angle:.0f} deg, where the arm backs off the lever"
+            )
+            return angle
+        angle -= ARC_STEP
+    arm.logger.info(
+        f"Door arc: the arm cannot back off the lever anywhere short of {reach:.0f} deg"
+    )
+    return 0.0
+
+
+def arc_retreat(arm, turn: float) -> bool:
+    """Back off the lever the arc pull turned ``turn`` deg, then draw in toward the arm base, clear of the leaf."""
+    if not arm.cartesian_approach(_back_off(turn), RETREAT_DISTANCE, FREE_SPEED):
+        return False
+    pose = arm.link_pose(GRASP_LINK_FRAME)
+    return pose is not None and arm.cartesian_approach(
+        _inward(pose), ARC_PULL_IN, FREE_SPEED
+    )
+
+
+def tuck(arm) -> bool:
+    """The arm to TUCK_POSE round the octomap (the leaf); once more after clearing it, when the leaf's smear blocks the plan."""
+    if arm.move_to_named_position(TUCK_POSE):
+        return True
+    arm.logger.warn(f"Door: no plan to {TUCK_POSE} round the octomap, clearing it")
+    arm.clear_octomap()
+    return arm.move_to_named_position(TUCK_POSE)
+
+
 def push_open(
     arm,
     base,
@@ -435,7 +486,7 @@ def push_open(
         if opened:
             break
     with arm.phase("retract_arm"):
-        if not arm.move_to_named_position(TUCK_POSE):
+        if not tuck(arm):
             arm.logger.warn(f"Door: could not tuck the arm in {TUCK_POSE}")
     return opened
 
@@ -445,7 +496,7 @@ def sweep_open(
 ):
     """Base round the free edge, paddle behind the leaf, sweep to SWEEP_ANGLE, paddle out: the door angle by odometry, None on failure."""
     with arm.phase("reposition_base"):
-        if not arm.move_to_named_position(TUCK_POSE):
+        if not tuck(arm):
             arm.logger.error(f"Door: could not tuck the arm in {TUCK_POSE}")
             return None
         if not door_swing.reposition(arm, base, hinge, closed, door_width, angle, side):
@@ -490,7 +541,7 @@ def measure_door(
         h = np.array([hinge.point.x, hinge.point.y])
         view = door_swing.doorway_view(h, closed, door_width, side)
         if not (
-            arm.move_to_named_position(TUCK_POSE)
+            tuck(arm)
             and base.move_to(view)
             and arm.move_to_named_position(
                 DOOR_HANDLE_STARE_POSE, velocity=FAST_VELOCITY
@@ -795,6 +846,18 @@ def _shifted(pose, vector) -> PoseStamped:
     return moved
 
 
+def _back_off(turn: float) -> np.ndarray:
+    """Straight off the lever (link_base) once the arc pull turned it ``turn`` deg with the leaf."""
+    return Rotation.from_euler("z", turn, degrees=True).apply(PULL)
+
+
+def _inward(pose) -> np.ndarray:
+    """Level unit vector (link_base) from ``pose`` toward the arm base."""
+    p = pose.pose.position
+    flat = -np.array([p.x, p.y, 0.0])
+    return flat / np.linalg.norm(flat)
+
+
 def _turned(pose, hinge_xy, degrees: float) -> PoseStamped:
     """Copy of ``pose`` turned ``degrees`` about the vertical axis through ``hinge_xy`` (its frame)."""
     turn = Rotation.from_euler("z", degrees, degrees=True)
@@ -818,8 +881,10 @@ def _rotation(pose) -> Rotation:
 
 
 __all__ = [
+    "arc_exit",
     "arc_pull",
     "arc_reach",
+    "arc_retreat",
     "choose_grasp",
     "describe",
     "drive_blocked",
@@ -835,4 +900,5 @@ __all__ = [
     "push_open",
     "sweep_open",
     "swing",
+    "tuck",
 ]

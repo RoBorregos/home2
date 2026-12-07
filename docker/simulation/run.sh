@@ -182,10 +182,11 @@ DOOR_HINGE=${DOOR_HINGE:-right}
 # The pipeline's door_swing_mode (door.SWING_MODES), its default when empty; "arc" stands beside the door
 DOOR_SWING=${DOOR_SWING:-}
 
-# The lever 8 cm outside the robot's middle (arc: 0.30 m toward the hinge), wherever the width and hinge side put it
+# The lever 8 cm outside the robot's middle, wherever the width and hinge side put it
+# (arc: centred on the leaf, as nav leaves it; the pipeline finds the hinge side and lines up beside the door)
 door_spawn_y() {
-  awk -v w="$DOOR_WIDTH" -v s="$([ "$DOOR_HINGE" = right ] && echo 1 || echo -1)" \
-      -v off="$([ "$DOOR_SWING" = arc ] && echo -0.178 || echo 0.147)" 'BEGIN { printf "%.3f", s * (off - w / 2) }'
+  [ "$DOOR_SWING" = arc ] && { echo 0.000; return; }
+  awk -v w="$DOOR_WIDTH" -v s="$([ "$DOOR_HINGE" = right ] && echo 1 || echo -1)" 'BEGIN { printf "%.3f", s * (0.147 - w / 2) }'
 }
 
 # The door_house map is built from this spawn pose (mapper_params_door.yaml)
@@ -224,9 +225,9 @@ start_all() {
     nav) wait_for_logs "navigation:Finished Setup, Starting monitoring" ;;
     all) wait_for_logs "manipulation:Manipulation core started" "vision:Loaded models" "navigation:Finished Setup, Starting monitoring" ;;
   esac
-  # The pipeline's hinge side matches the generated door
+  # The pipeline's hinge side matches the generated door (arc: auto, from where it sees the handle)
   if [ "$AREA" = door ] || [ "$AREA" = door_nav ]; then
-    in_container "ros2 param set /manipulation_core door_hinge_side $DOOR_HINGE"
+    in_container "ros2 param set /manipulation_core door_hinge_side $([ "$DOOR_SWING" = arc ] && echo auto || echo "$DOOR_HINGE")"
     [ -z "$DOOR_SWING" ] || in_container "ros2 param set /manipulation_core door_swing_mode $DOOR_SWING"
   fi
   # RViz needs the planning scene, so it starts once move_group is up

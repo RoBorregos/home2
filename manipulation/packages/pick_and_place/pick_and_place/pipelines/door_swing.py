@@ -17,6 +17,8 @@ LEVER_PIVOT_INSET = 0.07  # m from the latch edge to the lever pivot
 # The lever tip points at the hinge; "right" as seen from the robot
 HINGE_SIDE = "right"
 HINGE_SIDES = ("left", "right")
+# Nav leaves the robot away from the latch, so the hinge is on the side opposite the handle
+AUTO_SIDE = "auto"
 SWING_ANGLE = 75.0  # deg the base turns
 SWING_RATE = 0.12  # rad/s
 RAMP_TIME = 1.0  # s to reach SWING_RATE
@@ -64,6 +66,11 @@ def hinge_point(
     toward = right if side == "right" else -right
     reach = width - LEVER_PIVOT_INSET - handle.length / 2.0
     return centre - normal * handle.standoff + toward * reach
+
+
+def hinge_side(handle) -> str:
+    """The hinge side opposite the handle as seen from the robot (base_link +y is its left)."""
+    return "right" if handle.center.point.y > 0.0 else "left"
 
 
 def swing_sign(side: str = HINGE_SIDE) -> float:
@@ -344,6 +351,7 @@ __all__ = [
     "free_edge",
     "grasp_spot",
     "hinge_point",
+    "hinge_side",
     "leaf_direction",
     "odom_closed",
     "odom_hinge",

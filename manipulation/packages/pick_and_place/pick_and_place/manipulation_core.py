@@ -92,8 +92,8 @@ class ManipulationCore(Node):
         # Leaf width the door swing assumes to place the hinge (m)
         self.declare_parameter("door_width", door_pipeline.door_swing.DOOR_WIDTH)
         self.declare_parameter("door_swing_mode", door_pipeline.SWING_MODE)
-        # Hinge side seen from the robot facing the door; the lever tip points at it
-        self.declare_parameter("door_hinge_side", door_pipeline.door_swing.HINGE_SIDE)
+        # Hinge side seen from the robot facing the door; "auto": opposite the handle it sees
+        self.declare_parameter("door_hinge_side", door_pipeline.door_swing.AUTO_SIDE)
         self.add_on_set_parameters_callback(self._validate_parameters)
 
         self.arm = RobotArm(self)
@@ -249,13 +249,13 @@ class ManipulationCore(Node):
                     successful=False,
                     reason=f"door_swing_mode must be one of {door_pipeline.SWING_MODES}",
                 )
-            if (
-                parameter.name == "door_hinge_side"
-                and parameter.value not in door_pipeline.door_swing.HINGE_SIDES
+            if parameter.name == "door_hinge_side" and parameter.value not in (
+                *door_pipeline.door_swing.HINGE_SIDES,
+                door_pipeline.door_swing.AUTO_SIDE,
             ):
                 return SetParametersResult(
                     successful=False,
-                    reason=f"door_hinge_side must be one of {door_pipeline.door_swing.HINGE_SIDES}",
+                    reason=f"door_hinge_side must be one of {door_pipeline.door_swing.HINGE_SIDES} or auto",
                 )
             if parameter.name == "pick_method" and parameter.value not in PICK_METHODS:
                 return SetParametersResult(
