@@ -15,6 +15,7 @@ from frida_constants.manipulation_constants import (
     GRIPPER_REACH,
     SHELF_SURVEY_SETTLE,
 )
+from frida_interfaces.msg import CollisionObject
 from geometry_msgs.msg import PoseStamped
 from scipy.spatial.transform import Rotation
 
@@ -86,7 +87,7 @@ APPROACH_GUARD = replace(
 
 
 # m the gripper backs off the lever after letting go of a swung door
-RETREAT_DISTANCE = 0.08
+RETREAT_DISTANCE = 0.10
 # deg the door is held open to before letting go, the straight pull's share included
 CRACK_ANGLE = 30.0
 ANGLE_SLACK = 5.0  # deg short of the crack angle that still counts
@@ -99,6 +100,8 @@ PADDLE_BACKOFF = 0.10
 # deg by odometry the paddle sweeps the door open to; a 0.10 m wider door lags ~15% (its hinge is further)
 SWEEP_ANGLE = 100.0
 TUCK_POSE = "nav_pose"  # the arm over the base while it drives round the leaf
+# On the way from the open leaf to TUCK_POSE: the arm folded further back, its fingertips ~0.23 m nearer the robot
+TUCK_WAYPOINT = DOOR_HANDLE_STARE_POSE
 # m below the handle the paddle meets the leaf, clear of the lever on its back
 PUSH_DROP = 0.20
 FREE_SPEED = 40.0  # mm/s, moves clear of the door: off the lever, the paddle in and out behind the leaf
@@ -112,14 +115,21 @@ PADDLE_GUARD = replace(
 # "arc": from beside the door the arm alone pulls the lever round the hinge, the base only sweeps it open after
 SWING_MODE = "rigid"
 SWING_MODES = ("compliant", "rigid", "arc")
-ARC_ANGLE = (
-    45.0  # deg the arc pull aims for; the arm's reach usually stops it first (~40 deg)
-)
+# deg the arc pull aims for, short of the arm's reach (~40): a right hinge's joint 1 is at -176 of its 178 deg by 33
+ARC_ANGLE = 30.0
+# deg the arc must crack the door; the paddle goes in ~0.22 m behind the leaf
+ARC_MIN_CRACK = 20.0
 ARC_SPEED = 0.02  # m/s of the fingertips along the arc
 ARC_STEP = 5.0  # deg between the reach checks along the arc
 # m the fingers draw in toward the arm base after backing off the lever, away from the leaf before the tuck
-ARC_PULL_IN = 0.10
-LEAF_SETTLE = 1.0  # s the octomap takes in the open leaf the tuck plans round
+ARC_PULL_IN = 0.20
+# The open leaf the tuck after the arc plans round: the sim's octomap drops it (above 0.76 m), the ZED barely sees it this close
+LEAF_ID = "door_leaf"
+LEAF_THICKNESS = 0.04  # m behind the face the hinge point sits on
+LEAF_SPAN = (
+    0.4,
+    2.0,
+)  # m above the floor: the arm's height, clear of the base beside the leaf
 ARC_GAIN = 1.0  # 1/s back onto the fingertips' start radius and height
 ARC_TIMEOUT = 120.0  # s; ~25 s at ARC_SPEED, the sim runs down to ~0.3 real time
 
@@ -324,13 +334,16 @@ def swing(
     with arm.phase("retreat_from_door"):
         if swing_mode == "arc":
             backed = arc_retreat(arm, door_swing.swing_sign(side) * turned)
-            # The camera, clear of the leaf now, puts it in the octomap the tuck plans round
-            time.sleep(LEAF_SETTLE)
         else:
             backed = arm.cartesian_approach(PULL, RETREAT_DISTANCE, FREE_SPEED)
         if not backed:
             arm.logger.warn("Door: backing off the lever did not complete")
-    cracked = pulled + turned >= CRACK_ANGLE - ANGLE_SLACK
+        if swing_mode == "arc" and not tuck_round_leaf(
+            arm, hinge, closed, door_width, pulled + turned, side
+        ):
+            arm.logger.warn(f"Door: could not tuck the arm in {TUCK_POSE}")
+    least = ARC_MIN_CRACK if swing_mode == "arc" else CRACK_ANGLE - ANGLE_SLACK
+    cracked = pulled + turned >= least
     arm.logger.info(
         f"Door {'cracked open' if cracked else 'not cracked open'}: swung {turned:.0f} of {angle:.0f} deg"
     )
@@ -446,6 +459,46 @@ def arc_retreat(arm, turn: float) -> bool:
     return pose is not None and arm.cartesian_approach(
         _inward(pose), ARC_PULL_IN, FREE_SPEED
     )
+
+
+def tuck_round_leaf(arm, hinge, closed, width, angle, side) -> bool:
+    """Tuck by TUCK_WAYPOINT with the leaf ``angle`` deg open in the planning scene, so the arm swings round it, not through it."""
+    box = leaf_box(arm, hinge, closed, width, angle, side)
+    if box is not None:
+        arm.add_collision_object(box)
+    try:
+        if not arm.move_to_named_position(TUCK_WAYPOINT):
+            arm.logger.warn(f"Door: no plan to {TUCK_WAYPOINT}, tucking from here")
+        return tuck(arm)
+    finally:
+        if box is not None:
+            arm.remove_collision_object(LEAF_ID)
+
+
+def leaf_box(arm, hinge, closed, width, angle, side):
+    """The leaf ``angle`` deg open about ``hinge`` (odom) as a base_link CollisionObject box, or None without TF."""
+    along = door_swing.leaf_direction(closed, angle, side)
+    # Away from the robot's side of the leaf, which turns toward it
+    behind = door_swing.swing_sign(side) * np.array([along[1], -along[0]])
+    centre = (
+        np.array([hinge.point.x, hinge.point.y])
+        + along * width / 2.0
+        + behind * LEAF_THICKNESS / 2.0
+    )
+    pose = PoseStamped()
+    pose.header.frame_id = ODOM_FRAME
+    pose.pose.position.x, pose.pose.position.y = map(float, centre)
+    pose.pose.position.z = sum(LEAF_SPAN) / 2.0
+    yaw = math.atan2(along[1], along[0])
+    set_quaternion(pose, Rotation.from_euler("z", yaw).as_quat())
+    pose = arm.to_frame(pose, "base_link")
+    if pose is None:
+        return None
+    box = CollisionObject()
+    box.id, box.type, box.pose = LEAF_ID, "box", pose
+    size = box.dimensions
+    size.x, size.y, size.z = float(width), LEAF_THICKNESS, LEAF_SPAN[1] - LEAF_SPAN[0]
+    return box
 
 
 def tuck(arm) -> bool:
@@ -892,6 +945,7 @@ __all__ = [
     "grasp_poses",
     "guarded_open",
     "insert_paddle",
+    "leaf_box",
     "measure_door",
     "pick_handle",
     "press_lever",
@@ -901,4 +955,5 @@ __all__ = [
     "sweep_open",
     "swing",
     "tuck",
+    "tuck_round_leaf",
 ]

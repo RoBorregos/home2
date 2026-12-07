@@ -2037,7 +2037,7 @@ def test_door_arc_pull_follows_the_lever_round_the_hinge_to_the_arm_reach(
     _arc_clock(monkeypatch)
     arm = _ArcArm(side, reach=35.0)
     turned = door_pipeline.arc_pull(arm, arm.handle, side, door_swing.DOOR_WIDTH, 45.0)
-    # The 8 cm back-off goes ~6 deg further round the hinge: of the 35 deg reach it stops at 25
+    # The 10 cm back-off goes ~8.5 deg further round the hinge: of the 35 deg reach it stops at 25
     assert turned == pytest.approx(25.0, abs=0.5)
     radius = np.linalg.norm(arm.start[:2] - arm.hinge)
     assert np.linalg.norm(arm.tip()[:2] - arm.hinge) == pytest.approx(radius, abs=0.002)
@@ -2090,6 +2090,34 @@ def test_door_tuck_clears_the_octomap_only_when_the_leaf_blocks_the_plan():
         "clear_octomap",
         "move_to_named_position",
     ]
+
+
+# The open leaf goes in the planning scene for the tuck only (by the waypoint): its face on the hinge line, its thickness behind it
+@pytest.mark.parametrize("side", ["right", "left"])
+def test_door_tuck_round_leaf_plans_round_the_open_leaf_then_drops_it(side):
+    added = []
+    arm = FakeArm()
+    arm.add_collision_object = added.append
+    hinge = make_point(1.0, 0.0, 0.0, frame="odom")
+    assert door_pipeline.tuck_round_leaf(arm, hinge, [1.0, 0.0], 0.80, 90.0, side)
+    (box,) = added
+    p = box.pose.pose.position
+    # 90 deg open the leaf runs along +y (right hinge) or -y from the hinge, its back away from the robot (+x)
+    sign = door_swing.swing_sign(side)
+    assert (p.x, p.y) == pytest.approx(
+        (1.0 + door_pipeline.LEAF_THICKNESS / 2.0, sign * 0.40)
+    )
+    assert (box.dimensions.x, box.dimensions.y) == pytest.approx(
+        (0.80, door_pipeline.LEAF_THICKNESS)
+    )
+    assert box.pose.header.frame_id == "base_link"
+    assert arm.calls[-2:] == ["move_to_named_position", "remove_collision_object"]
+    # Folded back first, then the tuck; without a plan to the waypoint it still tucks
+    tucks = [door_pipeline.TUCK_WAYPOINT, door_pipeline.TUCK_POSE]
+    assert arm.named_positions == tucks
+    arm = FakeArm(named_position_results=[False, True])
+    assert door_pipeline.tuck_round_leaf(arm, hinge, [1.0, 0.0], 0.80, 90.0, side)
+    assert arm.named_positions == tucks
 
 
 # Nav leaves the robot away from the latch, so the hinge is on the other side of the handle it sees
