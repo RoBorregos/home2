@@ -42,7 +42,7 @@ RATE = 20.0
 # Longest straight line planned for one velocity command (m) and its resolution
 MAX_TRAVEL = 0.30
 PATH_STEP = 0.005
-# Longest rotation planned for a pure angular command (rad)
+# Longest rotation planned for one velocity command (rad); past pi the planned path turns the short way, backwards
 MAX_TURN = 1.0
 JOINT_LINKS = [f"link{i}" for i in range(1, 7)]
 # Wall seconds of motion each servo tick commands ahead, damping and joint rate limit
@@ -204,11 +204,11 @@ class XArmVelocitySim(Node):
             self.get_logger().warn("Cannot start a cartesian velocity move yet")
             return
         speed = float(np.linalg.norm(self.velocity))
-        # Seconds of motion planned: MAX_TRAVEL of line, else MAX_TURN of pure rotation
-        horizon = (
-            MAX_TRAVEL / speed
-            if speed > 0.0
-            else MAX_TURN / float(np.linalg.norm(self.angular))
+        turn = float(np.linalg.norm(self.angular))
+        # Seconds of motion planned: up to MAX_TRAVEL of line and MAX_TURN of rotation (re-planned when it runs out)
+        horizon = min(
+            MAX_TRAVEL / speed if speed > 0.0 else np.inf,
+            MAX_TURN / turn if turn > 0.0 else np.inf,
         )
         request = GetCartesianPath.Request()
         request.header.frame_id = ARM_BASE_FRAME
