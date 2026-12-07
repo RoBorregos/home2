@@ -49,7 +49,8 @@ Tasks:
   --door-tm        Drive to the door, open it and drive through (needs --door-nav)
   --door-suite     Open every door width and hinge side with random odometry drift, the sim
                    restarted per run (env DOOR_WIDTHS, DOOR_SIDES, DOOR_RUNS); --door takes
-                   DOOR_WIDTH and DOOR_HINGE. Summary in docker/simulation/logs/door_suite.txt
+                   DOOR_WIDTH and DOOR_HINGE; both take DOOR_SWING (arc: the arm pulls from
+                   beside the door). Summary in docker/simulation/logs/door_suite.txt
   --task <name>    Run a real task manager on a seeded rulebook scenario and score it
                    (ppc; flags: --seed N, --gui). Report in docker/simulation/logs/runs/
   --scenario <f>   Replay a saved scenario.json
@@ -78,6 +79,7 @@ Examples:
   ./run.sh simulation --manip --headless --no-rviz
   ./run.sh simulation --task ppc --seed 3
   DOOR_WIDTH=0.9 DOOR_HINGE=left ./run.sh simulation --door
+  DOOR_SWING=arc DOOR_RUNS=1 DOOR_WIDTHS=0.80 DOOR_SIDES=right ./run.sh simulation --door-suite --headless
   ./run.sh simulation --door-suite --headless
 USAGE
 }
@@ -177,14 +179,17 @@ sim_args() {
 # The door leaf (m, frida_gz_sim/door.py) and its hinge side seen from the robot facing it
 DOOR_WIDTH=${DOOR_WIDTH:-0.794}
 DOOR_HINGE=${DOOR_HINGE:-right}
+# The pipeline's door_swing_mode (door.SWING_MODES), its default when empty; "arc" stands beside the door
+DOOR_SWING=${DOOR_SWING:-}
 
-# The lever 8 cm outside the robot's middle, wherever the width and hinge side put it
+# The lever 8 cm outside the robot's middle (arc: 0.30 m toward the hinge), wherever the width and hinge side put it
 door_spawn_y() {
-  awk -v w="$DOOR_WIDTH" -v s="$([ "$DOOR_HINGE" = right ] && echo 1 || echo -1)" 'BEGIN { printf "%.3f", s * (0.147 - w / 2) }'
+  awk -v w="$DOOR_WIDTH" -v s="$([ "$DOOR_HINGE" = right ] && echo 1 || echo -1)" \
+      -v off="$([ "$DOOR_SWING" = arc ] && echo -0.178 || echo 0.147)" 'BEGIN { printf "%.3f", s * (off - w / 2) }'
 }
 
 # The door_house map is built from this spawn pose (mapper_params_door.yaml)
-DOOR_X=${DOOR_SPAWN_X:-0.75}
+DOOR_X=${DOOR_SPAWN_X:-$([ "$DOOR_SWING" = arc ] && echo 0.73 || echo 0.75)}
 DOOR_Y=${DOOR_SPAWN_Y:-$(door_spawn_y)}
 DOOR_YAW=${DOOR_SPAWN_YAW:-3.1416}
 
@@ -222,6 +227,7 @@ start_all() {
   # The pipeline's hinge side matches the generated door
   if [ "$AREA" = door ] || [ "$AREA" = door_nav ]; then
     in_container "ros2 param set /manipulation_core door_hinge_side $DOOR_HINGE"
+    [ -z "$DOOR_SWING" ] || in_container "ros2 param set /manipulation_core door_swing_mode $DOOR_SWING"
   fi
   # RViz needs the planning scene, so it starts once move_group is up
   if [ "$RVIZ_VIEW" = true ]; then

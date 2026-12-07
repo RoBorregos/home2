@@ -30,6 +30,9 @@ SWING_TIMEOUT = 40.0  # s
 # Where the base lines up for the grasp: handle centre in base_link, door square on
 HANDLE_AHEAD = 0.69  # m
 HANDLE_SIDE = 0.03  # m, + to the robot's left
+# The arc pull's spot: the base beside the door on the latch side, 6-8 cm out of the leaf's sweep, the arm following it to ~40 deg
+ARC_HANDLE_AHEAD = 0.66  # m
+ARC_HANDLE_SIDE = 0.30  # m toward the hinge
 ALIGN_TOLERANCE = 0.015  # m
 ALIGN_HEADING_TOLERANCE = math.radians(2.0)
 # Base footprint corners in base_link, counter-clockwise (nav2's footprint)
@@ -74,31 +77,38 @@ def base_twist(hinge_xy: np.ndarray, rate: float) -> tuple:
     return rate * hinge_xy[1], -rate * hinge_xy[0], rate
 
 
-def alignment(handle) -> np.ndarray:
-    """(dx, dy, dyaw) in the base frame that puts the handle at the grasp spot with the door square on."""
+def grasp_spot(swing_mode: str = "rigid", side: str = HINGE_SIDE) -> tuple:
+    """(ahead, left) of the handle in base_link where the base lines up for ``swing_mode``."""
+    if swing_mode == "arc":
+        return ARC_HANDLE_AHEAD, -swing_sign(side) * ARC_HANDLE_SIDE
+    return HANDLE_AHEAD, HANDLE_SIDE
+
+
+def alignment(handle, spot=(HANDLE_AHEAD, HANDLE_SIDE)) -> np.ndarray:
+    """(dx, dy, dyaw) in the base frame that puts the handle at the grasp ``spot`` with the door square on."""
     c, n = handle.center.point, handle.door_normal
     # Turning by the door yaw points the door normal straight back at the robot
     yaw = math.atan2(-n.y, -n.x)
     cos, sin = math.cos(yaw), math.sin(yaw)
     centre = np.array([cos * c.x + sin * c.y, -sin * c.x + cos * c.y])
-    shift = centre - np.array([HANDLE_AHEAD, HANDLE_SIDE])
+    shift = centre - np.array(spot)
     return np.array(
         [cos * shift[0] - sin * shift[1], sin * shift[0] + cos * shift[1], yaw]
     )
 
 
-def alignment_needed(handle) -> bool:
+def alignment_needed(handle, spot=(HANDLE_AHEAD, HANDLE_SIDE)) -> bool:
     """Whether the handle is off the grasp spot by more than the alignment tolerances."""
-    move = alignment(handle)
+    move = alignment(handle, spot)
     return bool(
         np.linalg.norm(move[:2]) >= ALIGN_TOLERANCE
         or abs(move[2]) >= ALIGN_HEADING_TOLERANCE
     )
 
 
-def align(arm, base, handle) -> bool:
+def align(arm, base, handle, spot=(HANDLE_AHEAD, HANDLE_SIDE)) -> bool:
     """Drive the base so the handle sits at the grasp spot; False when it could not."""
-    move = alignment(handle)
+    move = alignment(handle, spot)
     pose = base.pose()
     if pose is None:
         return False
@@ -120,13 +130,15 @@ def align(arm, base, handle) -> bool:
     )
 
 
-def odom_hinge(arm, handle, side: str = HINGE_SIDE, width: float = DOOR_WIDTH):
-    """The hinge as an odom PointStamped, or None without TF."""
+def odom_hinge(
+    arm, handle, side: str = HINGE_SIDE, width: float = DOOR_WIDTH, frame=ODOM_FRAME
+):
+    """The hinge as an odom (or ``frame``) PointStamped, or None without TF."""
     x, y = hinge_point(handle, side, width)
     point = PointStamped()
     point.header.frame_id = handle.center.header.frame_id
     point.point.x, point.point.y, point.point.z = float(x), float(y), 0.0
-    return arm.to_frame(point, ODOM_FRAME)
+    return arm.to_frame(point, frame)
 
 
 def odom_closed(arm, handle, hinge):
@@ -330,6 +342,7 @@ __all__ = [
     "doorway_view",
     "footprint_clearance",
     "free_edge",
+    "grasp_spot",
     "hinge_point",
     "leaf_direction",
     "odom_closed",

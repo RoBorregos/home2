@@ -34,6 +34,7 @@ from fakes import (
 )
 from frida_constants.manipulation_constants import (
     CARTESIAN_PLANNER,
+    GRIPPER_REACH,
     PICK_ACCELERATION,
     BOWL_NAME,
     PRE_GRASP_DISTANCE,
@@ -1963,6 +1964,118 @@ def test_door_swing_stops_when_the_arm_strains(monkeypatch):
         arm, FakeBase(yaw=np.pi), make_point(-0.8, 0.6, 0.0), "right"
     )
     assert 0.0 < turned < door_swing.SWING_ANGLE
+
+
+class _ArcArm(FakeArm):
+    """A gripper holding a lever: the twists sent move link_eef rigidly; IK runs out past ``reach`` deg round the hinge."""
+
+    def __init__(self, side, reach, efforts=lambda turned: 0.0):
+        super().__init__()
+        self.sign = door_swing.swing_sign(side)
+        self.reach, self.efforts = reach, efforts
+        # Lined up beside the door: the lever 0.30 m toward the hinge, the fingertips 3 cm past its front
+        self.handle = SimpleNamespace(
+            center=make_point(-0.30 * self.sign, -0.62, 0.48, frame="link_base"),
+            door_normal=SimpleNamespace(x=0.0, y=1.0, z=0.0),
+            length=0.13,
+            standoff=0.07,
+        )
+        self.hinge = door_swing.hinge_point(self.handle, side)
+        self.rotation = Rotation.from_euler("x", 90.0, degrees=True)  # approach -y
+        self.start = np.array([-0.30 * self.sign, -0.65, 0.48])
+        self.eef = self.start - self.rotation.apply([0.0, 0.0, GRIPPER_REACH])
+
+    def tip(self):
+        return self.eef + self.rotation.apply([0.0, 0.0, GRIPPER_REACH])
+
+    def turned(self, point=None):
+        point = self.tip() if point is None else point
+        return door_compliance.door_angle(
+            point[:2], self.start[:2], self.hinge, self.sign
+        )
+
+    def link_pose(self, link, frame="link_base"):
+        pose = make_pose(*self.eef)
+        pose.header.frame_id = frame
+        o = pose.pose.orientation
+        o.x, o.y, o.z, o.w = map(float, self.rotation.as_quat())
+        return pose
+
+    @property
+    def joint_state(self):
+        return SimpleNamespace(effort=[self.efforts(self.turned())] + [0.0] * 5)
+
+    def drive_joint_rate(self, pose, direction, distance, seed=None):
+        p = pose.pose.position
+        end = np.array([p.x, p.y, p.z]) + np.asarray(direction) * distance
+        # The grasp frame is link_eef here: its angle round the hinge is the tip's
+        start = self.eef
+        turned = door_compliance.door_angle(end[:2], start[:2], self.hinge, self.sign)
+        return None if turned > self.reach + 1e-6 else 1.0
+
+    def send_cartesian_velocity(self, linear, angular=(0.0, 0.0, 0.0), duration=0.3):
+        dt = door_compliance.LOOP_PERIOD
+        self.eef = self.eef + np.asarray(linear) * dt
+        self.rotation = Rotation.from_rotvec(np.asarray(angular) * dt) * self.rotation
+
+
+def _arc_clock(monkeypatch):
+    now = [0.0]
+    clock = SimpleNamespace(
+        time=lambda: now[0], sleep=lambda s: now.__setitem__(0, now[0] + s)
+    )
+    for module in (door_pipeline, door_compliance):
+        monkeypatch.setattr(module, "time", clock)
+
+
+# The fingertips follow the lever's arc, the gripper turning with the leaf, to short of where the arm's IK runs out
+@pytest.mark.parametrize("side", ["right", "left"])
+def test_door_arc_pull_follows_the_lever_round_the_hinge_to_the_arm_reach(
+    monkeypatch, side
+):
+    _arc_clock(monkeypatch)
+    arm = _ArcArm(side, reach=35.0)
+    turned = door_pipeline.arc_pull(arm, arm.handle, side, door_swing.DOOR_WIDTH, 45.0)
+    # Stopped short of the IK limit, where the stretched arm cannot back off the lever
+    assert turned == pytest.approx(35.0 - door_pipeline.ARC_MARGIN, abs=0.5)
+    radius = np.linalg.norm(arm.start[:2] - arm.hinge)
+    assert np.linalg.norm(arm.tip()[:2] - arm.hinge) == pytest.approx(radius, abs=0.002)
+    assert arm.tip()[2] == pytest.approx(arm.start[2], abs=0.002)
+    yaw = (arm.rotation * Rotation.from_euler("x", 90.0, degrees=True).inv()).as_euler(
+        "xyz", degrees=True
+    )
+    assert yaw[2] == pytest.approx(door_swing.swing_sign(side) * turned, abs=0.5)
+    assert "at the arm's reach" in arm.logger.info_messages[-1]
+
+
+def test_door_arc_pull_stops_when_the_arm_strains(monkeypatch):
+    _arc_clock(monkeypatch)
+    limit = door_swing.EFFORT_LIMIT
+    arm = _ArcArm(
+        "right", reach=45.0, efforts=lambda t: limit + 1.0 if t > 12.0 else 0.0
+    )
+    turned = door_pipeline.arc_pull(
+        arm, arm.handle, "right", door_swing.DOOR_WIDTH, 45.0
+    )
+    assert turned == pytest.approx(12.0, abs=0.5)
+    assert "arm effort up" in arm.logger.info_messages[-1]
+
+
+# Beside the door the base stays out of the leaf's sweep, whose disc a wider door widens (0.75-0.90 m)
+@pytest.mark.parametrize("side", ["right", "left"])
+@pytest.mark.parametrize("width", [0.75, 0.80, 0.85, 0.90])
+def test_door_arc_stance_keeps_the_base_out_of_the_leaf_sweep(side, width):
+    ahead, left = door_swing.grasp_spot("arc", side)
+    handle = SimpleNamespace(
+        center=make_point(ahead, left, 1.0),
+        door_normal=SimpleNamespace(x=-1.0, y=0.0, z=0.0),
+        length=0.13,
+        standoff=0.07,
+    )
+    hinge = door_swing.hinge_point(handle, side, width)
+    # The lever toward the hinge: a right hinge on the robot's right (-y)
+    assert np.sign(left) == np.sign(hinge[1]) == -door_swing.swing_sign(side)
+    assert door_swing.footprint_clearance((0.0, 0.0, 0.0), hinge) - width >= 0.04
 
 
 @pytest.mark.parametrize(

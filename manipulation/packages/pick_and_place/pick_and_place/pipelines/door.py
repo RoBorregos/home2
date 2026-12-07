@@ -108,9 +108,19 @@ PADDLE_GUARD = replace(
     max_descent=door_swing.PADDLE_GAP + 0.05,
     min_contact_descent=0.02,
 )
-# "compliant": the arm yields to the door while the base turns; "rigid": the arm holds still
+# "compliant": the arm yields to the door while the base turns; "rigid": the arm holds still;
+# "arc": from beside the door the arm alone pulls the lever round the hinge, the base only sweeps it open after
 SWING_MODE = "rigid"
-SWING_MODES = ("compliant", "rigid")
+SWING_MODES = ("compliant", "rigid", "arc")
+ARC_ANGLE = (
+    45.0  # deg the arc pull aims for; the arm's reach usually stops it first (~40 deg)
+)
+ARC_SPEED = 0.02  # m/s of the fingertips along the arc
+ARC_STEP = 5.0  # deg between the reach checks along the arc
+# deg short of the IK limit it stops: the stretched arm crawls there and cannot plan the move back off the lever
+ARC_MARGIN = 5.0
+ARC_GAIN = 1.0  # 1/s back onto the fingertips' start radius and height
+ARC_TIMEOUT = 120.0  # s; ~25 s at ARC_SPEED, the sim runs down to ~0.3 real time
 
 
 def execute(
@@ -144,21 +154,28 @@ def execute(
         return False
     arm.logger.info(f"Door handle {describe(handle)}")
     if base is not None:
-        handle = line_up(arm, perception, base, handle)
+        spot = door_swing.grasp_spot(swing_mode, side)
+        handle = line_up(arm, perception, base, handle, spot)
         if handle is None:
             return False
     return pick_handle(arm, handle, base, door_width, swing_mode, perception, side)
 
 
-def line_up(arm, perception, base, handle):
-    """Move the base to the grasp spot in front of the handle and measure it again; None on failure."""
+def line_up(
+    arm,
+    perception,
+    base,
+    handle,
+    spot=(door_swing.HANDLE_AHEAD, door_swing.HANDLE_SIDE),
+):
+    """Move the base to the grasp ``spot`` (ahead, left of the handle) and measure it again; None on failure."""
     with arm.phase("line_up_base"):
-        if door_swing.alignment_needed(handle) and not door_swing.align(
-            arm, base, handle
+        if door_swing.alignment_needed(handle, spot) and not door_swing.align(
+            arm, base, handle, spot
         ):
             arm.logger.error("Door: could not line the base up with the handle")
             return None
-    if not door_swing.alignment_needed(handle):
+    if not door_swing.alignment_needed(handle, spot):
         return handle
     time.sleep(SHELF_SURVEY_SETTLE)
     with arm.phase("detect_door_handle"):
@@ -241,8 +258,12 @@ def pick_handle(
                     door_swing.hinge_point(handle, side, door_width) - [c.x, c.y]
                 )
             )
-            # No further than drive_blocked checked the pull
-            pull = min(pull_distance(hinge), OPEN_DISTANCE)
+            # No further than drive_blocked checked the pull; the arc pull only unlatches straight
+            pull = (
+                UNLATCH_DISTANCE
+                if swing_mode == "arc"
+                else min(pull_distance(hinge), OPEN_DISTANCE)
+            )
             arm.logger.info(
                 f"Door pull: {pull * 1000:.0f} mm straight (hinge {hinge * 1000:.0f} mm away, {HINGE_TOLERANCE * 1000:.0f} mm off the arc)"
             )
@@ -275,8 +296,8 @@ def swing(
     perception=None,
     side=door_swing.HINGE_SIDE,
 ) -> bool:
-    """Crack the door (``pulled`` deg open) to CRACK_ANGLE turning the base about the hinge holding the lever, let go, back off, push it open."""
-    angle = CRACK_ANGLE - pulled
+    """Crack the door (``pulled`` deg open) to CRACK_ANGLE turning the base about the hinge holding the lever (or the arm alone, "arc"), let go, back off, push it open."""
+    angle = (ARC_ANGLE if swing_mode == "arc" else CRACK_ANGLE) - pulled
     with arm.phase("swing_door"):
         hinge = door_swing.odom_hinge(arm, handle, side, door_width)
         closed = None if hinge is None else door_swing.odom_closed(arm, handle, hinge)
@@ -287,13 +308,20 @@ def swing(
             turned = door_compliance.compliant_swing(
                 arm, base, hinge, side=side, angle=angle, baseline=baseline
             )
+        elif swing_mode == "arc":
+            turned = arc_pull(arm, handle, side, door_width, angle)
         else:
             turned = door_swing.swing_open(arm, base, hinge, side=side, angle=angle)
     let_go(arm, True)
     with arm.phase("retreat_from_door"):
-        if not arm.cartesian_approach(PULL, RETREAT_DISTANCE, FREE_SPEED):
+        # Straight back off the lever, which the arc pull turned with the leaf
+        back = PULL
+        if swing_mode == "arc":
+            turn = door_swing.swing_sign(side) * turned
+            back = Rotation.from_euler("z", turn, degrees=True).apply(PULL)
+        if not arm.cartesian_approach(back, RETREAT_DISTANCE, FREE_SPEED):
             arm.logger.warn("Door: backing off the lever did not complete")
-    cracked = turned >= angle - ANGLE_SLACK
+    cracked = pulled + turned >= CRACK_ANGLE - ANGLE_SLACK
     arm.logger.info(
         f"Door {'cracked open' if cracked else 'not cracked open'}: swung {turned:.0f} of {angle:.0f} deg"
     )
@@ -303,6 +331,79 @@ def swing(
     return push_open(
         arm, base, handle, hinge, closed, door_width, angle, perception, side
     )
+
+
+def arc_pull(arm, handle, side, door_width, angle) -> float:
+    """Pull the held lever ``angle`` deg round the hinge with the arm alone, the gripper turning with the leaf, as far as it reaches; degrees turned."""
+    sign = door_swing.swing_sign(side)
+    hinge = door_swing.odom_hinge(arm, handle, side, door_width, "link_base")
+    grasp = arm.link_pose(GRASP_LINK_FRAME)
+    if hinge is None or grasp is None:
+        arm.logger.error("Door arc: no TF from the handle or the gripper to link_base")
+        return 0.0
+    h = np.array([hinge.point.x, hinge.point.y])
+    reach = arc_reach(arm, grasp, h, sign, angle)
+    reach = reach if reach >= angle else reach - ARC_MARGIN
+    baseline = door_compliance.effort_baseline(arm)
+    eef = door_compliance._in_frame(arm, "link_base", door_compliance.EEF_LINK)
+    if reach <= 0.0 or baseline is None or eef is None:
+        arm.logger.error("Door arc: no reach, joint efforts or TF")
+        return 0.0
+    start = eef[0] + eef[1].apply([0.0, 0.0, GRIPPER_REACH])
+    radius = float(np.linalg.norm(start[:2] - h))
+    # The whole gripper turns about the hinge at ARC_SPEED on the fingertips
+    spin = np.array([0.0, 0.0, sign * ARC_SPEED / radius])
+    turned, why = 0.0, "timed out"
+    began = time.time()
+    with arm.cartesian_velocity_mode("arc_pull"):
+        while time.time() - began < ARC_TIMEOUT:
+            arm.check_abort()
+            eef = door_compliance._in_frame(arm, "link_base", door_compliance.EEF_LINK)
+            efforts = door_compliance._efforts(arm)
+            if eef is None or efforts is None:
+                why = "lost TF or joint efforts"
+                break
+            tip = eef[0] + eef[1].apply([0.0, 0.0, GRIPPER_REACH])
+            turned = door_compliance.door_angle(tip[:2], start[:2], h, sign)
+            if turned >= reach:
+                why = "reached the angle" if reach >= angle else "at the arm's reach"
+                break
+            rise = float(np.max(np.abs(efforts - baseline)))
+            if rise > door_swing.EFFORT_LIMIT:
+                why = f"arm effort up {rise:.1f}"
+                break
+            # Fingertips held on their start radius and height
+            out = door_compliance.radial(tip[:2], h)
+            off = radius - float(np.linalg.norm(tip[:2] - h))
+            hold = ARC_GAIN * np.array([*(off * out), start[2] - tip[2]])
+            # At link_eef, the xArm TCP the twist is about
+            velocity = np.cross(spin, eef[0] - [*h, 0.0]) + hold
+            arm.send_cartesian_velocity(
+                velocity, spin, duration=door_compliance.ARM_COMMAND_DURATION
+            )
+            time.sleep(door_compliance.LOOP_PERIOD)
+    arm.logger.info(
+        f"Door arc: pulled {turned:.0f} deg round the hinge {radius:.2f} m away ({why})"
+    )
+    return turned
+
+
+def arc_reach(arm, grasp, hinge_xy, sign: float, angle: float) -> float:
+    """Degrees round ``hinge_xy`` (link_base) the ``grasp`` pose can be turned: IK along each chord, no wrist singularity (as drive_blocked)."""
+    # Voxels of the leaf and the lever in the hand would block the IK at the grip
+    arm.clear_octomap()
+    angles = np.append(np.arange(0.0, angle, ARC_STEP), angle)
+    poses = [_turned(grasp, hinge_xy, sign * a) for a in angles]
+    for a, start, end in zip(angles, poses, poses[1:]):
+        chord = _position(end) - _position(start)
+        length = float(np.linalg.norm(chord))
+        rate = arm.drive_joint_rate(start, chord / length, length)
+        if rate is None or rate * ARC_SPEED > MAX_DRIVE_JOINT_SPEED:
+            why = "no IK" if rate is None else f"{rate * ARC_SPEED:.2f} rad/s"
+            arm.logger.info(f"Door arc: the arm reaches {a:.0f} deg ({why} past it)")
+            return float(a)
+    arm.logger.info(f"Door arc: the arm reaches all {angle:.0f} deg")
+    return angle
 
 
 def push_open(
@@ -653,7 +754,8 @@ def pull_open(arm, unpress, distance: float) -> bool:
     if not unpress():
         arm.logger.warn("Door pull: going back up to the grasp height did not complete")
         return False
-    if not arm.cartesian_approach(PULL, distance - UNLATCH_DISTANCE, PULL_SPEED):
+    rest = distance - UNLATCH_DISTANCE
+    if rest > 0.0 and not arm.cartesian_approach(PULL, rest, PULL_SPEED):
         arm.logger.warn("Door pull: the rest of the pull did not complete")
         return False
     arm.logger.info(f"Door opened by a pull of {distance * 1000:.0f} mm")
@@ -693,6 +795,18 @@ def _shifted(pose, vector) -> PoseStamped:
     return moved
 
 
+def _turned(pose, hinge_xy, degrees: float) -> PoseStamped:
+    """Copy of ``pose`` turned ``degrees`` about the vertical axis through ``hinge_xy`` (its frame)."""
+    turn = Rotation.from_euler("z", degrees, degrees=True)
+    moved = copy.deepcopy(pose)
+    p = moved.pose.position
+    p.x, p.y = map(
+        float, hinge_xy + turn.apply([p.x - hinge_xy[0], p.y - hinge_xy[1], 0.0])[:2]
+    )
+    set_quaternion(moved, (turn * _rotation(pose)).as_quat())
+    return moved
+
+
 def _position(pose) -> np.ndarray:
     p = pose.pose.position
     return np.array([p.x, p.y, p.z])
@@ -704,6 +818,8 @@ def _rotation(pose) -> Rotation:
 
 
 __all__ = [
+    "arc_pull",
+    "arc_reach",
     "choose_grasp",
     "describe",
     "drive_blocked",

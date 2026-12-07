@@ -49,6 +49,8 @@ JOINT_LINKS = [f"link{i}" for i in range(1, 7)]
 SERVO_HORIZON = 0.15
 SERVO_DAMPING = 0.01
 MAX_JOINT_RATE = 1.0  # rad/s
+# rad the servo's reference may lead the measured joints before it is reset to them (the arm blocked)
+SERVO_MAX_LEAD = 0.1
 
 
 class XArmVelocitySim(Node):
@@ -65,6 +67,8 @@ class XArmVelocitySim(Node):
         self._line_end = None
         # Wall time a servoed twist expires, None when streaming lines
         self._servo_end = None
+        # Joints the servo has reached at its commanded rates (wall time, rates), None when not servoing
+        self._servo_ref = None
         self.joints: dict[str, float] = {}
         self.tf_buffer = tf2_ros.Buffer()
         self.tf_listener = tf2_ros.TransformListener(self.tf_buffer, self)
@@ -127,6 +131,9 @@ class XArmVelocitySim(Node):
         self.velocity = np.array(request.speeds[:3]) / 1000.0
         self.angular = np.array(request.speeds[3:6], dtype=float)
         if self._moving() and request.duration > 0.0:
+            # A fresh servo starts its reference at the measured joints
+            if self._servo_end is None:
+                self._servo_ref = None
             self._line_end = None
             self._servo_end = time.monotonic() + float(request.duration)
             self._servo()
@@ -240,16 +247,24 @@ class XArmVelocitySim(Node):
             self.get_logger().warn("No straight-line path for the velocity command")
             return
         duration = result.fraction * horizon
-        self.get_logger().info(
-            f"Straight line: {len(points)} points, {result.fraction * 100:.0f} % "
-            f"over {duration:.1f} s sim (rtf {self.rtf:.2f})"
-        )
         names = result.solution.joint_trajectory.joint_names
         order = [names.index(j) for j in JOINTS]
+        positions = np.array([[point.positions[k] for k in order] for point in points])
+        # Timed by joint travel: the path's points are unevenly spaced, and a short first step crawled
+        travel = np.cumsum(np.linalg.norm(np.diff(positions, axis=0), axis=1))
+        share = (
+            travel / travel[-1]
+            if travel[-1] > 0.0
+            else np.arange(1, len(points)) / (len(points) - 1)
+        )
+        self.get_logger().info(
+            f"Straight line: {len(points)} points, {result.fraction * 100:.0f} % "
+            f"over {duration:.1f} s sim (rtf {self.rtf:.2f}), first step {share[0] * 100:.0f} %"
+        )
         trajectory = JointTrajectory(joint_names=JOINTS)
-        for i, point in enumerate(points[1:], start=1):
-            seconds = duration * i / (len(points) - 1)
-            step = JointTrajectoryPoint(positions=[point.positions[k] for k in order])
+        for i, position in enumerate(positions[1:]):
+            seconds = duration * share[i]
+            step = JointTrajectoryPoint(positions=list(position))
             step.time_from_start = Duration(
                 sec=int(seconds), nanosec=int((seconds % 1.0) * 1e9)
             )
@@ -291,7 +306,16 @@ class XArmVelocitySim(Node):
         peak = float(np.max(np.abs(rates)))
         if peak > MAX_JOINT_RATE:
             rates *= MAX_JOINT_RATE / peak
-        target = [self.joints[j] + r * SERVO_HORIZON for j, r in zip(JOINTS, rates)]
+        # Ahead of a reference moving at the commanded rates: from the lagging measured joints the arm ran 4x slow
+        now, measured = time.monotonic(), np.array([self.joints[j] for j in JOINTS])
+        if self._servo_ref is None:
+            ref = measured
+        else:
+            ref = self._servo_ref[2] + self._servo_ref[1] * (now - self._servo_ref[0])
+            if np.max(np.abs(ref - measured)) > SERVO_MAX_LEAD:
+                ref = measured
+        self._servo_ref = (now, rates, ref)
+        target = ref + rates * SERVO_HORIZON
         seconds = SERVO_HORIZON * self.rtf
         point = JointTrajectoryPoint(positions=[float(v) for v in target])
         point.time_from_start = Duration(
@@ -303,6 +327,7 @@ class XArmVelocitySim(Node):
         """Stop where the arm is."""
         self._line_end = None
         self._servo_end = None
+        self._servo_ref = None
         if len(self.joints) < len(JOINTS):
             return
         point = JointTrajectoryPoint(positions=[self.joints[j] for j in JOINTS])
