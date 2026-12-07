@@ -39,8 +39,8 @@ ALIGN_TOLERANCE = 0.015  # m
 ALIGN_HEADING_TOLERANCE = math.radians(2.0)
 # Base footprint corners in base_link, counter-clockwise (nav2's footprint)
 FOOTPRINT = np.array([[0.32, -0.21], [0.32, 0.21], [-0.17, 0.21], [-0.17, -0.21]])
-# m the footprint stays outside the leaf's sweep disc: a 0.10 m wider door reaches ~0.2 m further, odometry drifts ~5 cm
-LEAF_MARGIN = 0.30
+# m the footprint stays outside the leaf's sweep disc: a 0.10 m wider door reaches ~0.2 m further, odometry drifts ~5 cm; +5 cm more room at the push
+LEAF_MARGIN = 0.45
 ARC_STEP = 15.0  # deg between the base's waypoints round the free edge
 WAYPOINT_TOLERANCE = 0.05  # m
 WAYPOINT_HEADING_TOLERANCE = math.radians(6.0)
