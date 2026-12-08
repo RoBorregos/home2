@@ -13,7 +13,11 @@ from pygame import mixer
 from scipy import signal
 
 PLAYBACK_TIMEOUT_MARGIN = 2.0
-NOISE_FLOOR = 10 ** (-70 / 20)  # gate opens above ~-80 dBFS (measured on FRIDA)
+# FRIDA's speaker path mutes on silence and only unmutes after ~0.3 s of
+# broadband noise at >= -70 dBFS; it then stays open through pauses of 2 s+.
+PREROLL_S = 0.3
+PREROLL_LEVEL = 10 ** (-70 / 20)
+VOICE_THRESHOLD = 0.01  # ~-40 dBFS
 
 
 class TTSService(tts_pb2_grpc.TTSServiceServicer):
@@ -90,11 +94,8 @@ class TTSService(tts_pb2_grpc.TTSServiceServicer):
                 else:
                     audio_chunk = audio
 
-                # The speaker path auto-mutes on digital silence and fades back in
-                # over ~0.4 s, eating the first word; an inaudible noise floor keeps it open.
-                audio_chunk = np.asarray(audio_chunk) + np.random.normal(
-                    0, NOISE_FLOOR, len(audio_chunk)
-                )
+                if i == 0:
+                    audio_chunk = self._add_preroll(np.asarray(audio_chunk))
 
                 # Add to complete audio collection
                 all_audio.append(audio_chunk)
@@ -115,6 +116,17 @@ class TTSService(tts_pb2_grpc.TTSServiceServicer):
         except Exception as e:
             print(f"Error during kokoro TTS synthesis: {e}")
             return tts_pb2.SynthesizeResponse(success=False, error_message=str(e))
+
+    def _add_preroll(self, audio):
+        """Fill Kokoro's leading silence with noise that opens the speaker's gate,
+        padding it to PREROLL_S if needed; speech and pauses stay untouched (no hiss)."""
+        n = int(PREROLL_S * self.target_sample_rate)
+        loud = np.flatnonzero(np.abs(audio) > VOICE_THRESHOLD)
+        lead = loud[0] if loud.size else len(audio)
+        audio = np.concatenate([np.zeros(max(0, n - lead)), audio])
+        lead = max(lead, n)
+        audio[:lead] += np.random.normal(0, PREROLL_LEVEL, lead)
+        return audio
 
     def _play_audio_chunk(self, audio_data):
         """Play audio chunk using pygame mixer."""
