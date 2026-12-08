@@ -13,6 +13,7 @@ from pygame import mixer
 from scipy import signal
 
 PLAYBACK_TIMEOUT_MARGIN = 2.0
+NOISE_FLOOR = 10 ** (-70 / 20)  # gate opens above ~-80 dBFS (measured on FRIDA)
 
 
 class TTSService(tts_pb2_grpc.TTSServiceServicer):
@@ -88,6 +89,12 @@ class TTSService(tts_pb2_grpc.TTSServiceServicer):
                     audio_chunk = resampled_audio
                 else:
                     audio_chunk = audio
+
+                # The speaker path auto-mutes on digital silence and fades back in
+                # over ~0.4 s, eating the first word; an inaudible noise floor keeps it open.
+                audio_chunk = np.asarray(audio_chunk) + np.random.normal(
+                    0, NOISE_FLOOR, len(audio_chunk)
+                )
 
                 # Add to complete audio collection
                 all_audio.append(audio_chunk)
