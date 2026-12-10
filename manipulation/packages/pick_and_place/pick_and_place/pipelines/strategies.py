@@ -61,6 +61,7 @@ class PickOutcome:
     object_pick_height: float = 0.0
     object_height: float = 0.0
     place_top_down: bool = False
+    grasp_index: int = 0  # the grasp set pose the strategy closed on
 
 
 class PickStrategy:

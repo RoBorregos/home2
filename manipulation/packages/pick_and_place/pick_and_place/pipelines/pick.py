@@ -209,6 +209,8 @@ def _pick(
         if fitted.type == "cylinder" and is_tilted(outcome.pick_pose):
             outcome.place_top_down = True
             outcome.object_pick_height = _top_down_pick_height(outcome.object_height)
+        item["grasp"] = executed_grasp(perceived.grasps, outcome.grasp_index)
+        save_item(request.item_file, item, log)
     if request.is_shelf:
         _shelf_exit(arm, strategies[PICK_STRATEGY_SHELF].profile.shelf)
     if request.return_to_carry:
@@ -613,10 +615,13 @@ def _run_strategy(arm, strategy, grasp_set: GraspSet):
         arm.check_abort()
         arm.set_context(f"{strategy.name} {candidate.label()}")
         try:
-            return strategy.attempt(arm, candidate)
+            outcome = strategy.attempt(arm, candidate)
         except PickAttemptFailed as exc:
             log.warn(f"[{strategy.name} {candidate.label()}] {exc}")
             failures.append(f"{candidate.label()}: {exc}")
+            continue
+        outcome.grasp_index = candidate.pose_index
+        return outcome
 
     # One line carrying every attempt, so a failed pick is diagnosable without
     # scrolling back through the whole run.
@@ -689,6 +694,29 @@ def item_geometry(name: str, response) -> dict:
         "frame_id": fitted.pose.header.frame_id,
         "center": [p.x, p.y, p.z],
         "yaw": float(R.from_quat([q.x, q.y, q.z, q.w]).as_euler("xyz")[2]),
+    }
+
+
+def executed_grasp(response, index: int) -> dict:
+    """The sampled grasp the gripper closed on, as received, and the fitted object's pose in its frame (z approach, y finger closing)."""
+    tip, obj = response.grasps[index].pose, response.object.pose.pose
+    tip_q = [tip.orientation.x, tip.orientation.y, tip.orientation.z, tip.orientation.w]
+    obj_q = [obj.orientation.x, obj.orientation.y, obj.orientation.z, obj.orientation.w]
+    tip_p = [tip.position.x, tip.position.y, tip.position.z]
+    to_gripper = R.from_quat(tip_q).inv()
+    offset = np.array([obj.position.x, obj.position.y, obj.position.z]) - tip_p
+    turn = (to_gripper * R.from_quat(obj_q)).as_quat()
+    turn = -turn if turn[3] < 0 else turn  # q and -q are the same turn: keep w >= 0
+    return {
+        "index": index,
+        "approach": response.approaches[index],
+        "score": response.scores[index],
+        "tip_position": tip_p,
+        "tip_orientation": tip_q,
+        "object_in_gripper": {
+            "position": to_gripper.apply(offset).tolist(),
+            "orientation": turn.tolist(),
+        },
     }
 
 

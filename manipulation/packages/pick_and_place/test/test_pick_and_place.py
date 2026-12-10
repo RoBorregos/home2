@@ -475,6 +475,40 @@ def test_a_shape_pick_saves_the_goal_item_even_when_every_candidate_fails(
     assert item["radius"] == pytest.approx(0.04)
     assert item["width"] == pytest.approx(0.08)
     assert item["center"] == pytest.approx([0.0, 0.0, 0.15])
+    assert "grasp" not in item  # no grasp closed
+
+
+def test_a_shape_pick_saves_the_sampled_grasp_it_closed_on(strategies, tmp_path):
+    turned = Rotation.from_euler("z", 90, degrees=True).as_quat()
+    second = make_pose(x=0.5, z=0.3)
+    o = second.pose.orientation
+    o.x, o.y, o.z, o.w = turned
+    fitted = FakeGenerateGraspsResponse(
+        make_pose(z=0.3), grasps=[make_pose(z=0.3), second], object_type="box"
+    )
+    fitted.scores = [0.9, 0.7]
+    fitted.object.pose.pose.position.x, fitted.object.pose.pose.position.z = 0.52, 0.3
+    o = fitted.object.pose.pose.orientation
+    o.x, o.y, o.z, o.w = turned
+    item_file = tmp_path / "picked_item.json"
+
+    success, outcome = run_pick(
+        FakeArm(pregrasp_results=[False, True]),
+        FakePerception(generated_grasps=fitted),
+        strategies,
+        object_name="coke",
+        item_file=str(item_file),
+    )
+
+    grasp = json.loads(item_file.read_text())["grasp"]
+    assert success and outcome.grasp_index == 1
+    assert grasp["index"] == 1 and grasp["approach"] == "approach_1"
+    assert grasp["score"] == 0.7
+    assert grasp["tip_position"] == [0.5, 0.0, 0.3]
+    assert grasp["tip_orientation"] == list(turned)
+    # 2 cm along link_base x is 2 cm along -y of a gripper turned 90 deg about z.
+    assert grasp["object_in_gripper"]["position"] == pytest.approx([0.0, -0.02, 0.0])
+    assert grasp["object_in_gripper"]["orientation"] == pytest.approx([0, 0, 0, 1])
 
 
 def test_a_pick_request_wipes_the_last_item_before_picking(core, monkeypatch, tmp_path):
