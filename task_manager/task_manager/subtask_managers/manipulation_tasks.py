@@ -36,7 +36,7 @@ from frida_interfaces.msg import ManipulationTask
 from geometry_msgs.msg import PointStamped, PoseStamped
 
 # from utils.decorators import service_check
-from std_srvs.srv import Empty, SetBool
+from std_srvs.srv import Empty, SetBool, Trigger
 
 from frida_constants.manipulation_constants import (
     MANIPULATION_ACTION_SERVER,
@@ -45,6 +45,7 @@ from frida_constants.manipulation_constants import (
     GRIPPER_SET_STATE_SERVICE,
     FOLLOW_FACE_ARM_SERVICE,
     FOLLOW_PERSON_ARM_SERVICE,
+    FORGET_PICK_SERVICE,
 )
 import time as t
 
@@ -104,6 +105,7 @@ class ManipulationTasks:
         )
 
         self.gripper_client = self.node.create_client(SetBool, GRIPPER_SET_STATE_SERVICE)
+        self.forget_pick_client = self.node.create_client(Trigger, FORGET_PICK_SERVICE)
 
         self._get_joints_client = self.node.create_client(GetJoints, "/manipulation/get_joints")
         self._fixed_distance_move_client = self.node.create_client(
@@ -137,6 +139,20 @@ class ManipulationTasks:
     def close_gripper(self):
         """Closes the gripper"""
         return self._set_gripper_state("close")
+
+    @mockable(return_value=Status.EXECUTION_SUCCESS)
+    @service_check("forget_pick_client", Status.EXECUTION_ERROR, TIMEOUT)
+    def forget_pick(self):
+        """Make manipulation drop its last pick: call when the gripper does not hold what that PICK reported."""
+        future = self.forget_pick_client.call_async(Trigger.Request())
+        rclpy.spin_until_future_complete(self.node, future, timeout_sec=TIMEOUT)
+        result = future.result()
+        if result is None or not result.success:
+            reason = result.message if result is not None else "no response"
+            Logger.error(self.node, f"Forget pick failed: {reason}")
+            return Status.EXECUTION_ERROR
+        Logger.info(self.node, "Manipulation forgot the last pick")
+        return Status.EXECUTION_SUCCESS
 
     @mockable(return_value=Status.EXECUTION_SUCCESS, delay=1)
     @service_check("follow_person_client", Status.EXECUTION_ERROR, TIMEOUT)

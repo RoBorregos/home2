@@ -43,6 +43,7 @@ from frida_interfaces.msg import ManipulationTask, PlaceParams
 from geometry_msgs.msg import PointStamped
 from pathlib import Path
 from rclpy.action import GoalResponse
+from std_srvs.srv import Trigger
 from perception_3d.geometric_grasps import approaches, compartment_band
 from frida_pymoveit2.robots import xarm6
 from pick_and_place.manipulation_core import ManipulationCore
@@ -528,6 +529,34 @@ def test_a_pick_request_wipes_the_last_item_before_picking(core, monkeypatch, tm
 
     assert seen["item"] == {}
     assert seen["request"].item_file == str(item_file)
+
+
+def test_forget_pick_drops_the_outcome_and_wipes_the_item_file(core, tmp_path):
+    item_file = tmp_path / "picked_item.json"
+    item_file.write_text(json.dumps({"object_name": "coke", "grasp": {"index": 0}}))
+    core.parameters["picked_item_file"] = str(item_file)
+    core._last_pick = PickOutcome(pick_pose=make_pose(), object_pick_height=0.12)
+
+    response = core._forget_pick_cb(Trigger.Request(), Trigger.Response())
+
+    assert response.success
+    assert core._last_pick.pick_pose is None  # a place now uses the default drop
+    assert json.loads(item_file.read_text()) == {}
+    assert not core._task_lock.locked()
+
+
+def test_forget_pick_leaves_a_running_task_alone(core, tmp_path):
+    item_file = tmp_path / "picked_item.json"
+    item_file.write_text(json.dumps({"object_name": "coke"}))
+    core.parameters["picked_item_file"] = str(item_file)
+    core._last_pick = PickOutcome(object_pick_height=0.12)
+    core._task_lock.acquire()
+
+    response = core._forget_pick_cb(Trigger.Request(), Trigger.Response())
+
+    assert not response.success
+    assert core._last_pick.object_pick_height == 0.12
+    assert json.loads(item_file.read_text()) == {"object_name": "coke"}
 
 
 @pytest.mark.parametrize("candidates_fail", [False, True])

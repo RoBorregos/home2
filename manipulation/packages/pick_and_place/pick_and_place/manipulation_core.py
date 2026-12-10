@@ -19,6 +19,7 @@ from rcl_interfaces.msg import SetParametersResult
 from frida_constants.manipulation_constants import (
     FIXED_DISTANCE_MOVE_SERVICE,
     FOLLOW_FACE_ARM_SERVICE,
+    FORGET_PICK_SERVICE,
     FOLLOW_PERSON_ARM_SERVICE,
     GO_TO_HAND_ACTION_SERVER,
     GRIPPER_REACH,
@@ -37,6 +38,7 @@ from rclpy.action import ActionServer, CancelResponse, GoalResponse
 from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.node import Node
 from std_msgs.msg import Float64
+from std_srvs.srv import Trigger
 from tf_transformations import quaternion_from_euler
 from transforms3d.quaternions import quat2mat
 
@@ -138,6 +140,12 @@ class ManipulationCore(Node):
             self._fixed_distance_move_cb,
             callback_group=self.callback_group,
         )
+        self._forget_pick_srv = self.create_service(
+            Trigger,
+            FORGET_PICK_SERVICE,
+            self._forget_pick_cb,
+            callback_group=self.callback_group,
+        )
         self._setup_follow()
 
         self.arm.wait_until_ready()
@@ -226,6 +234,22 @@ class ManipulationCore(Node):
             return await self.manipulation_callback(goal_handle)
         finally:
             self._task_lock.release()
+
+    def _forget_pick_cb(self, request, response):
+        """Drop the last pick (outcome and item file): the task manager found the gripper's content changed outside a PICK."""
+        if not self._task_lock.acquire(blocking=False):
+            response.message = "a task is running; its result replaces the last pick"
+            return response
+        try:
+            self._last_pick = PickOutcome()
+            item_file = self.get_parameter("picked_item_file").value
+            pick_pipeline.save_item(item_file, {}, self.get_logger())
+        finally:
+            self._task_lock.release()
+        self.get_logger().info("Last pick forgotten: a place now uses the default drop")
+        response.success = True
+        response.message = "last pick forgotten"
+        return response
 
     # ==================================================================
     # Pipelines
