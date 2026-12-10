@@ -89,7 +89,7 @@ class ManipulationCore(Node):
         # Shelf speed-ups to try on the robot one at a time (defaults: as validated).
         self.declare_parameter("shelf_acceleration", SHELF_ACCELERATION)
         self.declare_parameter("shelf_place_straight", False)
-        # The JSON file PICK saves the goal item's fitted shape to (/tmp is shared by every container); empty turns it off.
+        # JSON file PICK saves the goal item to; empty turns it off
         self.declare_parameter("picked_item_file", "/tmp/picked_item.json")
         self.add_on_set_parameters_callback(self._validate_parameters)
 
@@ -236,7 +236,7 @@ class ManipulationCore(Node):
             self._task_lock.release()
 
     def _forget_pick_cb(self, request, response):
-        """Drop the last pick (outcome and item file): the task manager found the gripper's content changed outside a PICK."""
+        """Drop the last pick's outcome and wipe the item file."""
         if not self._task_lock.acquire(blocking=False):
             response.message = "a task is running; its result replaces the last pick"
             return response
@@ -297,7 +297,7 @@ class ManipulationCore(Node):
         params = request.pick_params
         method = self.get_parameter("pick_method").value
         item_file = self.get_parameter("picked_item_file").value
-        # Every pick request wipes the last item first, as SCAN_SHELF drops the last scan.
+        # Wipe the last item, as SCAN_SHELF drops the last scan
         pick_pipeline.save_item(item_file, {}, self.get_logger())
         shelf = self._current_shelf() if params.from_shelf else None
         if params.from_shelf and shelf is None:

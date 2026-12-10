@@ -8,6 +8,9 @@ string[] approaches
 frida_interfaces/CollisionObject object
 string grasp_class
 bool deformable
+# Recipe measurements by name (link_base, m, rad), record-only
+string[] measured_names
+float64[] measured_values
 bool success
 int32 samples_collected
 string message

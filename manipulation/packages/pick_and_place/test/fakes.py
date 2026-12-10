@@ -473,6 +473,7 @@ class FakeGenerateGraspsResponse:
         self.object = CollisionObject(type=object_type)
         self.grasp_class = ""
         self.deformable = False
+        self.measured_names, self.measured_values = [], []
         self.samples_collected = samples_collected
         self.success = True
         self.message = ""

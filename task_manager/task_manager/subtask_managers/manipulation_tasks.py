@@ -143,7 +143,7 @@ class ManipulationTasks:
     @mockable(return_value=Status.EXECUTION_SUCCESS)
     @service_check("forget_pick_client", Status.EXECUTION_ERROR, TIMEOUT)
     def forget_pick(self):
-        """Make manipulation drop its last pick: call when the gripper does not hold what that PICK reported."""
+        """Make manipulation drop its last pick and item file."""
         future = self.forget_pick_client.call_async(Trigger.Request())
         rclpy.spin_until_future_complete(self.node, future, timeout_sec=TIMEOUT)
         result = future.result()

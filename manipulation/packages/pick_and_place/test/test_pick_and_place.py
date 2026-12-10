@@ -509,7 +509,7 @@ def test_a_shape_pick_saves_the_sampled_grasp_it_closed_on(strategies, tmp_path)
     assert grasp["score"] == 0.7
     assert grasp["tip_position"] == [0.5, 0.0, 0.3]
     assert grasp["tip_orientation"] == list(turned)
-    # 2 cm along link_base x is 2 cm along -y of a gripper turned 90 deg about z.
+    # link_base +x is gripper -y after a 90 deg yaw
     assert grasp["object_in_gripper"]["position"] == pytest.approx([0.0, -0.02, 0.0])
     assert grasp["object_in_gripper"]["orientation"] == pytest.approx([0, 0, 0, 1])
 
@@ -538,13 +538,14 @@ def test_a_gpd_pick_saves_its_cluster_box_and_the_gpd_grasp(strategies, tmp_path
     assert item["strategy"] == "gpd" and item["shape"] == "cluster"
     assert item["height"] == pytest.approx(0.10)
     assert item["radius"] == missing and item["deformable"] == missing
+    assert item["measured"] == {}  # GPD alone never asks the generator
     assert item["grasp_class"] == ""
     assert grasp["source"].endswith(".cfg") and grasp["approach"] == ""
     assert grasp["score"] == pytest.approx(0.8)
     assert grasp["index"] == 0 and grasp["alternative"] == 1
     assert grasp["alternative_shift"] == pytest.approx(step)
     assert grasp["tip_position"] == pytest.approx([0.5, 0.0, 0.42])
-    # The cluster's middle (z 0.35) seen from fingertips that stopped one step short of z 0.42.
+    # cluster middle z 0.35 from tips one step short of z 0.42
     in_gripper = grasp["object_in_gripper"]["position"]
     assert in_gripper[2] == pytest.approx(0.35 - (0.42 + step), abs=1e-6)
 
@@ -567,12 +568,49 @@ def test_a_shapeless_pick_saves_missing_sizes_and_the_generator_grasp(
     grasp, missing = item["grasp"], pick_pipeline.MISSING
     assert success and item["strategy"] == strategy_key
     assert item["shape"] == "" and item["height"] == missing
-    assert item["center"] == [missing] * 3
+    assert item["center"] == [missing] * 3 and item["measured"] == {}
     assert grasp["source"] == "grasp_generator" and grasp["approach"] == "approach_0"
     assert grasp["object_in_gripper"]["position"] == [missing] * 3
     flat = strategies[PICK_STRATEGY_FLAT].profile
     expected = flat.post_contact_retract if strategy_key == "flat" else missing
     assert grasp["object_pick_height"] == pytest.approx(expected)
+
+
+def test_a_rim_pick_saves_the_generator_measurements_as_its_item(strategies, tmp_path):
+    response = FakeGenerateGraspsResponse(make_pose(x=0.5, y=0.0, z=0.40))
+    measured = {
+        "height": 0.12,
+        "length": 0.30,
+        "width": 0.20,
+        "radius": 0.11,
+        "yaw": 0.3,
+        "center_x": 0.5,
+        "center_y": 0.1,
+        "center_z": 0.36,
+        "ring_arc_deg": 180.0,
+    }
+    response.measured_names = list(measured)
+    response.measured_values = list(measured.values())
+    item_file = tmp_path / "picked_item.json"
+
+    success, _ = run_pick(
+        FakeArm(),
+        FakePerception(generated_grasps=response),
+        strategies,
+        object_name="basket",
+        item_file=str(item_file),
+    )
+
+    item = json.loads(item_file.read_text())
+    assert success and item["shape"] == "measured"
+    assert item["measured"] == measured
+    assert (item["height"], item["radius"], item["yaw"]) == (0.12, 0.11, 0.3)
+    assert item["frame_id"] == "base_link" and item["center"] == [0.5, 0.1, 0.36]
+    # footprint middle 10 cm across, 4 cm below the tip
+    in_gripper = item["grasp"]["object_in_gripper"]
+    assert in_gripper["position"] == pytest.approx([0.0, 0.1, -0.04])
+    yaw_turn = [0, 0, np.sin(0.15), np.cos(0.15)]  # yaw 0.3 about the approach
+    assert in_gripper["orientation"] == pytest.approx(yaw_turn)
 
 
 def test_a_shelf_pick_saves_the_frontal_grasp_with_the_cluster_in_its_frame(
@@ -602,7 +640,7 @@ def test_a_shelf_pick_saves_the_frontal_grasp_with_the_cluster_in_its_frame(
     assert item["strategy"] == "shelf" and item["shape"] == "cluster"
     assert item["frame_id"] == "base_link" and grasp["frame_id"] == "link_base"
     assert grasp["source"] == "frontal" and grasp["approach"] == ""
-    # The cluster box was moved into the grasp's frame before going into the gripper's.
+    # base_link cluster moved into the grasp frame
     assert arm.calls.count("to_frame:link_base") > 1
     assert pick_pipeline.MISSING not in grasp["object_in_gripper"]["position"]
 
@@ -681,6 +719,34 @@ def test_a_failed_shape_pick_falls_back_to_gpd(strategies, candidates_fail):
         assert arm.calls.index("remove_collision_object") < stare_moves[1]
     else:
         assert "remove_collision_object" not in arm.calls
+
+
+def test_a_gpd_fallback_keeps_the_generator_measurements(strategies, tmp_path):
+    generated = FakeGenerateGraspsResponse(make_pose(z=0.3), object_type="box")
+    generated.object.id = "fitted"
+    generated.measured_names = ["height", "neighbour_points"]
+    generated.measured_values = [0.12, 40.0]
+    perception = FakePerception(
+        located_point=make_point(),
+        cluster=make_cluster(z_low=0.30, z_high=0.40),
+        grasps=[([make_pose(z=0.42)], [0.9])],
+        generated_grasps=generated,
+    )
+    item_file = tmp_path / "picked_item.json"
+
+    success, _ = run_pick(
+        FakeArm(pregrasp_results=[False]),  # the fitted box's grasp fails
+        perception,
+        strategies,
+        object_name="coke",
+        item_file=str(item_file),
+    )
+
+    item = json.loads(item_file.read_text())
+    assert success and item["strategy"] == "gpd" and "grasp" in item
+    # item from the GPD cluster, measured from the generator
+    assert item["shape"] == "cluster" and item["height"] == pytest.approx(0.10)
+    assert item["measured"] == {"height": 0.12, "neighbour_points": 40.0}
 
 
 def test_a_failed_shape_pick_keeps_out_of_gpd_when_the_fallback_is_off(strategies):

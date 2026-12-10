@@ -117,7 +117,7 @@ class PickRequest:
     return_to_carry: bool = True
     # A shelf pick's scan (pipelines/shelf.ShelfScan): the boards and the shelf extent.
     shelf: Optional[object] = None
-    # Non-empty: the JSON file the goal item's fitted shape is saved to once perceived.
+    # Goal item JSON file; empty skips it
     item_file: str = ""
 
 
@@ -158,7 +158,12 @@ def execute(
 
 
 def _pick(
-    arm, perception, request: PickRequest, strategies, strategy_key: str
+    arm,
+    perception,
+    request: PickRequest,
+    strategies,
+    strategy_key: str,
+    measured: Optional[dict] = None,  # a failed generator attempt's
 ) -> Tuple[bool, PickOutcome]:
     log = arm.logger
     strategy = strategies[strategy_key]
@@ -185,7 +190,7 @@ def _pick(
     item = _record_item(
         request,
         log,
-        lambda: item_record(request.object_name, strategy_key, perceived),
+        lambda: item_record(request.object_name, strategy_key, perceived, measured),
     )
 
     # Remember the perceived objects so a strategy can attach one.
@@ -201,7 +206,7 @@ def _pick(
     if outcome is None:
         log.error(f"[{strategy_key}] pick failed: no candidate succeeded")
         return _fall_back_or_fail(
-            arm, perception, request, strategies, strategy, fitted
+            arm, perception, request, strategies, strategy, fitted, item.get("measured")
         )
 
     # Defensive re-close: the strategy already closed, but a missed service
@@ -236,7 +241,13 @@ def _pick(
 
 
 def _fall_back_or_fail(
-    arm, perception, request: PickRequest, strategies, strategy, fitted=None
+    arm,
+    perception,
+    request: PickRequest,
+    strategies,
+    strategy,
+    fitted=None,
+    measured=None,
 ) -> Tuple[bool, PickOutcome]:
     if not (strategy.profile.fallback_to_gpd and request.gpd_fallback):
         return False, PickOutcome()
@@ -254,6 +265,7 @@ def _fall_back_or_fail(
         ),
         strategies,
         PICK_STRATEGY_GPD,
+        measured,
     )
 
 
@@ -693,12 +705,19 @@ def _top_down_pick_height(object_height: float) -> float:
 # ======================================================================
 
 
-MISSING = -99999  # item file value for a number the pick has no data for
+MISSING = -99999  # item file value for a missing number
 
 
-def item_record(name: str, strategy_key: str, perceived: Perceived) -> dict:
-    """The goal item for the item file, every field present: sizes in m, center and yaw in its frame_id."""
+def item_record(
+    name: str, strategy_key: str, perceived: Perceived, earlier: Optional[dict] = None
+) -> dict:
+    """The goal item for the item file; earlier is a failed generator attempt's measured."""
     grasps = perceived.grasps
+    measured = (
+        dict(zip(grasps.measured_names, grasps.measured_values))
+        if grasps is not None
+        else dict(earlier or {})
+    )
     item = {
         "object_name": name,
         "strategy": strategy_key,
@@ -717,6 +736,9 @@ def item_record(name: str, strategy_key: str, perceived: Perceived) -> dict:
         item.update(_fit_fields(perceived.fitted))
     elif perceived.cluster is not None:
         item.update(_cluster_fields(perceived.cluster))
+    elif grasps is not None and measured:  # flat, rim, bowl, peak: never fitted
+        item.update(_measured_fields(measured, grasps.pose.header.frame_id))
+    item["measured"] = measured  # the generator's numbers, by name
     return item
 
 
@@ -738,8 +760,19 @@ def _fit_fields(fitted) -> dict:
     }
 
 
+def _measured_fields(measured: dict, frame_id: str) -> dict:
+    """The generator's measurements where it fits no shape."""
+    sizes = ("height", "length", "width", "radius", "yaw")
+    return {
+        "shape": "measured",
+        **{key: measured[key] for key in sizes if key in measured},
+        "frame_id": frame_id,
+        "center": [measured.get(f"center_{axis}", MISSING) for axis in "xyz"],
+    }
+
+
 def _cluster_fields(cluster) -> dict:
-    """An upright box around a GPD or shelf cluster (z-up base_link): perception_3d's fit_box footprint and the z extent."""
+    """Upright fit_box around a GPD or shelf cluster."""
     points = _cloud_points(cluster)
     if not len(points):
         return {}
@@ -759,11 +792,10 @@ def _cluster_fields(cluster) -> dict:
 def executed_grasp(
     arm, profile, grasp_set: GraspSet, outcome, perceived: Perceived, item: dict
 ) -> dict:
-    """The sampled grasp the gripper closed on as used, the EE pose commanded for it, the place inputs and the item in the closing fingertips' frame."""
+    """The grasp the gripper closed on, its EE pose, place inputs and the item in the gripper."""
     index = outcome.grasp_index
     tip, ee = grasp_set.poses[index], outcome.pick_pose
     scores = grasp_set.scores
-    # The tip offset step the strategy used moved the fingertips this far along the approach.
     shift = outcome.grasp_alternative * profile.alternative_step or 0.0  # never -0.0
     return {
         "source": grasp_set.source,
@@ -795,7 +827,7 @@ def _approach(perceived: Perceived, grasp_set: GraspSet, index: int) -> str:
 
 
 def _in_gripper(arm, tip, item: dict) -> dict:
-    """The item's center and orientation in the grasp frame (z approach, y finger closing), MISSING without an item pose or TF."""
+    """The item's pose in the grasp frame; MISSING without an item pose or TF."""
     missing = {"position": [MISSING] * 3, "orientation": [MISSING] * 4}
     if not item["frame_id"]:
         return missing
@@ -826,12 +858,12 @@ def _orientation(pose) -> list:
 
 
 def _record_item(request: PickRequest, log, build) -> dict:
-    """Save ``build()`` to the item file and return it; {} without a file or when it fails (the record never fails the pick)."""
+    """Save build() to the item file; {} without a file or on failure."""
     if not request.item_file:
         return {}
     try:
         record = build()
-    except Exception as error:  # noqa: BLE001 - the item file is a record, not part of the pick
+    except Exception as error:  # noqa: BLE001 - a record never fails the pick
         log.warn(f"Item file not updated: {error!r}")
         return {}
     save_item(request.item_file, record, log)
@@ -839,7 +871,7 @@ def _record_item(request: PickRequest, log, build) -> dict:
 
 
 def save_item(path: str, item: dict, log) -> None:
-    """Replace the item file at ``path`` with ``item``; {} wipes it, an empty path skips it."""
+    """Replace the item file; {} wipes it, an empty path skips it."""
     if not path:
         return
     try:
