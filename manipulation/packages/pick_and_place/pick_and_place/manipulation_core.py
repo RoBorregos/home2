@@ -87,6 +87,8 @@ class ManipulationCore(Node):
         # Shelf speed-ups to try on the robot one at a time (defaults: as validated).
         self.declare_parameter("shelf_acceleration", SHELF_ACCELERATION)
         self.declare_parameter("shelf_place_straight", False)
+        # The JSON file PICK saves the goal item's fitted shape to (/tmp is shared by every container); empty turns it off.
+        self.declare_parameter("picked_item_file", "/tmp/picked_item.json")
         self.add_on_set_parameters_callback(self._validate_parameters)
 
         self.arm = RobotArm(self)
@@ -270,6 +272,9 @@ class ManipulationCore(Node):
     def _run_pick(self, request) -> bool:
         params = request.pick_params
         method = self.get_parameter("pick_method").value
+        item_file = self.get_parameter("picked_item_file").value
+        # Every pick request wipes the last item first, as SCAN_SHELF drops the last scan.
+        pick_pipeline.save_item(item_file, {}, self.get_logger())
         shelf = self._current_shelf() if params.from_shelf else None
         if params.from_shelf and shelf is None:
             self._last_pick = PickOutcome()
@@ -285,6 +290,7 @@ class ManipulationCore(Node):
             # A shelf pick has faced the object's level: perceive from there.
             in_configuration=params.in_configuration or params.from_shelf,
             shelf=shelf,
+            item_file=item_file,
         )
 
         self.arm.remove_all_collision_objects(attached=True)

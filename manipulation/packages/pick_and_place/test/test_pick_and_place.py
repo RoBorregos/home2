@@ -11,6 +11,7 @@ working robot.
 import asyncio
 import copy
 import inspect
+import json
 import numpy as np
 import threading
 from types import SimpleNamespace
@@ -443,6 +444,56 @@ def test_a_shape_pick_adds_the_fitted_object_and_retries_the_next_candidate(stra
     assert outcome.object_pick_height == pytest.approx(
         0.13 - 0.05 + SAFETY_HEIGHT_GEOMETRIC
     )
+
+
+def test_a_shape_pick_saves_the_goal_item_even_when_every_candidate_fails(
+    strategies, tmp_path
+):
+    fitted = FakeGenerateGraspsResponse(make_pose(z=0.3), object_type="cylinder")
+    fitted.grasp_class = "cylindrical"
+    fitted.object.pose.header.frame_id = "base_link"
+    fitted.object.pose.pose.position.z = 0.15
+    fitted.object.pose.pose.orientation.w = 1.0
+    fitted.object.dimensions.x = fitted.object.dimensions.y = 0.04
+    fitted.object.dimensions.z = 0.20
+    item_file = tmp_path / "picked_item.json"
+
+    run_pick(
+        FakeArm(pregrasp_results=[False] * 10),
+        FakePerception(generated_grasps=fitted),
+        strategies,
+        object_name="pringles",
+        gpd_fallback=False,
+        item_file=str(item_file),
+    )
+
+    item = json.loads(item_file.read_text())
+    assert item["object_name"] == "pringles"
+    assert item["grasp_class"] == "cylindrical"
+    assert item["shape"] == "cylinder"
+    assert item["height"] == pytest.approx(0.20)
+    assert item["radius"] == pytest.approx(0.04)
+    assert item["width"] == pytest.approx(0.08)
+    assert item["center"] == pytest.approx([0.0, 0.0, 0.15])
+
+
+def test_a_pick_request_wipes_the_last_item_before_picking(core, monkeypatch, tmp_path):
+    item_file = tmp_path / "picked_item.json"
+    item_file.write_text(json.dumps({"object_name": "coke", "shape": "box"}))
+    core.parameters["picked_item_file"] = str(item_file)
+    seen = {}
+    monkeypatch.setattr(
+        "pick_and_place.pipelines.pick.execute",
+        lambda arm, perception, request, strategies: (
+            seen.update(item=json.loads(item_file.read_text()), request=request),
+            (False, PickOutcome()),
+        )[1],
+    )
+
+    core._run_pick(_Request())
+
+    assert seen["item"] == {}
+    assert seen["request"].item_file == str(item_file)
 
 
 @pytest.mark.parametrize("candidates_fail", [False, True])
@@ -888,6 +939,7 @@ def core():
         "pick_method": "auto",
         "shelf_acceleration": 0.5,
         "shelf_place_straight": False,
+        "picked_item_file": "",
     }
     node.get_parameter = lambda name: SimpleNamespace(value=node.parameters[name])
     node._last_pick = PickOutcome()

@@ -7,8 +7,11 @@ Read this file top to bottom and you have the whole pick.
 """
 
 import copy
+import json
+import os
 import time
 from dataclasses import dataclass, field, replace
+from pathlib import Path
 from typing import Iterator, List, Optional, Tuple
 
 import numpy as np
@@ -110,6 +113,8 @@ class PickRequest:
     return_to_carry: bool = True
     # A shelf pick's scan (pipelines/shelf.ShelfScan): the boards and the shelf extent.
     shelf: Optional[object] = None
+    # Non-empty: the JSON file the goal item's fitted shape is saved to once perceived.
+    item_file: str = ""
 
 
 @dataclass
@@ -173,6 +178,8 @@ def _pick(
     fitted = perceived.fitted
     if fitted is not None:
         arm.add_collision_object(fitted)
+        item = item_geometry(request.object_name, perceived.grasps)
+        save_item(request.item_file, item, log)
 
     # Remember the perceived objects so a strategy can attach one.
     arm.snapshot_scene()
@@ -642,9 +649,14 @@ def _candidates(arm, profile, grasp_set: GraspSet) -> Iterator[GraspCandidate]:
             )
 
 
+def _fitted_height(fitted) -> float:
+    """The fitted object's height: a sphere keeps its radius in every dimension."""
+    return 2 * fitted.dimensions.x if fitted.type == "sphere" else fitted.dimensions.z
+
+
 def _fitted_heights(fitted, grasp_pose) -> Tuple[float, float]:
     """The place pipeline's (pick height, object height) for the fitted object."""
-    height = 2 * fitted.dimensions.x if fitted.type == "sphere" else fitted.dimensions.z
+    height = _fitted_height(fitted)
     bottom = fitted.pose.pose.position.z - height / 2
     return grasp_pose.pose.position.z - bottom + SAFETY_HEIGHT_GEOMETRIC, height
 
@@ -652,6 +664,44 @@ def _fitted_heights(fitted, grasp_pose) -> Tuple[float, float]:
 def _top_down_pick_height(object_height: float) -> float:
     """The pick height of the top-down grasp, which a tilted pick places with."""
     return object_height - TOP_GRASP_DEPTH + GRIPPER_REACH + SAFETY_HEIGHT_GEOMETRIC
+
+
+# ======================================================================
+# Save the goal item
+# ======================================================================
+
+
+def item_geometry(name: str, response) -> dict:
+    """The goal item's fitted shape for the item file: sizes in m, center and yaw in the fit's frame."""
+    fitted = response.object
+    d = fitted.dimensions
+    if fitted.type == "box":
+        size = {"length": d.x, "width": d.y}
+    else:  # a cylinder and a sphere keep their radius in x
+        size = {"radius": d.x, "width": 2 * d.x}
+    p, q = fitted.pose.pose.position, fitted.pose.pose.orientation
+    return {
+        "object_name": name,
+        "grasp_class": response.grasp_class,
+        "shape": fitted.type,
+        "height": _fitted_height(fitted),
+        **size,
+        "frame_id": fitted.pose.header.frame_id,
+        "center": [p.x, p.y, p.z],
+        "yaw": float(R.from_quat([q.x, q.y, q.z, q.w]).as_euler("xyz")[2]),
+    }
+
+
+def save_item(path: str, item: dict, log) -> None:
+    """Replace the item file at ``path`` with ``item``; {} wipes it, an empty path skips it."""
+    if not path:
+        return
+    try:
+        tmp = f"{path}.tmp"
+        Path(tmp).write_text(json.dumps(item, indent=2))
+        os.replace(tmp, path)  # a reader never sees a half-written file
+    except OSError as error:
+        log.warn(f"Could not write the item file {path}: {error}")
 
 
 # ======================================================================

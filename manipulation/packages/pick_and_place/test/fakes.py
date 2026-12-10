@@ -470,6 +470,7 @@ class FakeGenerateGraspsResponse:
         self.grasps = grasps or [pose]
         self.scores = [1.0] * len(self.grasps)
         self.object = CollisionObject(type=object_type)
+        self.grasp_class = ""
         self.samples_collected = samples_collected
         self.success = True
         self.message = ""
