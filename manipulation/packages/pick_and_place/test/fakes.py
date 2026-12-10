@@ -472,6 +472,7 @@ class FakeGenerateGraspsResponse:
         self.approaches = [f"approach_{i}" for i in range(len(self.grasps))]
         self.object = CollisionObject(type=object_type)
         self.grasp_class = ""
+        self.deformable = False
         self.samples_collected = samples_collected
         self.success = True
         self.message = ""

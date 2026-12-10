@@ -56,6 +56,7 @@ from pick_and_place.pipelines import (
 )
 from pick_and_place.pipelines.classification import (
     PICK_STRATEGY_BOWL,
+    PICK_STRATEGY_FLAT,
     PICK_STRATEGY_GEOMETRIC,
     PICK_STRATEGY_GPD,
     PICK_STRATEGY_RIM,
@@ -488,6 +489,7 @@ def test_a_shape_pick_saves_the_sampled_grasp_it_closed_on(strategies, tmp_path)
         make_pose(z=0.3), grasps=[make_pose(z=0.3), second], object_type="box"
     )
     fitted.scores = [0.9, 0.7]
+    fitted.object.pose.header.frame_id = "base_link"
     fitted.object.pose.pose.position.x, fitted.object.pose.pose.position.z = 0.52, 0.3
     o = fitted.object.pose.pose.orientation
     o.x, o.y, o.z, o.w = turned
@@ -510,6 +512,99 @@ def test_a_shape_pick_saves_the_sampled_grasp_it_closed_on(strategies, tmp_path)
     # 2 cm along link_base x is 2 cm along -y of a gripper turned 90 deg about z.
     assert grasp["object_in_gripper"]["position"] == pytest.approx([0.0, -0.02, 0.0])
     assert grasp["object_in_gripper"]["orientation"] == pytest.approx([0, 0, 0, 1])
+
+
+def test_a_gpd_pick_saves_its_cluster_box_and_the_gpd_grasp(strategies, tmp_path):
+    perception = FakePerception(
+        located_point=make_point(z=0.50),
+        cluster=make_cluster(z_low=0.30, z_high=0.40),
+        grasps=[([make_pose(z=0.42)], [0.8])],
+    )
+    item_file = tmp_path / "picked_item.json"
+
+    success, _ = run_pick(
+        FakeArm(pregrasp_results=[False, True]),  # the second tip offset step closes
+        perception,
+        strategies,
+        object_name="coke",
+        use_gpd=True,
+        item_file=str(item_file),
+    )
+
+    item = json.loads(item_file.read_text())
+    grasp, missing = item["grasp"], pick_pipeline.MISSING
+    step = strategies[PICK_STRATEGY_GPD].profile.alternative_step
+    assert success
+    assert item["strategy"] == "gpd" and item["shape"] == "cluster"
+    assert item["height"] == pytest.approx(0.10)
+    assert item["radius"] == missing and item["deformable"] == missing
+    assert item["grasp_class"] == ""
+    assert grasp["source"].endswith(".cfg") and grasp["approach"] == ""
+    assert grasp["score"] == pytest.approx(0.8)
+    assert grasp["index"] == 0 and grasp["alternative"] == 1
+    assert grasp["alternative_shift"] == pytest.approx(step)
+    assert grasp["tip_position"] == pytest.approx([0.5, 0.0, 0.42])
+    # The cluster's middle (z 0.35) seen from fingertips that stopped one step short of z 0.42.
+    in_gripper = grasp["object_in_gripper"]["position"]
+    assert in_gripper[2] == pytest.approx(0.35 - (0.42 + step), abs=1e-6)
+
+
+@pytest.mark.parametrize("name, strategy_key", [("fork", "flat"), ("basket", "rim")])
+def test_a_shapeless_pick_saves_missing_sizes_and_the_generator_grasp(
+    strategies, tmp_path, name, strategy_key
+):
+    item_file = tmp_path / "picked_item.json"
+
+    success, _ = run_pick(
+        FakeArm(),
+        flat_perception(),
+        strategies,
+        object_name=name,
+        item_file=str(item_file),
+    )
+
+    item = json.loads(item_file.read_text())
+    grasp, missing = item["grasp"], pick_pipeline.MISSING
+    assert success and item["strategy"] == strategy_key
+    assert item["shape"] == "" and item["height"] == missing
+    assert item["center"] == [missing] * 3
+    assert grasp["source"] == "grasp_generator" and grasp["approach"] == "approach_0"
+    assert grasp["object_in_gripper"]["position"] == [missing] * 3
+    flat = strategies[PICK_STRATEGY_FLAT].profile
+    expected = flat.post_contact_retract if strategy_key == "flat" else missing
+    assert grasp["object_pick_height"] == pytest.approx(expected)
+
+
+def test_a_shelf_pick_saves_the_frontal_grasp_with_the_cluster_in_its_frame(
+    strategies, tmp_path
+):
+    perception = FakePerception(
+        located_point=make_point(z=0.50),
+        cluster=bottle_cluster(frame="base_link"),  # as remove_plane.cpp returns it
+        grasps=[([make_pose()], [0.9])],
+    )
+    arm = FakeArm(link_pose=_shelf_exit_pose())
+    item_file = tmp_path / "picked_item.json"
+
+    run_pick(
+        arm,
+        perception,
+        strategies,
+        object_name="bottle",
+        is_shelf=True,
+        shelf=make_shelf(SHELF),
+        in_configuration=True,
+        item_file=str(item_file),
+    )
+
+    item = json.loads(item_file.read_text())
+    grasp = item["grasp"]
+    assert item["strategy"] == "shelf" and item["shape"] == "cluster"
+    assert item["frame_id"] == "base_link" and grasp["frame_id"] == "link_base"
+    assert grasp["source"] == "frontal" and grasp["approach"] == ""
+    # The cluster box was moved into the grasp's frame before going into the gripper's.
+    assert arm.calls.count("to_frame:link_base") > 1
+    assert pick_pipeline.MISSING not in grasp["object_in_gripper"]["position"]
 
 
 def test_a_pick_request_wipes_the_last_item_before_picking(core, monkeypatch, tmp_path):

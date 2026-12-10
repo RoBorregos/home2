@@ -27,7 +27,11 @@ from frida_constants.manipulation_constants import (
 )
 from frida_constants.xarm_configurations import XARM_CONFIGURATIONS
 from geometry_msgs.msg import PointStamped, PoseStamped
-from perception_3d.geometric_grasps import compartment_band, shelf_frontal_grasps
+from perception_3d.geometric_grasps import (
+    compartment_band,
+    fit_box,
+    shelf_frontal_grasps,
+)
 from scipy.spatial.transform import Rotation as R
 from sensor_msgs_py import point_cloud2
 
@@ -178,8 +182,11 @@ def _pick(
     fitted = perceived.fitted
     if fitted is not None:
         arm.add_collision_object(fitted)
-        item = item_geometry(request.object_name, perceived.grasps)
-        save_item(request.item_file, item, log)
+    item = _record_item(
+        request,
+        log,
+        lambda: item_record(request.object_name, strategy_key, perceived),
+    )
 
     # Remember the perceived objects so a strategy can attach one.
     arm.snapshot_scene()
@@ -209,8 +216,17 @@ def _pick(
         if fitted.type == "cylinder" and is_tilted(outcome.pick_pose):
             outcome.place_top_down = True
             outcome.object_pick_height = _top_down_pick_height(outcome.object_height)
-        item["grasp"] = executed_grasp(perceived.grasps, outcome.grasp_index)
-        save_item(request.item_file, item, log)
+    if item:
+        _record_item(
+            request,
+            log,
+            lambda: {
+                **item,
+                "grasp": executed_grasp(
+                    arm, strategy.profile, grasp_set, outcome, perceived, item
+                ),
+            },
+        )
     if request.is_shelf:
         _shelf_exit(arm, strategies[PICK_STRATEGY_SHELF].profile.shelf)
     if request.return_to_carry:
@@ -621,6 +637,7 @@ def _run_strategy(arm, strategy, grasp_set: GraspSet):
             failures.append(f"{candidate.label()}: {exc}")
             continue
         outcome.grasp_index = candidate.pose_index
+        outcome.grasp_alternative = candidate.alternative_index
         return outcome
 
     # One line carrying every attempt, so a failed pick is diagnosable without
@@ -676,9 +693,35 @@ def _top_down_pick_height(object_height: float) -> float:
 # ======================================================================
 
 
-def item_geometry(name: str, response) -> dict:
-    """The goal item's fitted shape for the item file: sizes in m, center and yaw in the fit's frame."""
-    fitted = response.object
+MISSING = -99999  # item file value for a number the pick has no data for
+
+
+def item_record(name: str, strategy_key: str, perceived: Perceived) -> dict:
+    """The goal item for the item file, every field present: sizes in m, center and yaw in its frame_id."""
+    grasps = perceived.grasps
+    item = {
+        "object_name": name,
+        "strategy": strategy_key,
+        "grasp_class": grasps.grasp_class if grasps is not None else "",
+        "deformable": bool(grasps.deformable) if grasps is not None else MISSING,
+        "shape": "",
+        "height": MISSING,
+        "length": MISSING,
+        "width": MISSING,
+        "radius": MISSING,
+        "frame_id": "",
+        "center": [MISSING] * 3,
+        "yaw": MISSING,
+    }
+    if perceived.fitted is not None:
+        item.update(_fit_fields(perceived.fitted))
+    elif perceived.cluster is not None:
+        item.update(_cluster_fields(perceived.cluster))
+    return item
+
+
+def _fit_fields(fitted) -> dict:
+    """The grasp generator's fitted box, cylinder or sphere."""
     d = fitted.dimensions
     if fitted.type == "box":
         size = {"length": d.x, "width": d.y}
@@ -686,8 +729,6 @@ def item_geometry(name: str, response) -> dict:
         size = {"radius": d.x, "width": 2 * d.x}
     p, q = fitted.pose.pose.position, fitted.pose.pose.orientation
     return {
-        "object_name": name,
-        "grasp_class": response.grasp_class,
         "shape": fitted.type,
         "height": _fitted_height(fitted),
         **size,
@@ -697,27 +738,104 @@ def item_geometry(name: str, response) -> dict:
     }
 
 
-def executed_grasp(response, index: int) -> dict:
-    """The sampled grasp the gripper closed on, as received, and the fitted object's pose in its frame (z approach, y finger closing)."""
-    tip, obj = response.grasps[index].pose, response.object.pose.pose
-    tip_q = [tip.orientation.x, tip.orientation.y, tip.orientation.z, tip.orientation.w]
-    obj_q = [obj.orientation.x, obj.orientation.y, obj.orientation.z, obj.orientation.w]
-    tip_p = [tip.position.x, tip.position.y, tip.position.z]
-    to_gripper = R.from_quat(tip_q).inv()
-    offset = np.array([obj.position.x, obj.position.y, obj.position.z]) - tip_p
-    turn = (to_gripper * R.from_quat(obj_q)).as_quat()
-    turn = -turn if turn[3] < 0 else turn  # q and -q are the same turn: keep w >= 0
+def _cluster_fields(cluster) -> dict:
+    """An upright box around a GPD or shelf cluster (z-up base_link): perception_3d's fit_box footprint and the z extent."""
+    points = _cloud_points(cluster)
+    if not len(points):
+        return {}
+    center, _, long_axis, short, long = fit_box(points)
+    low, high = float(points[:, 2].min()), float(points[:, 2].max())
     return {
-        "index": index,
-        "approach": response.approaches[index],
-        "score": response.scores[index],
-        "tip_position": tip_p,
-        "tip_orientation": tip_q,
-        "object_in_gripper": {
-            "position": to_gripper.apply(offset).tolist(),
-            "orientation": turn.tolist(),
-        },
+        "shape": "cluster",
+        "height": high - low,
+        "length": float(long),
+        "width": float(short),
+        "frame_id": cluster.header.frame_id,
+        "center": [float(center[0]), float(center[1]), (low + high) / 2],
+        "yaw": float(np.arctan2(long_axis[1], long_axis[0])),
     }
+
+
+def executed_grasp(
+    arm, profile, grasp_set: GraspSet, outcome, perceived: Perceived, item: dict
+) -> dict:
+    """The sampled grasp the gripper closed on as used, the EE pose commanded for it, the place inputs and the item in the closing fingertips' frame."""
+    index = outcome.grasp_index
+    tip, ee = grasp_set.poses[index], outcome.pick_pose
+    scores = grasp_set.scores
+    # The tip offset step the strategy used moved the fingertips this far along the approach.
+    shift = outcome.grasp_alternative * profile.alternative_step or 0.0  # never -0.0
+    return {
+        "source": grasp_set.source,
+        "index": index,
+        "score": float(scores[index]) if index < len(scores) else MISSING,
+        "approach": _approach(perceived, grasp_set, index),
+        "alternative": outcome.grasp_alternative,
+        "alternative_shift": shift,
+        "frame_id": tip.header.frame_id,
+        "tip_position": _position(tip),
+        "tip_orientation": _orientation(tip),
+        "ee_position": _position(ee) if ee is not None else [MISSING] * 3,
+        "ee_orientation": _orientation(ee) if ee is not None else [MISSING] * 4,
+        "object_pick_height": outcome.object_pick_height or MISSING,
+        "object_height": outcome.object_height or MISSING,
+        "place_top_down": outcome.place_top_down,
+        "object_in_gripper": _in_gripper(arm, offset_along_approach(tip, shift), item),
+    }
+
+
+def _approach(perceived: Perceived, grasp_set: GraspSet, index: int) -> str:
+    """The generator's name for the grasp; GPD and frontal shelf grasps have none."""
+    response = perceived.grasps
+    if grasp_set.source != "grasp_generator" or not response.approaches:
+        return ""
+    if perceived.fitted is not None:
+        return response.approaches[index]
+    return response.approaches[0] + (" rotated 180" if index else "")  # pose and flip
+
+
+def _in_gripper(arm, tip, item: dict) -> dict:
+    """The item's center and orientation in the grasp frame (z approach, y finger closing), MISSING without an item pose or TF."""
+    missing = {"position": [MISSING] * 3, "orientation": [MISSING] * 4}
+    if not item["frame_id"]:
+        return missing
+    obj = PoseStamped()
+    obj.header.frame_id = item["frame_id"]
+    p = obj.pose.position
+    p.x, p.y, p.z = item["center"]
+    set_quaternion(obj, R.from_euler("z", item["yaw"]).as_quat())
+    if obj.header.frame_id != tip.header.frame_id:
+        obj = arm.to_frame(obj, tip.header.frame_id)
+        if obj is None:
+            return missing
+    to_gripper = R.from_quat(_orientation(tip)).inv()
+    offset = np.array(_position(obj)) - _position(tip)
+    turn = (to_gripper * R.from_quat(_orientation(obj))).as_quat()
+    turn = -turn if turn[3] < 0 else turn  # q and -q are the same turn: keep w >= 0
+    return {"position": to_gripper.apply(offset).tolist(), "orientation": turn.tolist()}
+
+
+def _position(pose) -> list:
+    p = pose.pose.position
+    return [p.x, p.y, p.z]
+
+
+def _orientation(pose) -> list:
+    q = pose.pose.orientation
+    return [q.x, q.y, q.z, q.w]
+
+
+def _record_item(request: PickRequest, log, build) -> dict:
+    """Save ``build()`` to the item file and return it; {} without a file or when it fails (the record never fails the pick)."""
+    if not request.item_file:
+        return {}
+    try:
+        record = build()
+    except Exception as error:  # noqa: BLE001 - the item file is a record, not part of the pick
+        log.warn(f"Item file not updated: {error!r}")
+        return {}
+    save_item(request.item_file, record, log)
+    return record
 
 
 def save_item(path: str, item: dict, log) -> None:

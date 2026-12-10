@@ -62,6 +62,7 @@ class PickOutcome:
     object_height: float = 0.0
     place_top_down: bool = False
     grasp_index: int = 0  # the grasp set pose the strategy closed on
+    grasp_alternative: int = 0  # and which of its tip offset steps
 
 
 class PickStrategy:
