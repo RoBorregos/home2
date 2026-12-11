@@ -14,9 +14,10 @@ from scipy import signal
 
 PLAYBACK_TIMEOUT_MARGIN = 2.0
 # FRIDA's speaker path mutes on silence and only unmutes after ~0.3 s of
-# broadband noise at >= -70 dBFS; it then stays open through pauses of 2 s+.
+# broadband noise at >= -60 dBFS (sink at 100%); it then stays open through pauses of 2 s+.
 PREROLL_S = 0.3
-PREROLL_LEVEL = 10 ** (-70 / 20)
+# -70 dBFS worked only with the sink at 150% (+10.6 dB); the sink is now 100%.
+PREROLL_LEVEL = 10 ** (-60 / 20)
 VOICE_THRESHOLD = 0.01  # ~-40 dBFS
 
 
