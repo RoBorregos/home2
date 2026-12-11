@@ -47,7 +47,7 @@ TABLE_LADDER = (8, 0.05)
 # Fallback drop height when the pick reported no object height.
 DEFAULT_SHELF_DROP = 0.15
 DEFAULT_TABLE_DROP = 0.10
-ITEM_DROP_MARGIN = 0.01  # above the picked item file's drop height
+PLACE_DROP_MARGIN = 0.02  # above a known drop height, covers perception error
 
 # The motion planner's own defaults. Pick's tighter ones make every rung of the
 # ladder harder to plan.
@@ -556,8 +556,9 @@ def _apply_drop_height(
         log.info(f"Object pick height: {pick_outcome.object_pick_height}")
         drop = pick_outcome.object_pick_height
         if item_drop is not None:
-            log.info(f"Item file drop height: {item_drop:.3f} m + {ITEM_DROP_MARGIN} m")
-            drop = item_drop + ITEM_DROP_MARGIN
+            log.info(f"Item file drop height: {item_drop:.3f} m")
+            drop = max(drop, item_drop)  # the file never lowers a safer pick height
+        drop += PLACE_DROP_MARGIN
         orientation_source = pick_pose
         if pick_outcome.place_top_down and not place_params.is_shelf:
             orientation_source = set_quaternion(PoseStamped(), TOP_DOWN_QUAT)

@@ -1028,7 +1028,9 @@ def test_a_table_place_drops_from_the_item_file_height_or_the_default(item_drop)
         )
         assert approach_axis(pose) == pytest.approx([0.0, 0.0, -1.0], abs=1e-6)
     else:
-        assert pose.pose.position.z == pytest.approx(0.70 + 0.2 + 0.01)
+        assert pose.pose.position.z == pytest.approx(
+            0.70 + 0.2 + place_pipeline.PLACE_DROP_MARGIN
+        )
         assert pose.pose.orientation == outcome.pick_pose.pose.orientation
 
 
@@ -1049,7 +1051,19 @@ def test_tilted_cylinder_is_placed_top_down_at_the_pick_height():
     assert run_place(arm, place_perception(), params(), tilted_pick())
     pose = arm.poses["move_to_pose"][-1]
     assert approach_axis(pose) == pytest.approx([0.0, 0.0, -1.0], abs=1e-6)
-    assert pose.pose.position.z == pytest.approx(0.70 + 0.15)
+    assert pose.pose.position.z == pytest.approx(
+        0.70 + 0.15 + place_pipeline.PLACE_DROP_MARGIN
+    )
+
+
+def test_the_item_file_never_lowers_a_higher_pick_height():
+    arm = FakeArm()
+    outcome = PickOutcome(pick_pose=make_pose(z=0.5), object_pick_height=0.15)
+    place_pipeline.execute(arm, place_perception(), params(), outcome, item_drop=0.05)
+    pose = arm.poses["move_to_pose"][-1]
+    assert pose.pose.position.z == pytest.approx(
+        0.70 + 0.15 + place_pipeline.PLACE_DROP_MARGIN
+    )
 
 
 def test_trash_place_goes_to_the_pose_from_the_grasp_generator():
