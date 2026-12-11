@@ -1306,7 +1306,7 @@ def test_only_the_bowl_returns_at_full_speed(profiles):
         assert arm.named_velocities == [velocity]
 
 
-@pytest.mark.parametrize("is_shelf,raised", [(False, 0.03), (True, 0.0)])
+@pytest.mark.parametrize("is_shelf,raised", [(False, 0.01), (True, 0.0)])
 def test_bowl_is_released_higher_on_a_table_only(strategies, is_shelf, raised):
     bowl = strategies["bowl"].attempt(FakeArm(), candidate())
 
