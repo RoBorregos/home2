@@ -1,12 +1,13 @@
 #!/bin/bash
 
 # Nombre de los dispositivos
-MIC_NAME="alsa_input.usb-SEEED_ReSpeaker_4_Mic_Array__UAC1.0_-00.multichannel-input"
+# The ReSpeaker's source suffix depends on the active profile (e.g. analog-surround-21), so match its prefix.
+MIC_NAME=$(pactl list short sources | awk '/alsa_input.usb-SEEED_ReSpeaker/ {print $2; exit}')
 # Orin's own aux jack (48 kHz); the ReSpeaker only plays 16 kHz, which muffles the voice.
 SPEAKER_NAME="alsa_output.platform-sound.analog-stereo"
 
 # Verifica y cambia la fuente de audio solo si el micrófono está disponible
-if pactl list sources | grep -q "$MIC_NAME"; then
+if [ -n "$MIC_NAME" ]; then
     CURRENT_SOURCE=$(pactl info | grep "Default Source" | awk -F": " '{print $2}')
     [ "$CURRENT_SOURCE" != "$MIC_NAME" ] && pactl set-default-source "$MIC_NAME"
 fi
