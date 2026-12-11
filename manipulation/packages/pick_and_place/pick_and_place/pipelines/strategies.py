@@ -61,13 +61,17 @@ class PickOutcome:
     object_name: str = ""
     object_pick_height: float = 0.0
     object_height: float = 0.0
-    place_top_down: bool = False
     grasp_index: int = 0  # the grasp set pose the strategy closed on
     grasp_alternative: int = 0  # and which of its tip offset steps
     grasp_shift: float = 0.0  # that step's extra tip offset, m
     grasp_set: Optional[object] = None  # pick.GraspSet the pose came from
     strategy: str = ""  # the strategy key that closed
     perceived: list = field(default_factory=list)  # each attempt's pick.Perceived
+    place_top_down: bool = False
+    place_height: float = 0.0
+    place_height_tolerance: float = 0.0
+    release_z: Optional[float] = None  # wrist z in base_link
+    empty_acceleration: float = 0.0
 
 
 class PickStrategy:
