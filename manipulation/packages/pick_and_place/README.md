@@ -98,6 +98,7 @@ pick_and_place/
 │   │   ├── place.py             choose a pose -> reach it -> release -> return
 │   │   ├── pour.py              find container -> grasp source -> tilt -> return
 │   │   ├── shelf.py             SCAN_SHELF survey, the scan the core keeps, face a level
+│   │   ├── picked_item.py       the core's last pick outcome as JSON
 │   │   ├── strategies.py        the 4 grasp motions + the STRATEGIES table
 │   │   ├── follow.py            face / person tracking velocity commands
 │   │   ├── classification.py    object_name -> strategy key
@@ -253,7 +254,7 @@ ros2 run pick_and_place manipulation_client.py                 # pick an RViz cl
 
 `pick_method` on `manipulation_core` selects the method for benchmarks: `auto` is the normal behavior, `gpd` forces GPD, and `geometric` turns off the GPD fallback through `PickRequest.gpd_fallback`, which overrides `fallback_to_gpd` in the profile. Flat, rim, bowl and peak picks keep their strategy with any value. The benchmark tools return it to `auto`. Results are in `manipulation/benchmarks/`.
 
-PICK also saves the goal object's perceived data: shape, sizes, the grasp generator's measurements and the grasp; to `picked_item_file` default `/tmp/picked_item.json`, wiped by the next PICK or `/manipulation/forget_pick`.
+`picked_item_file` (default `/tmp/picked_item.json`) mirrors the last pick outcome a place uses: the goal object's shape, sizes, the grasp generator's measurements and the grasp, `{}` after a failed PICK or `/manipulation/forget_pick`.
 
 Live phase state is published as action feedback (`execution_state`), e.g. `flat pose=0 alt=2/descend`.
 

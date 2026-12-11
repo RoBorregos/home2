@@ -51,6 +51,7 @@ from pick_and_place.pipelines import shelf as shelf_pipeline
 from pick_and_place.pipelines import (
     follow as follow_pipeline,
     pick as pick_pipeline,
+    picked_item,
     place as place_pipeline,
     pour as pour_pipeline,
 )
@@ -448,9 +449,7 @@ def test_a_shape_pick_adds_the_fitted_object_and_retries_the_next_candidate(stra
     )
 
 
-def test_a_shape_pick_saves_the_goal_item_even_when_every_candidate_fails(
-    strategies, tmp_path
-):
+def test_a_shape_pick_records_the_fitted_cylinder(strategies):
     fitted = FakeGenerateGraspsResponse(make_pose(z=0.3), object_type="cylinder")
     fitted.grasp_class = "cylindrical"
     fitted.object.pose.header.frame_id = "base_link"
@@ -458,29 +457,23 @@ def test_a_shape_pick_saves_the_goal_item_even_when_every_candidate_fails(
     fitted.object.pose.pose.orientation.w = 1.0
     fitted.object.dimensions.x = fitted.object.dimensions.y = 0.04
     fitted.object.dimensions.z = 0.20
-    item_file = tmp_path / "picked_item.json"
+    arm = FakeArm()
 
-    run_pick(
-        FakeArm(pregrasp_results=[False] * 10),
-        FakePerception(generated_grasps=fitted),
-        strategies,
-        object_name="pringles",
-        gpd_fallback=False,
-        item_file=str(item_file),
+    success, outcome = run_pick(
+        arm, FakePerception(generated_grasps=fitted), strategies, object_name="pringles"
     )
 
-    item = json.loads(item_file.read_text())
-    assert item["object_name"] == "pringles"
+    item = picked_item.record(arm, outcome, arm.logger)
+    assert success and item["object_name"] == "pringles"
     assert item["grasp_class"] == "cylindrical"
     assert item["shape"] == "cylinder"
     assert item["height"] == pytest.approx(0.20)
     assert item["radius"] == pytest.approx(0.04)
     assert item["width"] == pytest.approx(0.08)
     assert item["center"] == pytest.approx([0.0, 0.0, 0.15])
-    assert "grasp" not in item  # no grasp closed
 
 
-def test_a_shape_pick_saves_the_sampled_grasp_it_closed_on(strategies, tmp_path):
+def test_a_shape_pick_records_the_sampled_grasp_it_closed_on(strategies):
     turned = Rotation.from_euler("z", 90, degrees=True).as_quat()
     second = make_pose(x=0.5, z=0.3)
     o = second.pose.orientation
@@ -493,17 +486,13 @@ def test_a_shape_pick_saves_the_sampled_grasp_it_closed_on(strategies, tmp_path)
     fitted.object.pose.pose.position.x, fitted.object.pose.pose.position.z = 0.52, 0.3
     o = fitted.object.pose.pose.orientation
     o.x, o.y, o.z, o.w = turned
-    item_file = tmp_path / "picked_item.json"
+    arm = FakeArm(pregrasp_results=[False, True])
 
     success, outcome = run_pick(
-        FakeArm(pregrasp_results=[False, True]),
-        FakePerception(generated_grasps=fitted),
-        strategies,
-        object_name="coke",
-        item_file=str(item_file),
+        arm, FakePerception(generated_grasps=fitted), strategies, object_name="coke"
     )
 
-    grasp = json.loads(item_file.read_text())["grasp"]
+    grasp = picked_item.record(arm, outcome, arm.logger)["grasp"]
     assert success and outcome.grasp_index == 1
     assert grasp["index"] == 1 and grasp["approach"] == "approach_1"
     assert grasp["score"] == 0.7
@@ -514,25 +503,20 @@ def test_a_shape_pick_saves_the_sampled_grasp_it_closed_on(strategies, tmp_path)
     assert grasp["object_in_gripper"]["orientation"] == pytest.approx([0, 0, 0, 1])
 
 
-def test_a_gpd_pick_saves_its_cluster_box_and_the_gpd_grasp(strategies, tmp_path):
+def test_a_gpd_pick_records_its_cluster_box_and_the_gpd_grasp(strategies):
     perception = FakePerception(
         located_point=make_point(z=0.50),
         cluster=make_cluster(z_low=0.30, z_high=0.40),
         grasps=[([make_pose(z=0.42)], [0.8])],
     )
-    item_file = tmp_path / "picked_item.json"
+    arm = FakeArm(pregrasp_results=[False, True])  # the second tip offset step closes
 
-    success, _ = run_pick(
-        FakeArm(pregrasp_results=[False, True]),  # the second tip offset step closes
-        perception,
-        strategies,
-        object_name="coke",
-        use_gpd=True,
-        item_file=str(item_file),
+    success, outcome = run_pick(
+        arm, perception, strategies, object_name="coke", use_gpd=True
     )
 
-    item = json.loads(item_file.read_text())
-    grasp, missing = item["grasp"], pick_pipeline.MISSING
+    item = picked_item.record(arm, outcome, arm.logger)
+    grasp, missing = item["grasp"], picked_item.MISSING
     step = strategies[PICK_STRATEGY_GPD].profile.alternative_step
     assert success
     assert item["strategy"] == "gpd" and item["shape"] == "cluster"
@@ -551,21 +535,15 @@ def test_a_gpd_pick_saves_its_cluster_box_and_the_gpd_grasp(strategies, tmp_path
 
 
 @pytest.mark.parametrize("name, strategy_key", [("fork", "flat"), ("basket", "rim")])
-def test_a_shapeless_pick_saves_missing_sizes_and_the_generator_grasp(
-    strategies, tmp_path, name, strategy_key
+def test_a_shapeless_pick_records_missing_sizes_and_the_generator_grasp(
+    strategies, name, strategy_key
 ):
-    item_file = tmp_path / "picked_item.json"
+    arm = FakeArm()
 
-    success, _ = run_pick(
-        FakeArm(),
-        flat_perception(),
-        strategies,
-        object_name=name,
-        item_file=str(item_file),
-    )
+    success, outcome = run_pick(arm, flat_perception(), strategies, object_name=name)
 
-    item = json.loads(item_file.read_text())
-    grasp, missing = item["grasp"], pick_pipeline.MISSING
+    item = picked_item.record(arm, outcome, arm.logger)
+    grasp, missing = item["grasp"], picked_item.MISSING
     assert success and item["strategy"] == strategy_key
     assert item["shape"] == "" and item["height"] == missing
     assert item["center"] == [missing] * 3 and item["measured"] == {}
@@ -576,7 +554,7 @@ def test_a_shapeless_pick_saves_missing_sizes_and_the_generator_grasp(
     assert grasp["object_pick_height"] == pytest.approx(expected)
 
 
-def test_a_rim_pick_saves_the_generator_measurements_as_its_item(strategies, tmp_path):
+def test_a_rim_pick_records_the_generator_measurements_as_its_item(strategies):
     response = FakeGenerateGraspsResponse(make_pose(x=0.5, y=0.0, z=0.40))
     measured = {
         "height": 0.12,
@@ -591,17 +569,13 @@ def test_a_rim_pick_saves_the_generator_measurements_as_its_item(strategies, tmp
     }
     response.measured_names = list(measured)
     response.measured_values = list(measured.values())
-    item_file = tmp_path / "picked_item.json"
+    arm = FakeArm()
 
-    success, _ = run_pick(
-        FakeArm(),
-        FakePerception(generated_grasps=response),
-        strategies,
-        object_name="basket",
-        item_file=str(item_file),
+    success, outcome = run_pick(
+        arm, FakePerception(generated_grasps=response), strategies, object_name="basket"
     )
 
-    item = json.loads(item_file.read_text())
+    item = picked_item.record(arm, outcome, arm.logger)
     assert success and item["shape"] == "measured"
     assert item["measured"] == measured
     assert (item["height"], item["radius"], item["yaw"]) == (0.12, 0.11, 0.3)
@@ -613,8 +587,8 @@ def test_a_rim_pick_saves_the_generator_measurements_as_its_item(strategies, tmp
     assert in_gripper["orientation"] == pytest.approx(yaw_turn)
 
 
-def test_a_shelf_pick_saves_the_frontal_grasp_with_the_cluster_in_its_frame(
-    strategies, tmp_path
+def test_a_shelf_pick_records_the_frontal_grasp_with_the_cluster_in_its_frame(
+    strategies,
 ):
     perception = FakePerception(
         located_point=make_point(z=0.50),
@@ -622,9 +596,8 @@ def test_a_shelf_pick_saves_the_frontal_grasp_with_the_cluster_in_its_frame(
         grasps=[([make_pose()], [0.9])],
     )
     arm = FakeArm(link_pose=_shelf_exit_pose())
-    item_file = tmp_path / "picked_item.json"
 
-    run_pick(
+    _, outcome = run_pick(
         arm,
         perception,
         strategies,
@@ -632,17 +605,17 @@ def test_a_shelf_pick_saves_the_frontal_grasp_with_the_cluster_in_its_frame(
         is_shelf=True,
         shelf=make_shelf(SHELF),
         in_configuration=True,
-        item_file=str(item_file),
     )
+    lookups = arm.calls.count("to_frame:link_base")
 
-    item = json.loads(item_file.read_text())
+    item = picked_item.record(arm, outcome, arm.logger)
     grasp = item["grasp"]
     assert item["strategy"] == "shelf" and item["shape"] == "cluster"
     assert item["frame_id"] == "base_link" and grasp["frame_id"] == "link_base"
     assert grasp["source"] == "frontal" and grasp["approach"] == ""
     # base_link cluster moved into the grasp frame
-    assert arm.calls.count("to_frame:link_base") > 1
-    assert pick_pipeline.MISSING not in grasp["object_in_gripper"]["position"]
+    assert arm.calls.count("to_frame:link_base") == lookups + 1
+    assert picked_item.MISSING not in grasp["object_in_gripper"]["position"]
 
 
 def test_a_pick_request_wipes_the_last_item_before_picking(core, monkeypatch, tmp_path):
@@ -653,7 +626,7 @@ def test_a_pick_request_wipes_the_last_item_before_picking(core, monkeypatch, tm
     monkeypatch.setattr(
         "pick_and_place.pipelines.pick.execute",
         lambda arm, perception, request, strategies: (
-            seen.update(item=json.loads(item_file.read_text()), request=request),
+            seen.update(item=json.loads(item_file.read_text())),
             (False, PickOutcome()),
         )[1],
     )
@@ -661,14 +634,26 @@ def test_a_pick_request_wipes_the_last_item_before_picking(core, monkeypatch, tm
     core._run_pick(_Request())
 
     assert seen["item"] == {}
-    assert seen["request"].item_file == str(item_file)
+    assert json.loads(item_file.read_text()) == {}  # a failed pick leaves none
+
+
+def test_the_item_file_follows_the_last_pick(core, strategies, tmp_path):
+    item_file = tmp_path / "picked_item.json"
+    core.parameters["picked_item_file"] = str(item_file)
+    _, outcome = run_pick(FakeArm(), flat_perception(), strategies, object_name="fork")
+
+    core._last_pick = outcome
+
+    item = json.loads(item_file.read_text())
+    assert item == picked_item.record(core.arm, outcome, core.get_logger())
+    assert item["object_name"] == "fork" and "grasp" in item
 
 
 def test_forget_pick_drops_the_outcome_and_wipes_the_item_file(core, tmp_path):
     item_file = tmp_path / "picked_item.json"
+    core._last_pick = PickOutcome(pick_pose=make_pose(), object_pick_height=0.12)
     item_file.write_text(json.dumps({"object_name": "coke", "grasp": {"index": 0}}))
     core.parameters["picked_item_file"] = str(item_file)
-    core._last_pick = PickOutcome(pick_pose=make_pose(), object_pick_height=0.12)
 
     response = core._forget_pick_cb(Trigger.Request(), Trigger.Response())
 
@@ -680,9 +665,9 @@ def test_forget_pick_drops_the_outcome_and_wipes_the_item_file(core, tmp_path):
 
 def test_forget_pick_leaves_a_running_task_alone(core, tmp_path):
     item_file = tmp_path / "picked_item.json"
+    core._last_pick = PickOutcome(object_pick_height=0.12)
     item_file.write_text(json.dumps({"object_name": "coke"}))
     core.parameters["picked_item_file"] = str(item_file)
-    core._last_pick = PickOutcome(object_pick_height=0.12)
     core._task_lock.acquire()
 
     response = core._forget_pick_cb(Trigger.Request(), Trigger.Response())
@@ -721,7 +706,7 @@ def test_a_failed_shape_pick_falls_back_to_gpd(strategies, candidates_fail):
         assert "remove_collision_object" not in arm.calls
 
 
-def test_a_gpd_fallback_keeps_the_generator_measurements(strategies, tmp_path):
+def test_a_gpd_fallback_keeps_the_generator_measurements(strategies):
     generated = FakeGenerateGraspsResponse(make_pose(z=0.3), object_type="box")
     generated.object.id = "fitted"
     generated.measured_names = ["height", "neighbour_points"]
@@ -732,17 +717,11 @@ def test_a_gpd_fallback_keeps_the_generator_measurements(strategies, tmp_path):
         grasps=[([make_pose(z=0.42)], [0.9])],
         generated_grasps=generated,
     )
-    item_file = tmp_path / "picked_item.json"
+    arm = FakeArm(pregrasp_results=[False])  # the fitted box's grasp fails
 
-    success, _ = run_pick(
-        FakeArm(pregrasp_results=[False]),  # the fitted box's grasp fails
-        perception,
-        strategies,
-        object_name="coke",
-        item_file=str(item_file),
-    )
+    success, outcome = run_pick(arm, perception, strategies, object_name="coke")
 
-    item = json.loads(item_file.read_text())
+    item = picked_item.record(arm, outcome, arm.logger)
     assert success and item["strategy"] == "gpd" and "grasp" in item
     # item from the GPD cluster, measured from the generator
     assert item["shape"] == "cluster" and item["height"] == pytest.approx(0.10)

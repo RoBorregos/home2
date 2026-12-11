@@ -44,6 +44,7 @@ from transforms3d.quaternions import quat2mat
 
 from pick_and_place.pipelines import follow as follow_pipeline
 from pick_and_place.pipelines import pick as pick_pipeline
+from pick_and_place.pipelines import picked_item
 from pick_and_place.pipelines import place as place_pipeline
 from pick_and_place.pipelines import pour as pour_pipeline
 from pick_and_place.pipelines import shelf as shelf_pipeline
@@ -89,7 +90,7 @@ class ManipulationCore(Node):
         # Shelf speed-ups to try on the robot one at a time (defaults: as validated).
         self.declare_parameter("shelf_acceleration", SHELF_ACCELERATION)
         self.declare_parameter("shelf_place_straight", False)
-        # JSON file PICK saves the goal item to; empty turns it off
+        # JSON copy of the last pick outcome (picked_item.py); empty turns it off
         self.declare_parameter("picked_item_file", "/tmp/picked_item.json")
         self.add_on_set_parameters_callback(self._validate_parameters)
 
@@ -242,14 +243,23 @@ class ManipulationCore(Node):
             return response
         try:
             self._last_pick = PickOutcome()
-            item_file = self.get_parameter("picked_item_file").value
-            pick_pipeline.save_item(item_file, {}, self.get_logger())
         finally:
             self._task_lock.release()
         self.get_logger().info("Last pick forgotten: a place now uses the default drop")
         response.success = True
         response.message = "last pick forgotten"
         return response
+
+    @property
+    def _last_pick(self) -> PickOutcome:
+        return self._last_pick_outcome
+
+    @_last_pick.setter
+    def _last_pick(self, outcome: PickOutcome) -> None:
+        """Keep the picked item file in step with the outcome a place uses."""
+        self._last_pick_outcome = outcome
+        item_file = self.get_parameter("picked_item_file").value
+        picked_item.save(item_file, self.arm, outcome, self.get_logger())
 
     # ==================================================================
     # Pipelines
@@ -296,9 +306,8 @@ class ManipulationCore(Node):
     def _run_pick(self, request) -> bool:
         params = request.pick_params
         method = self.get_parameter("pick_method").value
-        item_file = self.get_parameter("picked_item_file").value
-        # Wipe the last item, as SCAN_SHELF drops the last scan
-        pick_pipeline.save_item(item_file, {}, self.get_logger())
+        # Clear first, as _run_pour does: an aborted pick leaves no stale outcome
+        self._last_pick = PickOutcome()
         shelf = self._current_shelf() if params.from_shelf else None
         if params.from_shelf and shelf is None:
             self._last_pick = PickOutcome()
@@ -314,7 +323,6 @@ class ManipulationCore(Node):
             # A shelf pick has faced the object's level: perceive from there.
             in_configuration=params.in_configuration or params.from_shelf,
             shelf=shelf,
-            item_file=item_file,
         )
 
         self.arm.remove_all_collision_objects(attached=True)

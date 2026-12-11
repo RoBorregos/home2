@@ -7,11 +7,8 @@ Read this file top to bottom and you have the whole pick.
 """
 
 import copy
-import json
-import os
 import time
 from dataclasses import dataclass, field, replace
-from pathlib import Path
 from typing import Iterator, List, Optional, Tuple
 
 import numpy as np
@@ -27,11 +24,7 @@ from frida_constants.manipulation_constants import (
 )
 from frida_constants.xarm_configurations import XARM_CONFIGURATIONS
 from geometry_msgs.msg import PointStamped, PoseStamped
-from perception_3d.geometric_grasps import (
-    compartment_band,
-    fit_box,
-    shelf_frontal_grasps,
-)
+from perception_3d.geometric_grasps import compartment_band, shelf_frontal_grasps
 from scipy.spatial.transform import Rotation as R
 from sensor_msgs_py import point_cloud2
 
@@ -117,8 +110,6 @@ class PickRequest:
     return_to_carry: bool = True
     # A shelf pick's scan (pipelines/shelf.ShelfScan): the boards and the shelf extent.
     shelf: Optional[object] = None
-    # Goal item JSON file; empty skips it
-    item_file: str = ""
 
 
 @dataclass
@@ -158,12 +149,7 @@ def execute(
 
 
 def _pick(
-    arm,
-    perception,
-    request: PickRequest,
-    strategies,
-    strategy_key: str,
-    measured: Optional[dict] = None,  # a failed generator attempt's
+    arm, perception, request: PickRequest, strategies, strategy_key: str
 ) -> Tuple[bool, PickOutcome]:
     log = arm.logger
     strategy = strategies[strategy_key]
@@ -187,11 +173,6 @@ def _pick(
     fitted = perceived.fitted
     if fitted is not None:
         arm.add_collision_object(fitted)
-    item = _record_item(
-        request,
-        log,
-        lambda: item_record(request.object_name, strategy_key, perceived, measured),
-    )
 
     # Remember the perceived objects so a strategy can attach one.
     arm.snapshot_scene()
@@ -206,7 +187,7 @@ def _pick(
     if outcome is None:
         log.error(f"[{strategy_key}] pick failed: no candidate succeeded")
         return _fall_back_or_fail(
-            arm, perception, request, strategies, strategy, fitted, item.get("measured")
+            arm, perception, request, strategies, strategy, perceived
         )
 
     # Defensive re-close: the strategy already closed, but a missed service
@@ -214,6 +195,7 @@ def _pick(
     arm.close_gripper(settle_s=0.0)
 
     outcome.object_name = request.object_name
+    outcome.perceived.append(perceived)
     if fitted is not None:
         outcome.object_pick_height, outcome.object_height = _fitted_heights(
             fitted, outcome.pick_pose
@@ -221,17 +203,6 @@ def _pick(
         if fitted.type == "cylinder" and is_tilted(outcome.pick_pose):
             outcome.place_top_down = True
             outcome.object_pick_height = _top_down_pick_height(outcome.object_height)
-    if item:
-        _record_item(
-            request,
-            log,
-            lambda: {
-                **item,
-                "grasp": executed_grasp(
-                    arm, strategy.profile, grasp_set, outcome, perceived, item
-                ),
-            },
-        )
     if request.is_shelf:
         _shelf_exit(arm, strategies[PICK_STRATEGY_SHELF].profile.shelf)
     if request.return_to_carry:
@@ -241,23 +212,18 @@ def _pick(
 
 
 def _fall_back_or_fail(
-    arm,
-    perception,
-    request: PickRequest,
-    strategies,
-    strategy,
-    fitted=None,
-    measured=None,
+    arm, perception, request: PickRequest, strategies, strategy, perceived=None
 ) -> Tuple[bool, PickOutcome]:
     if not (strategy.profile.fallback_to_gpd and request.gpd_fallback):
         return False, PickOutcome()
     arm.logger.warn(
         f"'{request.object_name}': {strategy.name} pick failed, falling back to GPD"
     )
+    fitted = perceived.fitted if perceived is not None else None
     if fitted is not None:
         arm.remove_collision_object(fitted.id)
     # A shelf pick stays at the level it faced.
-    return _pick(
+    success, outcome = _pick(
         arm,
         perception,
         replace(
@@ -265,8 +231,10 @@ def _fall_back_or_fail(
         ),
         strategies,
         PICK_STRATEGY_GPD,
-        measured,
     )
+    if success and perceived is not None:
+        outcome.perceived.insert(0, perceived)  # keeps the generator's measurements
+    return success, outcome
 
 
 # ======================================================================
@@ -648,9 +616,14 @@ def _run_strategy(arm, strategy, grasp_set: GraspSet):
             log.warn(f"[{strategy.name} {candidate.label()}] {exc}")
             failures.append(f"{candidate.label()}: {exc}")
             continue
-        outcome.grasp_index = candidate.pose_index
-        outcome.grasp_alternative = candidate.alternative_index
-        return outcome
+        return replace(
+            outcome,
+            strategy=strategy.name,
+            grasp_set=grasp_set,
+            grasp_index=candidate.pose_index,
+            grasp_alternative=candidate.alternative_index,
+            grasp_shift=candidate.alternative_index * profile.alternative_step or 0.0,
+        )
 
     # One line carrying every attempt, so a failed pick is diagnosable without
     # scrolling back through the whole run.
@@ -698,188 +671,6 @@ def _fitted_heights(fitted, grasp_pose) -> Tuple[float, float]:
 def _top_down_pick_height(object_height: float) -> float:
     """The pick height of the top-down grasp, which a tilted pick places with."""
     return object_height - TOP_GRASP_DEPTH + GRIPPER_REACH + SAFETY_HEIGHT_GEOMETRIC
-
-
-# ======================================================================
-# Save the goal item
-# ======================================================================
-
-
-MISSING = -99999  # item file value for a missing number
-
-
-def item_record(
-    name: str, strategy_key: str, perceived: Perceived, earlier: Optional[dict] = None
-) -> dict:
-    """The goal item for the item file; earlier is a failed generator attempt's measured."""
-    grasps = perceived.grasps
-    measured = (
-        dict(zip(grasps.measured_names, grasps.measured_values))
-        if grasps is not None
-        else dict(earlier or {})
-    )
-    item = {
-        "object_name": name,
-        "strategy": strategy_key,
-        "grasp_class": grasps.grasp_class if grasps is not None else "",
-        "deformable": bool(grasps.deformable) if grasps is not None else MISSING,
-        "shape": "",
-        "height": MISSING,
-        "length": MISSING,
-        "width": MISSING,
-        "radius": MISSING,
-        "frame_id": "",
-        "center": [MISSING] * 3,
-        "yaw": MISSING,
-    }
-    if perceived.fitted is not None:
-        item.update(_fit_fields(perceived.fitted))
-    elif perceived.cluster is not None:
-        item.update(_cluster_fields(perceived.cluster))
-    elif grasps is not None and measured:  # flat, rim, bowl, peak: never fitted
-        item.update(_measured_fields(measured, grasps.pose.header.frame_id))
-    item["measured"] = measured  # the generator's numbers, by name
-    return item
-
-
-def _fit_fields(fitted) -> dict:
-    """The grasp generator's fitted box, cylinder or sphere."""
-    d = fitted.dimensions
-    if fitted.type == "box":
-        size = {"length": d.x, "width": d.y}
-    else:  # a cylinder and a sphere keep their radius in x
-        size = {"radius": d.x, "width": 2 * d.x}
-    p, q = fitted.pose.pose.position, fitted.pose.pose.orientation
-    return {
-        "shape": fitted.type,
-        "height": _fitted_height(fitted),
-        **size,
-        "frame_id": fitted.pose.header.frame_id,
-        "center": [p.x, p.y, p.z],
-        "yaw": float(R.from_quat([q.x, q.y, q.z, q.w]).as_euler("xyz")[2]),
-    }
-
-
-def _measured_fields(measured: dict, frame_id: str) -> dict:
-    """The generator's measurements where it fits no shape."""
-    sizes = ("height", "length", "width", "radius", "yaw")
-    return {
-        "shape": "measured",
-        **{key: measured[key] for key in sizes if key in measured},
-        "frame_id": frame_id,
-        "center": [measured.get(f"center_{axis}", MISSING) for axis in "xyz"],
-    }
-
-
-def _cluster_fields(cluster) -> dict:
-    """Upright fit_box around a GPD or shelf cluster."""
-    points = _cloud_points(cluster)
-    if not len(points):
-        return {}
-    center, _, long_axis, short, long = fit_box(points)
-    low, high = float(points[:, 2].min()), float(points[:, 2].max())
-    return {
-        "shape": "cluster",
-        "height": high - low,
-        "length": float(long),
-        "width": float(short),
-        "frame_id": cluster.header.frame_id,
-        "center": [float(center[0]), float(center[1]), (low + high) / 2],
-        "yaw": float(np.arctan2(long_axis[1], long_axis[0])),
-    }
-
-
-def executed_grasp(
-    arm, profile, grasp_set: GraspSet, outcome, perceived: Perceived, item: dict
-) -> dict:
-    """The grasp the gripper closed on, its EE pose, place inputs and the item in the gripper."""
-    index = outcome.grasp_index
-    tip, ee = grasp_set.poses[index], outcome.pick_pose
-    scores = grasp_set.scores
-    shift = outcome.grasp_alternative * profile.alternative_step or 0.0  # never -0.0
-    return {
-        "source": grasp_set.source,
-        "index": index,
-        "score": float(scores[index]) if index < len(scores) else MISSING,
-        "approach": _approach(perceived, grasp_set, index),
-        "alternative": outcome.grasp_alternative,
-        "alternative_shift": shift,
-        "frame_id": tip.header.frame_id,
-        "tip_position": _position(tip),
-        "tip_orientation": _orientation(tip),
-        "ee_position": _position(ee) if ee is not None else [MISSING] * 3,
-        "ee_orientation": _orientation(ee) if ee is not None else [MISSING] * 4,
-        "object_pick_height": outcome.object_pick_height or MISSING,
-        "object_height": outcome.object_height or MISSING,
-        "place_top_down": outcome.place_top_down,
-        "object_in_gripper": _in_gripper(arm, offset_along_approach(tip, shift), item),
-    }
-
-
-def _approach(perceived: Perceived, grasp_set: GraspSet, index: int) -> str:
-    """The generator's name for the grasp; GPD and frontal shelf grasps have none."""
-    response = perceived.grasps
-    if grasp_set.source != "grasp_generator" or not response.approaches:
-        return ""
-    if perceived.fitted is not None:
-        return response.approaches[index]
-    return response.approaches[0] + (" rotated 180" if index else "")  # pose and flip
-
-
-def _in_gripper(arm, tip, item: dict) -> dict:
-    """The item's pose in the grasp frame; MISSING without an item pose or TF."""
-    missing = {"position": [MISSING] * 3, "orientation": [MISSING] * 4}
-    if not item["frame_id"]:
-        return missing
-    obj = PoseStamped()
-    obj.header.frame_id = item["frame_id"]
-    p = obj.pose.position
-    p.x, p.y, p.z = item["center"]
-    set_quaternion(obj, R.from_euler("z", item["yaw"]).as_quat())
-    if obj.header.frame_id != tip.header.frame_id:
-        obj = arm.to_frame(obj, tip.header.frame_id)
-        if obj is None:
-            return missing
-    to_gripper = R.from_quat(_orientation(tip)).inv()
-    offset = np.array(_position(obj)) - _position(tip)
-    turn = (to_gripper * R.from_quat(_orientation(obj))).as_quat()
-    turn = -turn if turn[3] < 0 else turn  # q and -q are the same turn: keep w >= 0
-    return {"position": to_gripper.apply(offset).tolist(), "orientation": turn.tolist()}
-
-
-def _position(pose) -> list:
-    p = pose.pose.position
-    return [p.x, p.y, p.z]
-
-
-def _orientation(pose) -> list:
-    q = pose.pose.orientation
-    return [q.x, q.y, q.z, q.w]
-
-
-def _record_item(request: PickRequest, log, build) -> dict:
-    """Save build() to the item file; {} without a file or on failure."""
-    if not request.item_file:
-        return {}
-    try:
-        record = build()
-    except Exception as error:  # noqa: BLE001 - a record never fails the pick
-        log.warn(f"Item file not updated: {error!r}")
-        return {}
-    save_item(request.item_file, record, log)
-    return record
-
-
-def save_item(path: str, item: dict, log) -> None:
-    """Replace the item file; {} wipes it, an empty path skips it."""
-    if not path:
-        return
-    try:
-        tmp = f"{path}.tmp"
-        Path(tmp).write_text(json.dumps(item, indent=2))
-        os.replace(tmp, path)  # a reader never sees a half-written file
-    except OSError as error:
-        log.warn(f"Could not write the item file {path}: {error}")
 
 
 # ======================================================================
