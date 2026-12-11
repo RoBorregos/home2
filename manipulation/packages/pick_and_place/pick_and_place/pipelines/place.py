@@ -43,7 +43,6 @@ GRASP_FRAME_YAW_FROM_EEF = -np.pi / 4
 # compartment ceiling is close.
 SHELF_LADDER = (3, 0.02)
 TABLE_LADDER = (8, 0.05)
-# When the pick sets the release height, a coarse step would drop the object.
 PLACE_HEIGHT_LADDER = (10, 0.02)
 
 # Fallback drop height when the pick reported no object height.
@@ -208,10 +207,7 @@ def _reach_place_pose(
     the wrist wound and the following table_stare then aborted.
     """
     log = arm.logger
-    if is_shelf:
-        count, step = SHELF_LADDER
-    else:
-        count, step = table_ladder
+    count, step = SHELF_LADDER if is_shelf else table_ladder
     target_link = EEF_LINK_NAME if is_shelf else GRASP_LINK_FRAME
 
     def reach(pose, straight=False):
@@ -553,7 +549,7 @@ def _clamp_to_reach(log, point, shelf_z: float) -> None:
 
 
 def _release_height(arm, surface: PoseStamped, pick_outcome: PickOutcome) -> float:
-    """Wrist height above the surface to release at: as gripped, or place_height."""
+    """Wrist height above the surface to release at."""
     default = pick_outcome.place_height
     in_base = arm.to_frame(surface, "base_link")
     if pick_outcome.release_z is None or in_base is None:

@@ -58,10 +58,8 @@ class ForceGuardProfile:
     fast_until: float = 0.0
     # m; distance before fast_until over which speed ramps down smoothly.
     ramp_distance: float = 0.0
-    # m; stop here, measured on the TCP, even without contact. 0 => no limit.
-    max_descent: float = 0.0
-    # m; contact shallower than this hit the object instead of passing it.
-    early_contact_descent: float = 0.0
+    max_descent: float = 0.0  # m, stop here without contact; 0 => no limit
+    early_contact_descent: float = 0.0  # m, shallower contact hit the rim
 
     def validate(self, profile_name: str) -> None:
         _require_positive(
@@ -198,16 +196,11 @@ class PickProfile:
     descent_speed: float = 0.0
     descent_distance: Optional[float] = None
     post_contact_retract: float = 0.0
-    # Velocity scaling of the return to the carry pose. 0 => FAST_VELOCITY.
-    return_velocity: float = 0.0
-    # m; the wrist releases this far above a table. 0 => from the pick.
-    place_height: float = 0.0
-    # m; release this far above the wrist height of the grip instead, which fits each
-    # object, when that is within place_height_tolerance of place_height.
-    place_clearance: float = 0.0
-    place_height_tolerance: float = 0.0
-    # Acceleration scaling of the planned moves with the gripper empty. 0 => default.
-    empty_acceleration: float = 0.0
+    return_velocity: float = 0.0  # 0 => FAST_VELOCITY
+    empty_acceleration: float = 0.0  # planned moves with the gripper empty
+    place_clearance: float = 0.0  # m, release this far above the grip height
+    place_height: float = 0.0  # m, wrist above the table if the grip height is off
+    place_height_tolerance: float = 0.0  # m
     force_guard: Optional[ForceGuardProfile] = None
     fallback_to_gpd: bool = False
     shelf: Optional[ShelfProfile] = None

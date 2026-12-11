@@ -31,8 +31,7 @@ CLOSE_BY_MAX_DISTANCE = 0.3
 class HeatmapServer(Node):
     def __init__(self):
         super().__init__("heatmap_service")
-        # Debug image of every place. The caller waits about 1 s for it.
-        self.declare_parameter("save_image", False)
+        self.declare_parameter("save_image", False)  # adds 1 s to every place
         self.srv = self.create_service(
             HeatmapPlace, HEATMAP_PLACE_SERVICE, self.handle_heatmap
         )

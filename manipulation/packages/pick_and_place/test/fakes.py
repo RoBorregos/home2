@@ -100,19 +100,16 @@ class FakeArm:
         self.phases: List[str] = []
         self.contexts: List[str] = []
         self.named_positions: List[str] = []
-        self.named_velocities: List[Optional[float]] = []
         self.poses: Dict[str, List[PoseStamped]] = {
             "move_to_pose": [],
             "move_to_pregrasp": [],
             "endpoint_self_collides": [],
         }
         self.descents: List[tuple] = []
-        self.descents_down: List[bool] = []
         self.approaches: List[tuple] = []
         self.move_kwargs: List[dict] = []
         self.close_settles: List[float] = []
         self.guards: List[Any] = []
-        self.rises: List[tuple] = []
         self.published_place_poses: List[PoseStamped] = []
         self.published_points: List[PointStamped] = []
         self.joint_velocities: List[list] = []
@@ -160,7 +157,6 @@ class FakeArm:
     def move_to_named_position(self, name, velocity=None):
         self.calls.append("move_to_named_position")
         self.named_positions.append(name)
-        self.named_velocities.append(velocity)
         return self._next(self._named_position_results, True)
 
     def move_joints(self, joint_positions, velocity=None):
@@ -201,7 +197,6 @@ class FakeArm:
     def fixed_distance_descent(self, distance_m, speed_mm_s, descend=True):
         self.calls.append("fixed_distance_descent")
         self.descents.append((distance_m, speed_mm_s))
-        self.descents_down.append(descend)
         return self._next(self._descent_results, True)
 
     def cartesian_approach(
@@ -214,19 +209,15 @@ class FakeArm:
             self.close_gripper(settle_s=0.0)
         return reached
 
-    def force_guarded_descent(self, guard, on_contact=None):
+    def force_guarded_descent(self, guard):
         self.calls.append("force_guarded_descent")
         self.guards.append(guard)
-        result = self._next(
+        return self._next(
             self._contact_results, ContactResult(contact=True, descended_m=0.12)
         )
-        if result.contact and on_contact is not None:
-            on_contact(result.descended_m)
-        return result
 
     def rise(self, distance_m, speed_mm_s):
         self.calls.append("rise")
-        self.rises.append((distance_m, speed_mm_s))
 
     def wait_until_ready(self):
         self.calls.append("wait_until_ready")

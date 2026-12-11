@@ -730,9 +730,7 @@ class RobotArm:
 
         With ``guard.max_descent`` it also stops at that depth, without contact.
 
-        ``on_contact`` gets the metres descended, with the arm stopped but still in
-        velocity mode. Leaving the mode and entering it again to ``rise`` takes over
-        2 s, with the fingers pressing all along.
+        ``on_contact(descended_m)`` runs at contact, still in velocity mode.
 
         Contact is detected from a sudden effort *jump* against a trailing
         reference rather than an absolute threshold: effort drifts several N
@@ -781,7 +779,6 @@ class RobotArm:
             raise PickHardwareError(f"[{label}] no robot_states, cannot rise")
         self._send_cartesian_velocity(speed_mm_s, label)
 
-        # Reversing out of a descent takes a moment on top of the travel.
         timeout = distance_m * 1000.0 / speed_mm_s + RISE_TIMEOUT_MARGIN
         start_time = time.time()
         while time.time() - start_time < timeout:

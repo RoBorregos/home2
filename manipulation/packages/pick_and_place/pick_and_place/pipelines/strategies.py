@@ -62,11 +62,9 @@ class PickOutcome:
     object_pick_height: float = 0.0
     object_height: float = 0.0
     place_top_down: bool = False
-    # Profile values the place needs; 0 => the default.
     place_height: float = 0.0
     place_height_tolerance: float = 0.0
-    # Wrist z in base_link to release at, on a table as high as the pick's.
-    release_z: Optional[float] = None
+    release_z: Optional[float] = None  # wrist z in base_link
     empty_acceleration: float = 0.0
 
 
@@ -243,15 +241,7 @@ class ForceGuardedDescentPick(PickStrategy):
 
 
 class BowlPick(PickStrategy):
-    """Straddle a bowl's rim and descend until contact.
-
-    Only contact ends in a grasp: the detected rim is not accurate enough to pick
-    the depth. Contact before ``early_contact_descent`` landed on the rim, and none
-    by ``max_descent`` was missed; both fail the attempt.
-
-    Every move between the descent and the lift is a straight line: a planned one
-    could swing the fingers into the bowl.
-    """
+    """Straddle a bowl's rim, descend until contact, grip and lift straight up."""
 
     def __init__(self, profile: PickProfile):
         super().__init__(profile)
@@ -268,7 +258,6 @@ class BowlPick(PickStrategy):
                 if arm.endpoint_self_collides(candidate.pose):
                     raise PickAttemptFailed("grasp pose self-collides with robot")
 
-        # No settle: the gripper finishes opening during the pre-grasp move.
         with arm.phase("open_gripper"):
             arm.open_gripper(settle_s=0.0)
 
@@ -313,16 +302,15 @@ class BowlPick(PickStrategy):
         )
 
     def _grip_and_lift(self, arm, descended: float) -> Optional[float]:
-        """Runs at contact, before the arm leaves velocity mode. Returns the release z."""
+        """Grip, lift and return the wrist z to release the bowl at."""
         profile = self.profile
         if profile.post_contact_retract:
-            # Relieve the pressure so the gripper can close.
             arm.rise(profile.post_contact_retract, profile.descent_speed)
         if descended < profile.force_guard.early_contact_descent:
             return None
         with arm.phase("close_gripper"):
             arm.close_gripper(settle_s=profile.close_settle)
-        # The bowl still rests on the table here.
+        # Read before the lift, while the bowl rests on the table.
         grip = arm.link_pose(GRASP_LINK_FRAME, "base_link")
         if profile.lift_after_grasp:
             with arm.phase("lift"):
@@ -331,7 +319,6 @@ class BowlPick(PickStrategy):
         return None if grip is None else grip.pose.position.z + profile.place_clearance
 
     def _back_out(self, arm, distance: float) -> None:
-        """Leave the bowl the way the fingers came in."""
         if distance > 0.0:
             with arm.phase("back_out"):
                 self._rise(arm, distance)
@@ -341,7 +328,7 @@ class BowlPick(PickStrategy):
         if not arm.fixed_distance_descent(
             distance, self.profile.descent_speed, descend=False
         ):
-            # The fingers may still be around the rim, so nothing may be planned.
+            # Stops the task: a planned move could hit the bowl.
             raise PickHardwareError("could not rise straight up from the bowl")
 
 

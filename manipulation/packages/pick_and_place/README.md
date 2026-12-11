@@ -185,7 +185,7 @@ send it to `gpd` instead.
 |---|---|---|---|
 | `flat` | fork, knife, spoon, cutlery, plate, red_plate, toothpaste, sponge, dishwasher_tab | `ForceGuardedDescentPick` | Descends until joint effort jumps. A fixed descent onto a 3 mm object either stops short or drives into the table. |
 | `rim` | basket, laundry_basket | `FixedDistanceDescentPick` | Straddles the rim; fingers close around the wall. |
-| `bowl` | bowl | `BowlPick` | Straddles the rim and descends until contact. Contact before `force_guard.early_contact_descent` hit the rim, and none by `max_descent` was missed; both back out and fail the attempt. Grips and lifts straight up before leaving velocity mode. |
+| `bowl` | bowl | `BowlPick` | Straddles the rim and descends until contact. See [below](#bowl-pick-and-place). |
 | `peak` | clothes | `FixedDistanceDescentPick` | Descends onto the highest content in a cavity. |
 | `geometric` | any other name: cans, boxes, fruit | `CartesianApproachPick` | Backs off along the generator's approach axis, drives straight in under cartesian velocity, closes, then attaches the fitted shape and reports object heights to `place`. Falls back to `gpd` when it fails. |
 | `shelf` | any shelf pick | `CartesianApproachPick` | Frontal grasps from the cluster inside the compartment (`geometric_grasps.shelf_frontal_grasps`), straight in, then two straight MoveIt paths out. Falls back to `gpd`. See [`SHELF.md`](SHELF.md). |
@@ -198,6 +198,11 @@ Rim and peak are one algorithm with two parameter sets. The descent distance is 
 |---|---|---|---|
 | rim | 0.10 | −0.05 | **0.15 m** |
 | peak | 0.15 | 0.00 | **0.15 m** |
+
+### Bowl pick and place
+
+- **Pick:** descends until joint effort reports contact, then backs off, grips and lifts without leaving velocity mode. Contact too early (the rim) or none at all fails the attempt.
+- **Place:** releases 1 cm above the wrist height of the grip, or `place_height` above the table when that does not fit. Assumes both tables are about as high.
 
 ## Configuration
 

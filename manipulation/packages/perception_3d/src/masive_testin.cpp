@@ -34,15 +34,15 @@ template <typename T>
 std::future_status wait_for_future_with_timeout(
     typename rclcpp::Client<T>::FutureAndRequestId &future,
     rclcpp::node_interfaces::NodeBaseInterface::SharedPtr node,
-    std::chrono::milliseconds timeout = 1000ms) {
-  // Nothing else spins the node, so the response only arrives by spinning here.
-  auto status = future.wait_for(0ms);
+    std::chrono::milliseconds timeout = 500ms) {
+  auto status = future.wait_for(0ms); // the response needs the spin below
   auto start_time = std::chrono::steady_clock::now();
   while (status != std::future_status::ready) {
     rclcpp::spin_some(node);
+    std::this_thread::sleep_for(10ms);
     status = future.wait_for(10ms);
     auto current_time = std::chrono::steady_clock::now();
-    if (current_time - start_time > timeout) {
+    if (current_time - start_time > 2 * timeout) {
       return status;
     }
   }
@@ -201,7 +201,7 @@ public:
 
     auto status = wait_for_future_with_timeout<
         frida_interfaces::srv::ClusterObjectFromPoint>(
-        response, this->call_services_node->get_node_base_interface(), 1000ms);
+        response, this->call_services_node->get_node_base_interface(), 500ms);
 
     RCLCPP_INFO(this->get_logger(), "Response received");
 
@@ -240,7 +240,7 @@ public:
     auto status2 =
         wait_for_future_with_timeout<frida_interfaces::srv::RemovePlane>(
             res2table, this->call_services_node->get_node_base_interface(),
-            1000ms);
+            500ms);
 
     RCLCPP_INFO(this->get_logger(), "Response received");
 
@@ -274,7 +274,7 @@ public:
 
     auto status3 =
         wait_for_future_with_timeout<frida_interfaces::srv::AddPickPrimitives>(
-            res3, this->call_services_node->get_node_base_interface(), 1000ms);
+            res3, this->call_services_node->get_node_base_interface(), 500ms);
 
     RCLCPP_INFO(this->get_logger(), "Response received");
 
@@ -296,7 +296,7 @@ public:
 
     auto status4 =
         wait_for_future_with_timeout<frida_interfaces::srv::AddPickPrimitives>(
-            res4, this->call_services_node->get_node_base_interface(), 1000ms);
+            res4, this->call_services_node->get_node_base_interface(), 500ms);
 
     RCLCPP_INFO(this->get_logger(), "Response: %d", res4.get()->status);
 
@@ -312,7 +312,7 @@ public:
     RCLCPP_INFO(this->get_logger(), "Waiting for response");
     auto status5 = wait_for_future_with_timeout<
         frida_interfaces::srv::ClusterObjectFromPoint>(
-        res5, this->call_services_node->get_node_base_interface(), 1000ms);
+        res5, this->call_services_node->get_node_base_interface(), 500ms);
     RCLCPP_INFO(this->get_logger(), "Response received");
     auto result5 = res5.future.get();
     RCLCPP_INFO(this->get_logger(), "Response: %d", result5->status);
@@ -330,7 +330,7 @@ public:
       RCLCPP_INFO(this->get_logger(), "Waiting for response");
       auto status6 = wait_for_future_with_timeout<
           frida_interfaces::srv::AddPickPrimitives>(
-          res6, this->call_services_node->get_node_base_interface(), 1000ms);
+          res6, this->call_services_node->get_node_base_interface(), 500ms);
       RCLCPP_INFO(this->get_logger(), "Response received");
       RCLCPP_INFO(this->get_logger(), "Response: %d", res6.get()->status);
     } else {
@@ -369,7 +369,7 @@ public:
     auto status2 =
         wait_for_future_with_timeout<frida_interfaces::srv::RemovePlane>(
             res_extract_table,
-            this->call_services_node->get_node_base_interface(), 1000ms);
+            this->call_services_node->get_node_base_interface(), 500ms);
 
     RCLCPP_INFO(this->get_logger(), "Response received");
 
@@ -403,7 +403,7 @@ public:
 
     auto status3 =
         wait_for_future_with_timeout<frida_interfaces::srv::AddPickPrimitives>(
-            res3, this->call_services_node->get_node_base_interface(), 1000ms);
+            res3, this->call_services_node->get_node_base_interface(), 500ms);
 
     RCLCPP_INFO(this->get_logger(), "Response received");
 

@@ -65,37 +65,34 @@ rim:
   descent_speed: 20.0 # mm/s
   validate_endpoint: true
 
-# Bowls: straddle the rim and descend until contact, normally the inside of the bowl.
-# Depths are from the pre-grasp, where the fingertips are ~5 cm above the detected rim.
+# Bowls: straddle the rim and descend until contact.
 bowl:
   <<: *defaults
   strategy: force_guarded
   tip_offset_param: bowl_tip_offset
   pre_grasp_height: 0.10
   pre_grasp_velocity: 0.4
-  descent_speed: 20.0 # mm/s, the straight rises
+  descent_speed: 20.0 # mm/s, rises
   validate_endpoint: true
   post_contact_retract: 0.005
   lift_after_grasp: true
-  post_grasp_height: 0.03 # m, straight up before the return
-  return_velocity: 1.0 # full speed back to the carry pose
-  place_clearance: 0.01 # m, release this far above the wrist height of the grip
-  # Used instead when the grip's is farther than the tolerance, as on another table.
-  place_height: 0.18 # m, wrist above the table
-  place_height_tolerance: 0.03 # m
-  empty_acceleration: 0.5 # the shelf moves' value
+  post_grasp_height: 0.03
+  return_velocity: 1.0
+  empty_acceleration: 0.5
+  place_clearance: 0.01 # m above the grip height
+  place_height: 0.18 # m, used when the grip height is off by more than the tolerance
+  place_height_tolerance: 0.03
   force_guard:
-    max_descent: 0.20 # m; backstop for a missed contact, which fails the attempt
-    early_contact_descent: 0.08 # m; contact before 3 cm below the rim hit the bowl
-    min_contact_descent: 0.04 # m; watch from above the rim
-    fast_descent_speed: 50.0 # mm/s
+    max_descent: 0.20 # m, fails without contact
+    early_contact_descent: 0.08 # m, shallower contact hit the rim
+    min_contact_descent: 0.04
+    fast_descent_speed: 50.0
     fast_until: 0.05 # m, about the rim
-    ramp_distance: 0.010 # m
-    descent_speed: 25.0 # mm/s
-    timeout: 10.0 # s
+    ramp_distance: 0.010
+    descent_speed: 25.0
+    timeout: 10.0
     grace_period: 0.3
     contact_settle: 1.0
-    # Contact thresholds of the flat pick.
     ignore_joints: [0, 1, 5]
     jump_window: 0.3
     jump_trip: 2.5
