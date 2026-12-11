@@ -13,6 +13,12 @@ from pygame import mixer
 from scipy import signal
 
 PLAYBACK_TIMEOUT_MARGIN = 2.0
+# FRIDA's speaker path mutes on silence and only unmutes after ~0.3 s of
+# broadband noise at >= -60 dBFS (sink at 100%); it then stays open through pauses of 2 s+.
+PREROLL_S = 0.3
+# -70 dBFS worked only with the sink at 150% (+10.6 dB); the sink is now 100%.
+PREROLL_LEVEL = 10 ** (-60 / 20)
+VOICE_THRESHOLD = 0.01  # ~-40 dBFS
 
 
 class TTSService(tts_pb2_grpc.TTSServiceServicer):
@@ -75,19 +81,15 @@ class TTSService(tts_pb2_grpc.TTSServiceServicer):
             for i, (gs, ps, audio) in enumerate(generator):
                 print(f"Chunk {i}: {gs}, {ps}")
 
-                # Resample if needed
-                if self.original_sample_rate != self.target_sample_rate:
-                    resampled_audio = signal.resample(
-                        audio,
-                        int(
-                            len(audio)
-                            * self.target_sample_rate
-                            / self.original_sample_rate
-                        ),
-                    )
-                    audio_chunk = resampled_audio
-                else:
-                    audio_chunk = audio
+                # Polyphase, not FFT resample: FFT wraps each chunk's end into its start.
+                audio_chunk = signal.resample_poly(
+                    np.asarray(audio),
+                    self.target_sample_rate,
+                    self.original_sample_rate,
+                )
+
+                if i == 0:
+                    audio_chunk = self._add_preroll(audio_chunk)
 
                 # Add to complete audio collection
                 all_audio.append(audio_chunk)
@@ -109,13 +111,23 @@ class TTSService(tts_pb2_grpc.TTSServiceServicer):
             print(f"Error during kokoro TTS synthesis: {e}")
             return tts_pb2.SynthesizeResponse(success=False, error_message=str(e))
 
+    def _add_preroll(self, audio):
+        """Fill Kokoro's leading silence with noise that opens the speaker's gate,
+        padding it to PREROLL_S if needed; speech and pauses stay untouched (no hiss)."""
+        n = int(PREROLL_S * self.target_sample_rate)
+        loud = np.flatnonzero(np.abs(audio) > VOICE_THRESHOLD)
+        lead = loud[0] if loud.size else len(audio)
+        audio = np.concatenate([np.zeros(max(0, n - lead)), audio])
+        lead = max(lead, n)
+        audio[:lead] += np.random.normal(0, PREROLL_LEVEL, lead)
+        return audio
+
     def _play_audio_chunk(self, audio_data):
         """Play audio chunk using pygame mixer."""
         if not self.playback_available:
             return
 
-        # Normalize audio to int16
-        audio_int16 = np.int16(audio_data * 32767)
+        audio_int16 = np.int16(np.clip(audio_data, -1, 1) * 32767)
 
         # Create a WAV file in memory
         buffer = io.BytesIO()
@@ -149,8 +161,7 @@ class TTSService(tts_pb2_grpc.TTSServiceServicer):
         # Ensure the directory exists
         os.makedirs(os.path.dirname(output_path), exist_ok=True)
 
-        # Normalize audio data to prevent clipping
-        audio_data = np.int16(audio_data * 32767)
+        audio_data = np.int16(np.clip(audio_data, -1, 1) * 32767)
 
         # Save as WAV file
         with wave.open(output_path, "wb") as wf:
