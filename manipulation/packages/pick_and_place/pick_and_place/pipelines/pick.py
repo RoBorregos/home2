@@ -187,7 +187,7 @@ def _pick(
     if outcome is None:
         log.error(f"[{strategy_key}] pick failed: no candidate succeeded")
         return _fall_back_or_fail(
-            arm, perception, request, strategies, strategy, fitted
+            arm, perception, request, strategies, strategy, perceived
         )
 
     # Defensive re-close: the strategy already closed, but a missed service
@@ -195,6 +195,7 @@ def _pick(
     arm.close_gripper(settle_s=0.0)
 
     outcome.object_name = request.object_name
+    outcome.perceived.append(perceived)
     if fitted is not None:
         outcome.object_pick_height, outcome.object_height = _fitted_heights(
             fitted, outcome.pick_pose
@@ -211,17 +212,18 @@ def _pick(
 
 
 def _fall_back_or_fail(
-    arm, perception, request: PickRequest, strategies, strategy, fitted=None
+    arm, perception, request: PickRequest, strategies, strategy, perceived=None
 ) -> Tuple[bool, PickOutcome]:
     if not (strategy.profile.fallback_to_gpd and request.gpd_fallback):
         return False, PickOutcome()
     arm.logger.warn(
         f"'{request.object_name}': {strategy.name} pick failed, falling back to GPD"
     )
+    fitted = perceived.fitted if perceived is not None else None
     if fitted is not None:
         arm.remove_collision_object(fitted.id)
     # A shelf pick stays at the level it faced.
-    return _pick(
+    success, outcome = _pick(
         arm,
         perception,
         replace(
@@ -230,6 +232,9 @@ def _fall_back_or_fail(
         strategies,
         PICK_STRATEGY_GPD,
     )
+    if success and perceived is not None:
+        outcome.perceived.insert(0, perceived)  # keeps the generator's measurements
+    return success, outcome
 
 
 # ======================================================================
@@ -606,10 +611,19 @@ def _run_strategy(arm, strategy, grasp_set: GraspSet):
         arm.check_abort()
         arm.set_context(f"{strategy.name} {candidate.label()}")
         try:
-            return strategy.attempt(arm, candidate)
+            outcome = strategy.attempt(arm, candidate)
         except PickAttemptFailed as exc:
             log.warn(f"[{strategy.name} {candidate.label()}] {exc}")
             failures.append(f"{candidate.label()}: {exc}")
+            continue
+        return replace(
+            outcome,
+            strategy=strategy.name,
+            grasp_set=grasp_set,
+            grasp_index=candidate.pose_index,
+            grasp_alternative=candidate.alternative_index,
+            grasp_shift=candidate.alternative_index * profile.alternative_step or 0.0,
+        )
 
     # One line carrying every attempt, so a failed pick is diagnosable without
     # scrolling back through the whole run.
@@ -642,9 +656,14 @@ def _candidates(arm, profile, grasp_set: GraspSet) -> Iterator[GraspCandidate]:
             )
 
 
+def _fitted_height(fitted) -> float:
+    """The fitted object's height: a sphere keeps its radius in every dimension."""
+    return 2 * fitted.dimensions.x if fitted.type == "sphere" else fitted.dimensions.z
+
+
 def _fitted_heights(fitted, grasp_pose) -> Tuple[float, float]:
     """The place pipeline's (pick height, object height) for the fitted object."""
-    height = 2 * fitted.dimensions.x if fitted.type == "sphere" else fitted.dimensions.z
+    height = _fitted_height(fitted)
     bottom = fitted.pose.pose.position.z - height / 2
     return grasp_pose.pose.position.z - bottom + SAFETY_HEIGHT_GEOMETRIC, height
 

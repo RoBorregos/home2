@@ -67,6 +67,7 @@ class Sample:
     grasp_class: str
     fit: Optional[Fit]
     grasps: list
+    measured: dict  # the recipe's raw numbers
 
 
 class GraspGenerator(Node):
@@ -189,6 +190,9 @@ class GraspGenerator(Node):
             response.object = self._collision_object(voted[-1].fit)
         response.grasp_class = grasp_class
         response.deformable = self._target in DEFORMABLE_OBJECTS
+        measured = voted[-1].measured  # same sample as the fit
+        response.measured_names = list(measured)
+        response.measured_values = [float(value) for value in measured.values()]
         response.samples_collected = len(voted)
         response.success = True
         response.message = (
@@ -335,7 +339,7 @@ class GraspGenerator(Node):
         else:
             grasp_class, fit, grasps = measured_solid(scene)
         self._debug_pub.publish(self._pose(grasps[0].position, grasps[0].orientation))
-        return Sample(grasp_class, fit, grasps)
+        return Sample(grasp_class, fit, grasps, scene.measured)
 
     def _scene(self, detection: ObjectDetection) -> Scene:
         depth = self._depth  # local copy: the callback may swap the frame

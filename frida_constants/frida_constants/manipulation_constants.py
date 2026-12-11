@@ -121,6 +121,8 @@ PLACE_TRASH_HEIGHT_OFFSET = 0.20  # m above the highest point of the bin
 
 # Fixed-distance cartesian move service
 FIXED_DISTANCE_MOVE_SERVICE = "/manipulation/fixed_distance_move"
+# std_srvs/Trigger: drop the last pick and wipe the picked item file
+FORGET_PICK_SERVICE = "/manipulation/forget_pick"
 # Ascent used by the clothes pick to exit the basket workspace
 CLOTHES_BASKET_EXIT_HEIGHT = 0.1  # m
 
