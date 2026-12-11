@@ -24,6 +24,8 @@ VOICE_THRESHOLD = 0.01  # ~-40 dBFS
 COMP_THRESHOLD = 10 ** (-30 / 20)
 COMP_RATIO = 6
 TARGET_PEAK = 10 ** (-6 / 20)
+# +3 dB presence peak at 3 kHz: picked by ear on the ReSpeaker (wider treble boosts sounded harsh).
+PRESENCE_HZ, PRESENCE_DB, PRESENCE_Q = 3000, 3, 1.4
 
 
 class TTSService(tts_pb2_grpc.TTSServiceServicer):
@@ -125,6 +127,14 @@ class TTSService(tts_pb2_grpc.TTSServiceServicer):
             print(f"Error during kokoro TTS synthesis: {e}")
             return tts_pb2.SynthesizeResponse(success=False, error_message=str(e))
 
+    def _presence(self, audio):
+        # RBJ peaking biquad.
+        a = 10 ** (PRESENCE_DB / 40)
+        w0 = 2 * np.pi * PRESENCE_HZ / self.target_sample_rate
+        alpha, cos = np.sin(w0) / (2 * PRESENCE_Q), np.cos(w0)
+        b = [1 + alpha * a, -2 * cos, 1 - alpha * a]
+        return signal.lfilter(b, [1 + alpha / a, -2 * cos, 1 - alpha / a], audio)
+
     def _compress(self, audio):
         """Compress a chunk's peaks above COMP_THRESHOLD, then scale it to TARGET_PEAK."""
         peak = np.abs(audio).max(initial=0.0)
@@ -136,6 +146,7 @@ class TTSService(tts_pb2_grpc.TTSServiceServicer):
             env > COMP_THRESHOLD, (env / COMP_THRESHOLD) ** (1 / COMP_RATIO - 1), 1.0
         )
         audio = audio * ndimage.uniform_filter1d(gain, win)
+        audio = self._presence(audio)
         return audio * (TARGET_PEAK / np.abs(audio).max())
 
     def _add_preroll(self, audio):
