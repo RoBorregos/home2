@@ -100,6 +100,7 @@ class FakeArm:
         self.phases: List[str] = []
         self.contexts: List[str] = []
         self.named_positions: List[str] = []
+        self.named_velocities: List[Optional[float]] = []
         self.poses: Dict[str, List[PoseStamped]] = {
             "move_to_pose": [],
             "move_to_pregrasp": [],
@@ -158,6 +159,7 @@ class FakeArm:
     def move_to_named_position(self, name, velocity=None):
         self.calls.append("move_to_named_position")
         self.named_positions.append(name)
+        self.named_velocities.append(velocity)
         return self._next(self._named_position_results, True)
 
     def move_joints(self, joint_positions, velocity=None):

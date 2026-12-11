@@ -1235,7 +1235,7 @@ def bowl_result(contact, depth):
 def test_bowl_grips_at_the_depth_limit_and_lifts_straight_up(strategies):
     arm = bowl_result(False, strategies["bowl"].profile.force_guard.max_descent)
     strategies["bowl"].attempt(arm, candidate())
-    assert arm.descents == [(0.10, 20.0)] and arm.descents_down == [False]
+    assert arm.descents == [(0.03, 20.0)] and arm.descents_down == [False]
     assert arm.calls.index("close_gripper") < arm.calls.index("fixed_distance_descent")
     # A planned move could swing the fingers into the bowl.
     assert "move_to_pose" not in arm.calls
@@ -1244,7 +1244,7 @@ def test_bowl_grips_at_the_depth_limit_and_lifts_straight_up(strategies):
 def test_bowl_contact_past_the_rim_retracts_then_grips(strategies):
     arm = bowl_result(True, 0.09)
     strategies["bowl"].attempt(arm, candidate())
-    assert [d for d, _ in arm.descents] == [0.005, 0.10]
+    assert [d for d, _ in arm.descents] == [0.005, 0.03]
     assert arm.descents_down == [False, False]
     assert arm.calls.count("close_gripper") == 1
 
@@ -1263,6 +1263,26 @@ def test_bowl_stops_the_task_when_it_cannot_back_out(strategies):
     arm = FakeArm(contact_results=[ContactResult(True, 0.05)], descent_results=[False])
     with pytest.raises(PickHardwareError):
         strategies["bowl"].attempt(arm, candidate())
+
+
+def test_only_the_bowl_returns_at_full_speed(profiles):
+    for key, velocity in (("bowl", 1.0), ("flat", pick_pipeline.FAST_VELOCITY)):
+        arm = FakeArm()
+        pick_pipeline._return_to_carry_pose(arm, key, profiles[key].return_velocity)
+        assert arm.named_velocities == [velocity]
+
+
+@pytest.mark.parametrize("is_shelf,raised", [(False, 0.02), (True, 0.0)])
+def test_bowl_is_released_higher_on_a_table_only(strategies, is_shelf, raised):
+    bowl = strategies["bowl"].attempt(FakeArm(), candidate())
+
+    def height(outcome):
+        pose = place_pipeline._apply_drop_height(
+            FakeArm(), make_pose(z=0.7), params(is_shelf=is_shelf), outcome
+        )
+        return pose.pose.position.z
+
+    assert height(bowl) - height(PickOutcome()) == pytest.approx(raised)
 
 
 def test_bowl_abort_before_the_descent(strategies):
@@ -1374,7 +1394,8 @@ def test_every_strategy_key_has_a_profile(profiles):
         ("rim", "grasp_z_tweak", 0.5, "must be positive"),
         ("bowl", "force_guard.max_descent", 0.07, "early_contact_descent"),
         ("bowl", "force_guard.max_descent", 0.02, "min_contact_descent"),
-        ("bowl", "force_guard.timeout", 5.0, "too short"),
+        ("bowl", "return_velocity", 1.5, "return_velocity"),
+        ("bowl", "force_guard.timeout", 4.5, "too short"),
         ("flat", "force_guard.jump_trip", 99.0, "hard_ceiling"),
         ("flat", "force_guard.timeout", 2.0, "less than pre_grasp_height"),
         ("gpd", "num_alternatives", 0, "num_alternatives"),

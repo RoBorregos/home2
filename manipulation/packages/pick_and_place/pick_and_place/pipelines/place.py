@@ -555,6 +555,8 @@ def _apply_drop_height(
         if pick_outcome.place_top_down and not place_params.is_shelf:
             orientation_source = set_quaternion(PoseStamped(), TOP_DOWN_QUAT)
 
+    drop += pick_outcome.place_extra_height
+
     # On a shelf the compartment ceiling, not the object, sets the clearance.
     pose.pose.position.z += 0.1 if place_params.is_shelf else drop
     pose.pose.orientation = orientation_source.pose.orientation

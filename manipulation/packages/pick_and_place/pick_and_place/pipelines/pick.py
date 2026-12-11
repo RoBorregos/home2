@@ -205,7 +205,7 @@ def _pick(
     if request.is_shelf:
         _shelf_exit(arm, strategies[PICK_STRATEGY_SHELF].profile.shelf)
     if request.return_to_carry:
-        _return_to_carry_pose(arm, strategy_key)
+        _return_to_carry_pose(arm, strategy_key, strategy.profile.return_velocity)
     log.info(f"[{strategy_key}] pick complete")
     return True, outcome
 
@@ -689,7 +689,7 @@ def _shelf_exit(arm, shelf) -> bool:
     return True
 
 
-def _return_to_carry_pose(arm, strategy_key: str) -> None:
+def _return_to_carry_pose(arm, strategy_key: str, velocity: float = 0.0) -> None:
     """Where the arm goes once it is holding the object."""
     log = arm.logger
     if strategy_key == PICK_STRATEGY_RIM:
@@ -702,7 +702,7 @@ def _return_to_carry_pose(arm, strategy_key: str) -> None:
     with arm.phase(f"return/{named}"):
         for _ in range(5):
             arm.clear_octomap()
-            if arm.move_to_named_position(named, velocity=FAST_VELOCITY):
+            if arm.move_to_named_position(named, velocity=velocity or FAST_VELOCITY):
                 return
         log.warn(f"Could not return to {named} after 5 attempts")
 

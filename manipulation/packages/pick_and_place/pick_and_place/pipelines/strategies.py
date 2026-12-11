@@ -61,6 +61,7 @@ class PickOutcome:
     object_pick_height: float = 0.0
     object_height: float = 0.0
     place_top_down: bool = False
+    place_extra_height: float = 0.0
 
 
 class PickStrategy:
@@ -300,7 +301,11 @@ class BowlPick(PickStrategy):
             with arm.phase("lift"):
                 self._rise(arm, profile.post_grasp_height)
 
-        return PickOutcome(pick_pose=candidate.pose, grasp_score=candidate.score)
+        return PickOutcome(
+            pick_pose=candidate.pose,
+            grasp_score=candidate.score,
+            place_extra_height=profile.place_extra_height,
+        )
 
     def _back_out(self, arm, distance: float) -> None:
         """Leave the bowl the way the fingers came in."""

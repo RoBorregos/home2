@@ -198,6 +198,10 @@ class PickProfile:
     descent_speed: float = 0.0
     descent_distance: Optional[float] = None
     post_contact_retract: float = 0.0
+    # Velocity scaling of the return to the carry pose. 0 => FAST_VELOCITY.
+    return_velocity: float = 0.0
+    # m; added to the release height of a table place.
+    place_extra_height: float = 0.0
     force_guard: Optional[ForceGuardProfile] = None
     fallback_to_gpd: bool = False
     shelf: Optional[ShelfProfile] = None
@@ -237,6 +241,17 @@ class PickProfile:
             raise ProfileError(
                 f"{self.name}.post_contact_retract must be >= 0 (it retracts upward), "
                 f"got {self.post_contact_retract}"
+            )
+
+        if not 0.0 <= self.return_velocity <= 1.0:
+            raise ProfileError(
+                f"{self.name}.return_velocity must be in [0, 1], "
+                f"got {self.return_velocity}"
+            )
+        if self.place_extra_height < 0.0:
+            raise ProfileError(
+                f"{self.name}.place_extra_height must be >= 0, "
+                f"got {self.place_extra_height}"
             )
 
         if self.strategy in (STRATEGY_FIXED_DISTANCE, STRATEGY_CARTESIAN):
