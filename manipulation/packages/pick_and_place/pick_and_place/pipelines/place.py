@@ -322,7 +322,8 @@ def _choose_place_pose(
 
     if pose is None:
         return None
-    return _apply_drop_height(arm, pose, place_params, pick_outcome)
+    on_table = place_params.forced_pose.header.frame_id == ""
+    return _apply_drop_height(arm, pose, place_params, pick_outcome, on_table)
 
 
 def _forced_pose(arm, place_params, pick_outcome: PickOutcome) -> Optional[PoseStamped]:
@@ -548,14 +549,13 @@ def _clamp_to_reach(log, point, shelf_z: float) -> None:
         )
 
 
-def _release_height(arm, surface: PoseStamped, pick_outcome: PickOutcome) -> float:
+def _release_height(arm, pick_outcome: PickOutcome) -> float:
     """Wrist height above the surface to release at."""
     default = pick_outcome.place_height
-    in_base = arm.to_frame(surface, "base_link")
-    if pick_outcome.release_z is None or in_base is None:
+    height = pick_outcome.release_height
+    if height is None:
         arm.logger.warn(f"Grip height unknown, releasing at {default:.3f} m")
         return default
-    height = pick_outcome.release_z - in_base.pose.position.z
     if abs(height - default) > pick_outcome.place_height_tolerance:
         arm.logger.warn(
             f"Grip height gives {height:.3f} m above this surface, "
@@ -567,7 +567,7 @@ def _release_height(arm, surface: PoseStamped, pick_outcome: PickOutcome) -> flo
 
 
 def _apply_drop_height(
-    arm, pose: PoseStamped, place_params, pick_outcome: PickOutcome
+    arm, pose: PoseStamped, place_params, pick_outcome: PickOutcome, on_table=True
 ) -> PoseStamped:
     """Lift the place point by how high the object was grasped, and orient it."""
     log = arm.logger
@@ -590,7 +590,12 @@ def _apply_drop_height(
             orientation_source = set_quaternion(PoseStamped(), TOP_DOWN_QUAT)
 
     if pick_outcome.place_height:
-        drop = _release_height(arm, pose, pick_outcome)
+        # A forced pose is a point, not a table: release at the default height above it.
+        drop = (
+            _release_height(arm, pick_outcome)
+            if on_table
+            else pick_outcome.place_height
+        )
 
     # On a shelf the compartment ceiling, not the object, sets the clearance.
     pose.pose.position.z += 0.1 if place_params.is_shelf else drop

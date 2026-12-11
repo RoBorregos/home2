@@ -126,6 +126,7 @@ CLOTHES_BASKET_EXIT_HEIGHT = 0.1  # m
 
 # Place
 PLACE_PERCEPTION_SERVICE = "/manipulation/place_perception_service"
+EXTRACT_PLANE_SERVICE = "/manipulation/extract_plane"
 HEATMAP_PLACE_SERVICE = "/manipulation/heatmap_place_service"
 PLACE_POINT_DEBUG_TOPIC = "/manipulation/table_place_point_debug"
 PICK_MAX_DISTANCE = 1.0

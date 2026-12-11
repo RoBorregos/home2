@@ -6,8 +6,10 @@ facade from becoming a god object, and keeps the pipelines free of ROS clients.
 
 from typing import List, Optional, Tuple
 
+import numpy as np
 from frida_constants.manipulation_constants import (
     DETECT_SHELF_SERVICE,
+    EXTRACT_PLANE_SERVICE,
     GENERATE_GRASPS_SERVICE,
     GRASP_DETECTION_SERVICE,
     HEATMAP_PLACE_SERVICE,
@@ -24,8 +26,10 @@ from frida_interfaces.srv import (
     HeatmapPlace,
     PickPerceptionService,
     PlacePerceptionService,
+    RemovePlane,
 )
 from geometry_msgs.msg import PointStamped
+from sensor_msgs_py import point_cloud2
 
 from pick_and_place.utils.grasp_utils import get_grasps
 from pick_and_place.utils.perception_utils import (
@@ -38,6 +42,7 @@ from pick_and_place.utils.perception_utils import (
 GENERATE_GRASPS_TIMEOUT = 5.0
 DETECT_TIMEOUT = 2.0
 CLUSTER_TIMEOUT = 60.0
+SURFACE_TIMEOUT = 2.0
 DETECT_SHELF_TIMEOUT = 30.0
 SERVICE_WAIT = 5.0  # longest wait for a service to appear
 
@@ -70,6 +75,9 @@ class Perception:
         )
         self.detect_shelf_client = node.create_client(
             DetectShelf, DETECT_SHELF_SERVICE, callback_group=group
+        )
+        self.extract_plane_client = node.create_client(
+            RemovePlane, EXTRACT_PLANE_SERVICE, callback_group=group
         )
 
     @property
@@ -153,6 +161,19 @@ class Perception:
             self._log.error(f"Grasp generation failed for {object_name}: {reason}")
             return None
         return response
+
+    def surface_z(
+        self, near: PointStamped, timeout: float = SURFACE_TIMEOUT
+    ) -> Optional[float]:
+        """Median base_link z of the table plane around ``near``, or None."""
+        request = RemovePlane.Request()
+        request.close_point = near
+        response = self._call(self.extract_plane_client, request, timeout)
+        if response is None or response.health_response != 0:
+            self._log.warn("Could not measure the table under the object")
+            return None
+        z = point_cloud2.read_points_numpy(response.cloud, field_names=("z",))
+        return float(np.median(z)) if len(z) else None
 
     def _call(self, client, request, timeout: float):
         """Wait for the service, call it and wait for the answer: the response or None."""

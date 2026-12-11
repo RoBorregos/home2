@@ -119,6 +119,7 @@ class GraspSet:
     poses: List = field(default_factory=list)
     scores: List[float] = field(default_factory=list)
     source: str = ""
+    surface_z: Optional[float] = None
 
 
 @dataclass
@@ -458,7 +459,12 @@ def _grasp_sets(
             # and collide with it, so the only alternative is the symmetric flip.
             poses = [response.pose, _rotate_about_approach(response.pose, 180)]
             scores = [1.0, 0.9]
-        yield GraspSet(poses=poses, scores=scores, source="grasp_generator")
+        surface_z = None
+        if strategy.profile.place_height:
+            surface_z = perception.surface_z(_point_of(response.pose))
+        yield GraspSet(
+            poses=poses, scores=scores, source="grasp_generator", surface_z=surface_z
+        )
         return
 
     # Shelf: retry the same config a few times. GPD samples randomly, so
@@ -639,7 +645,17 @@ def _candidates(arm, profile, grasp_set: GraspSet) -> Iterator[GraspCandidate]:
                 score=score,
                 pose_index=pose_index,
                 alternative_index=alternative,
+                surface_z=grasp_set.surface_z,
             )
+
+
+def _point_of(pose: PoseStamped) -> PointStamped:
+    point = PointStamped()
+    point.header = pose.header
+    point.point.x = pose.pose.position.x
+    point.point.y = pose.pose.position.y
+    point.point.z = pose.pose.position.z
+    return point
 
 
 def _fitted_heights(fitted, grasp_pose) -> Tuple[float, float]:

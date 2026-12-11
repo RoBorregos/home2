@@ -42,6 +42,7 @@ class GraspCandidate:
     score: float
     pose_index: int
     alternative_index: int
+    surface_z: Optional[float] = None  # table under the object, base_link
 
     def label(self) -> str:
         return f"pose={self.pose_index} alt={self.alternative_index}"
@@ -64,7 +65,7 @@ class PickOutcome:
     place_top_down: bool = False
     place_height: float = 0.0
     place_height_tolerance: float = 0.0
-    release_z: Optional[float] = None  # wrist z in base_link
+    release_height: Optional[float] = None  # wrist above the pick table
     empty_acceleration: float = 0.0
 
 
@@ -274,11 +275,11 @@ class BowlPick(PickStrategy):
         with arm.phase("descend"):
             arm.clear_octomap()
             arm.check_abort()
-            release_z = None
+            release_height = None
 
             def on_contact(descended):
-                nonlocal release_z
-                release_z = self._grip_and_lift(arm, descended)
+                nonlocal release_height
+                release_height = self._grip_and_lift(arm, descended, candidate)
 
             result = arm.force_guarded_descent(guard, on_contact)
 
@@ -297,12 +298,14 @@ class BowlPick(PickStrategy):
             grasp_score=candidate.score,
             place_height=profile.place_height,
             place_height_tolerance=profile.place_height_tolerance,
-            release_z=release_z,
+            release_height=release_height,
             empty_acceleration=profile.empty_acceleration,
         )
 
-    def _grip_and_lift(self, arm, descended: float) -> Optional[float]:
-        """Grip, lift and return the wrist z to release the bowl at."""
+    def _grip_and_lift(
+        self, arm, descended: float, candidate: GraspCandidate
+    ) -> Optional[float]:
+        """Grip, lift and return the wrist height above the table to release at."""
         profile = self.profile
         if profile.post_contact_retract:
             arm.rise(profile.post_contact_retract, profile.descent_speed)
@@ -316,7 +319,9 @@ class BowlPick(PickStrategy):
             with arm.phase("lift"):
                 arm.check_abort()
                 arm.rise(profile.post_grasp_height, profile.descent_speed)
-        return None if grip is None else grip.pose.position.z + profile.place_clearance
+        if grip is None or candidate.surface_z is None:
+            return None
+        return grip.pose.position.z - candidate.surface_z + profile.place_clearance
 
     def _back_out(self, arm, distance: float) -> None:
         if distance > 0.0:

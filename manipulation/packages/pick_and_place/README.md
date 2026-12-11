@@ -202,7 +202,7 @@ Rim and peak are one algorithm with two parameter sets. The descent distance is 
 ### Bowl pick and place
 
 - **Pick:** descends until joint effort reports contact, then backs off, grips and lifts without leaving velocity mode. Contact too early (the rim) or none at all fails the attempt.
-- **Place:** releases 1 cm above the wrist height of the grip, or `place_height` above the table when that does not fit. Assumes both tables are about as high.
+- **Place:** keeps the wrist height above the table measured at the grip, plus 1 cm. Falls back to `place_height` when that does not fit or the pose is forced.
 
 ## Configuration
 
