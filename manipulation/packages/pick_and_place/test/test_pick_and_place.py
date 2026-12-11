@@ -17,7 +17,7 @@ import threading
 from types import SimpleNamespace
 import pytest
 import yaml
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from scipy.spatial.transform import Rotation
 
 from fakes import (
@@ -73,6 +73,7 @@ from pick_and_place.pipelines.strategies import (
     PickOutcome,
     build_strategies,
 )
+from pick_and_place.robot import arm as arm_module
 from pick_and_place.robot.arm import AttachResult, ContactResult, RobotArm
 from pick_and_place.robot.geometry import approach_axis, set_quaternion
 from pick_and_place.robot.perception import Perception
@@ -1238,8 +1239,9 @@ def test_bowl_contact_past_the_rim_retracts_grips_and_lifts(strategies, depth):
     strategies["bowl"].attempt(arm, candidate())
     # A planned move could swing the fingers into the bowl.
     assert "move_to_pose" not in arm.calls
-    assert [d for d, _ in arm.descents] == [0.005, 0.03]
-    assert arm.descents_down == [False, False]
+    assert arm.contact_retracts == [(0.005, 20.0)]
+    assert [d for d, _ in arm.descents] == [0.03]
+    assert arm.descents_down == [False]
     assert arm.calls.count("close_gripper") == 1
 
 
@@ -1252,6 +1254,42 @@ def test_bowl_rim_hit_or_no_contact_backs_out_without_gripping(
         strategies["bowl"].attempt(arm, candidate())
     assert [d for d, _ in arm.descents] == [depth] and arm.descents_down == [False]
     assert "close_gripper" not in arm.calls
+
+
+@pytest.mark.parametrize("contact,rises", [(True, True), (True, False), (False, True)])
+def test_contact_retract_happens_before_leaving_velocity_mode(
+    profiles, monkeypatch, contact, rises
+):
+    """Switching modes first leaves the fingers pressing for over 2 s."""
+    monkeypatch.setattr(arm_module, "RETRACT_TIMEOUT_MARGIN", 0.05)
+    events, height = [], [0.5]
+
+    @contextmanager
+    def velocity_mode(label):
+        try:
+            yield
+        finally:
+            events.append("exit")
+
+    def send(speed, label):
+        events.append(speed)
+        if speed > 0 and rises:
+            height[0] += 0.006
+
+    arm = RobotArm.__new__(RobotArm)
+    arm._log = FakeLogger()
+    arm._estop = False
+    arm.tcp_xyz = lambda: np.array([0.0, 0.0, height[0]])
+    arm.cartesian_velocity_mode = velocity_mode
+    arm._send_cartesian_velocity = send
+    arm._sample_effort_baseline = lambda *_, **__: np.zeros(6)
+    arm._monitor_for_contact = lambda *_: (contact, 0.12)
+
+    stuck = contact and not rises
+    with pytest.raises(PickHardwareError) if stuck else nullcontext():
+        result = arm.force_guarded_descent(profiles["bowl"].force_guard, 0.005, 20.0)
+        assert (result.contact, result.descended_m) == (contact, 0.12)
+    assert events == ([-25.0, 20.0, "exit"] if contact else [-25.0, "exit"])
 
 
 def test_bowl_stops_the_task_when_it_cannot_back_out(strategies):

@@ -274,7 +274,10 @@ class BowlPick(PickStrategy):
         with arm.phase("descend"):
             arm.clear_octomap()
             arm.check_abort()
-            result = arm.force_guarded_descent(guard)
+            # Relieve the pressure so the gripper can close.
+            result = arm.force_guarded_descent(
+                guard, profile.post_contact_retract, profile.descent_speed
+            )
 
         depth_mm = result.descended_m * 1000
         if not result.contact:
@@ -285,11 +288,6 @@ class BowlPick(PickStrategy):
             raise PickAttemptFailed(
                 f"contact after only {depth_mm:.0f} mm, probably the rim"
             )
-
-        if profile.post_contact_retract:
-            with arm.phase("retract"):
-                # Relieve the pressure so the gripper can close.
-                self._rise(arm, profile.post_contact_retract)
 
         with arm.phase("close_gripper"):
             arm.close_gripper(settle_s=profile.close_settle)

@@ -112,6 +112,7 @@ class FakeArm:
         self.move_kwargs: List[dict] = []
         self.close_settles: List[float] = []
         self.guards: List[Any] = []
+        self.contact_retracts: List[tuple] = []
         self.published_place_poses: List[PoseStamped] = []
         self.published_points: List[PointStamped] = []
         self.joint_velocities: List[list] = []
@@ -213,9 +214,10 @@ class FakeArm:
             self.close_gripper(settle_s=0.0)
         return reached
 
-    def force_guarded_descent(self, guard):
+    def force_guarded_descent(self, guard, retract_m=0.0, retract_speed=0.0):
         self.calls.append("force_guarded_descent")
         self.guards.append(guard)
+        self.contact_retracts.append((retract_m, retract_speed))
         return self._next(
             self._contact_results, ContactResult(contact=True, descended_m=0.12)
         )
