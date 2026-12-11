@@ -10,7 +10,7 @@ import numpy as np
 from proto_interfaces import tts_pb2, tts_pb2_grpc
 from kokoro import KPipeline
 from pygame import mixer
-from scipy import signal
+from scipy import ndimage, signal
 
 PLAYBACK_TIMEOUT_MARGIN = 2.0
 # FRIDA's speaker path mutes on silence and only unmutes after ~0.3 s of
@@ -19,6 +19,11 @@ PREROLL_S = 0.3
 # -70 dBFS worked only with the sink at 150% (+10.6 dB); the sink is now 100%.
 PREROLL_LEVEL = 10 ** (-60 / 20)
 VOICE_THRESHOLD = 0.01  # ~-40 dBFS
+# Louder without raising peaks: the ReSpeaker output distorts at a -1 dBFS peak
+# but is clean at -4 dBFS. Tuned by ear on the Orin (+8.7 dB speech RMS).
+COMP_THRESHOLD = 10 ** (-30 / 20)
+COMP_RATIO = 6
+TARGET_PEAK = 10 ** (-4 / 20)
 
 
 class TTSService(tts_pb2_grpc.TTSServiceServicer):
@@ -95,6 +100,8 @@ class TTSService(tts_pb2_grpc.TTSServiceServicer):
                 else:
                     audio_chunk = audio
 
+                audio_chunk = self._compress(np.asarray(audio_chunk))
+
                 if i == 0:
                     audio_chunk = self._add_preroll(np.asarray(audio_chunk))
 
@@ -117,6 +124,19 @@ class TTSService(tts_pb2_grpc.TTSServiceServicer):
         except Exception as e:
             print(f"Error during kokoro TTS synthesis: {e}")
             return tts_pb2.SynthesizeResponse(success=False, error_message=str(e))
+
+    def _compress(self, audio):
+        """Compress a chunk's peaks above COMP_THRESHOLD, then scale it to TARGET_PEAK."""
+        peak = np.abs(audio).max(initial=0.0)
+        if peak <= VOICE_THRESHOLD:
+            return audio
+        win = int(0.01 * self.target_sample_rate)
+        env = ndimage.maximum_filter1d(np.abs(audio), 2 * win + 1) + 1e-9
+        gain = np.where(
+            env > COMP_THRESHOLD, (env / COMP_THRESHOLD) ** (1 / COMP_RATIO - 1), 1.0
+        )
+        audio = audio * ndimage.uniform_filter1d(gain, win)
+        return audio * (TARGET_PEAK / np.abs(audio).max())
 
     def _add_preroll(self, audio):
         """Fill Kokoro's leading silence with noise that opens the speaker's gate,
