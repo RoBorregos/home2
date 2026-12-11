@@ -35,14 +35,14 @@ std::future_status wait_for_future_with_timeout(
     typename rclcpp::Client<T>::FutureAndRequestId &future,
     rclcpp::node_interfaces::NodeBaseInterface::SharedPtr node,
     std::chrono::milliseconds timeout = 500ms) {
-  auto status = future.wait_for(timeout);
+  auto status = future.wait_for(0ms); // the response needs the spin below
   auto start_time = std::chrono::steady_clock::now();
   while (status != std::future_status::ready) {
     rclcpp::spin_some(node);
     std::this_thread::sleep_for(10ms);
     status = future.wait_for(10ms);
     auto current_time = std::chrono::steady_clock::now();
-    if (current_time - start_time > timeout) {
+    if (current_time - start_time > 2 * timeout) {
       return status;
     }
   }

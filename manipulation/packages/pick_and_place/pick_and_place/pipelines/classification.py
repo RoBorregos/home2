@@ -35,7 +35,7 @@ PICK_STRATEGY_KEYS = (
 
 # Order matters: BOWL_NAME is a member of RIM_NAMES, so bowl must be tested
 # before rim, or every bowl would resolve to the rim profile and descend 0.15 m
-# instead of 0.08 m -- straight through the bowl.
+# without watching for contact -- straight through the bowl.
 _STRATEGY_BY_OBJECT_NAME = (
     (PICK_STRATEGY_BOWL, frozenset({BOWL_NAME})),
     (PICK_STRATEGY_PEAK, frozenset(PEAK_NAMES)),

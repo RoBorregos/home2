@@ -58,6 +58,8 @@ class ForceGuardProfile:
     fast_until: float = 0.0
     # m; distance before fast_until over which speed ramps down smoothly.
     ramp_distance: float = 0.0
+    max_descent: float = 0.0  # m, stop here without contact; 0 => no limit
+    early_contact_descent: float = 0.0  # m, shallower contact hit the rim
 
     def validate(self, profile_name: str) -> None:
         _require_positive(
@@ -90,6 +92,27 @@ class ForceGuardProfile:
                 f"({self.ramp_distance}) must not exceed fast_until"
             )
         _require_positive(self.timeout, f"{profile_name}.force_guard.timeout")
+        if self.max_descent < 0.0 or self.early_contact_descent < 0.0:
+            raise ProfileError(
+                f"{profile_name}.force_guard.max_descent and early_contact_descent "
+                "must be >= 0"
+            )
+        if self.max_descent:
+            if not self.min_contact_descent < self.max_descent:
+                raise ProfileError(
+                    f"{profile_name}.force_guard.max_descent ({self.max_descent}) must "
+                    "be deeper than min_contact_descent, or contact is never watched"
+                )
+            if not self.early_contact_descent < self.max_descent:
+                raise ProfileError(
+                    f"{profile_name}.force_guard.max_descent ({self.max_descent}) must "
+                    "be deeper than early_contact_descent"
+                )
+            if self.timeout * self.descent_speed / 1000.0 < self.max_descent:
+                raise ProfileError(
+                    f"{profile_name}.force_guard.timeout ({self.timeout} s) is too "
+                    f"short to reach max_descent ({self.max_descent} m)"
+                )
         _require_positive(self.jump_window, f"{profile_name}.force_guard.jump_window")
         _require_positive(self.jump_trip, f"{profile_name}.force_guard.jump_trip")
         _require_positive(self.hard_ceiling, f"{profile_name}.force_guard.hard_ceiling")
@@ -173,6 +196,11 @@ class PickProfile:
     descent_speed: float = 0.0
     descent_distance: Optional[float] = None
     post_contact_retract: float = 0.0
+    return_velocity: float = 0.0  # 0 => FAST_VELOCITY
+    empty_acceleration: float = 0.0  # planned moves with the gripper empty
+    place_clearance: float = 0.0  # m, release this far above the grip height
+    place_height: float = 0.0  # m, wrist above the table if the grip height is off
+    place_height_tolerance: float = 0.0  # m
     force_guard: Optional[ForceGuardProfile] = None
     fallback_to_gpd: bool = False
     shelf: Optional[ShelfProfile] = None
@@ -213,6 +241,15 @@ class PickProfile:
                 f"{self.name}.post_contact_retract must be >= 0 (it retracts upward), "
                 f"got {self.post_contact_retract}"
             )
+
+        for key in ("return_velocity", "empty_acceleration"):
+            value = getattr(self, key)
+            if not 0.0 <= value <= 1.0:
+                raise ProfileError(f"{self.name}.{key} must be in [0, 1], got {value}")
+        for key in ("place_height", "place_clearance", "place_height_tolerance"):
+            value = getattr(self, key)
+            if value < 0.0:
+                raise ProfileError(f"{self.name}.{key} must be >= 0, got {value}")
 
         if self.strategy in (STRATEGY_FIXED_DISTANCE, STRATEGY_CARTESIAN):
             # A non-positive descent would drive the arm upward into the plan,

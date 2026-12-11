@@ -1263,7 +1263,7 @@ def test_every_strategy_key_has_a_profile(profiles):
 @pytest.mark.parametrize(
     "profile,field,value,fragment",
     [
-        ("bowl", "grasp_z_tweak", 0.5, "must be positive"),
+        ("rim", "grasp_z_tweak", 0.5, "must be positive"),
         ("flat", "force_guard.jump_trip", 99.0, "hard_ceiling"),
         ("flat", "force_guard.timeout", 2.0, "less than pre_grasp_height"),
         ("gpd", "num_alternatives", 0, "num_alternatives"),

@@ -8,7 +8,7 @@ lets them be unit-tested against a fake arm with no ROS graph.
 import time
 from collections import deque
 from contextlib import contextmanager
-from typing import Optional
+from typing import Callable, Optional
 
 import numpy as np
 import rclpy
@@ -87,6 +87,7 @@ MODE1_RECOVERY_TIME = 3.0  # s - limit waiting for the arm to report mode 1 read
 MODE1_READY_STATES = (0, 2)  # robot_states values for an idle arm
 MODE1_RETRY_ATTEMPTS = 3  # retries for restoring mode 1
 DESCENT_TIMEOUT_FACTOR = 2.5  # closed-loop descent timeout vs. expected duration
+RISE_TIMEOUT_MARGIN = 1.0  # s
 SERVICE_TIMEOUT = 5.0
 TGPIO_RESET_TIMEOUT = 0.5  # s; the robot answers in 3 ms (median), 11 ms (max of 30)
 SET_MODE_RETRIES = 2
@@ -720,8 +721,16 @@ class RobotArm:
         if not self.wait_for_future(future, timeout=5) or future.result() is None:
             raise PickHardwareError(f"[{label}] velocity command failed")
 
-    def force_guarded_descent(self, guard: ForceGuardProfile) -> ContactResult:
+    def force_guarded_descent(
+        self,
+        guard: ForceGuardProfile,
+        on_contact: Optional[Callable[[float], None]] = None,
+    ) -> ContactResult:
         """Descend in -Z until joint effort reports contact.
+
+        With ``guard.max_descent`` it also stops at that depth, without contact.
+
+        ``on_contact(descended_m)`` runs at contact, still in velocity mode.
 
         Contact is detected from a sudden effort *jump* against a trailing
         reference rather than an absolute threshold: effort drifts several N
@@ -734,6 +743,11 @@ class RobotArm:
         baseline = self._sample_effort_baseline(label, required=1, samples=2)
         if baseline is None:
             return ContactResult(contact=False, descended_m=0.0)
+        start_xyz = self.tcp_xyz()
+        if guard.max_descent and start_xyz is None:
+            self._log.error(f"[{label}] no robot_states, cannot limit the depth")
+            return ContactResult(contact=False, descended_m=0.0)
+        start_z = None if start_xyz is None else float(start_xyz[2])
 
         with self.cartesian_velocity_mode(label):
             # Re-sample after the mode switch: the transition itself offsets the
@@ -748,9 +762,38 @@ class RobotArm:
                 f"[{label}] descending at {start_speed:.1f} mm/s "
                 f"(jump_trip={guard.jump_trip}N, ceiling={guard.hard_ceiling}N)"
             )
-            contact, descended = self._monitor_for_contact(guard, baseline, label)
+            contact, descended = self._monitor_for_contact(
+                guard, baseline, label, start_z
+            )
+            if contact and on_contact is not None:
+                self._send_cartesian_velocity(0.0, label)
+                on_contact(descended)
 
         return ContactResult(contact=contact, descended_m=descended)
+
+    def rise(self, distance_m: float, speed_mm_s: float) -> None:
+        """Rise straight up and hold. Only valid inside ``cartesian_velocity_mode``."""
+        label = "Rise"
+        start_xyz = self.tcp_xyz()
+        if start_xyz is None:
+            raise PickHardwareError(f"[{label}] no robot_states, cannot rise")
+        self._send_cartesian_velocity(speed_mm_s, label)
+
+        timeout = distance_m * 1000.0 / speed_mm_s + RISE_TIMEOUT_MARGIN
+        start_time = time.time()
+        while time.time() - start_time < timeout:
+            time.sleep(0.02)
+            if self._estop:
+                raise PickAborted("e-stop during rise")
+            xyz = self.tcp_xyz()
+            if xyz is not None and xyz[2] - start_xyz[2] >= distance_m:
+                self._send_cartesian_velocity(0.0, label)
+                self._log.info(
+                    f"[{label}] rose {(xyz[2] - start_xyz[2]) * 1000:.1f}mm "
+                    f"in {time.time() - start_time:.2f}s"
+                )
+                return
+        raise PickHardwareError(f"[{label}] could not rise {distance_m * 1000:.0f}mm")
 
     def _sample_effort_baseline(self, label: str, required: int = 5, samples: int = 10):
         """Median joint effort over a short window, or None if unavailable."""
@@ -772,7 +815,9 @@ class RobotArm:
         self._log.info(f"[{label}] effort baseline: {[f'{e:.2f}' for e in baseline]}")
         return baseline
 
-    def _monitor_for_contact(self, guard: ForceGuardProfile, baseline, label: str):
+    def _monitor_for_contact(
+        self, guard: ForceGuardProfile, baseline, label: str, start_z=None
+    ):
         """Watch joint effort at 50 Hz. Returns (contact, metres descended).
 
         Ramps from ``fast_descent_speed`` down to ``descent_speed`` near ``fast_until``.
@@ -805,6 +850,11 @@ class RobotArm:
             elapsed = now - start_time
             descended += (now - last_time) * speed / 1000.0
             last_time = now
+            if guard.max_descent:
+                # A depth limit needs the real depth, not the commanded one.
+                xyz = self.tcp_xyz()
+                if xyz is not None and start_z is not None:
+                    descended = start_z - float(xyz[2])
 
             new_speed = target_speed(descended)
             if new_speed != speed:
@@ -822,6 +872,12 @@ class RobotArm:
             if self._estop:
                 self._log.warn(f"[{label}] e-stop during descent")
                 raise PickAborted("e-stop during force-guarded descent")
+
+            if guard.max_descent and descended >= guard.max_descent:
+                self._log.info(
+                    f"[{label}] reached the depth limit (~{descended * 1000:.1f}mm)"
+                )
+                return False, descended
 
             if self._latest_joint_state is None:
                 continue
