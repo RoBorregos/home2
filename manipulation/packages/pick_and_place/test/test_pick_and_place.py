@@ -1233,7 +1233,7 @@ def bowl_result(contact, depth):
 
 
 def test_bowl_grips_at_the_depth_limit_and_lifts_straight_up(strategies):
-    arm = bowl_result(False, 0.10)
+    arm = bowl_result(False, strategies["bowl"].profile.force_guard.max_descent)
     strategies["bowl"].attempt(arm, candidate())
     assert arm.descents == [(0.10, 20.0)] and arm.descents_down == [False]
     assert arm.calls.index("close_gripper") < arm.calls.index("fixed_distance_descent")
@@ -1308,7 +1308,7 @@ def _descend(profiles, arm, key="bowl"):
 def test_depth_limit_stops_the_descent_on_the_measured_depth(profiles):
     contact, depth = _descend(profiles, _Descending())
     assert not contact
-    assert depth == pytest.approx(0.10, abs=0.002)
+    assert depth == pytest.approx(profiles["bowl"].force_guard.max_descent, abs=0.002)
 
 
 def test_contact_stops_the_descent_before_the_depth_limit(profiles):
@@ -1374,7 +1374,7 @@ def test_every_strategy_key_has_a_profile(profiles):
         ("rim", "grasp_z_tweak", 0.5, "must be positive"),
         ("bowl", "force_guard.max_descent", 0.07, "early_contact_descent"),
         ("bowl", "force_guard.max_descent", 0.02, "min_contact_descent"),
-        ("bowl", "force_guard.timeout", 8.0, "too short"),
+        ("bowl", "force_guard.timeout", 5.0, "too short"),
         ("flat", "force_guard.jump_trip", 99.0, "hard_ceiling"),
         ("flat", "force_guard.timeout", 2.0, "less than pre_grasp_height"),
         ("gpd", "num_alternatives", 0, "num_alternatives"),
