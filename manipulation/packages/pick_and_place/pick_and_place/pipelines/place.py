@@ -561,6 +561,11 @@ def _apply_drop_height(
         orientation_source = pick_pose
         if pick_outcome.place_top_down and not place_params.is_shelf:
             orientation_source = set_quaternion(PoseStamped(), TOP_DOWN_QUAT)
+        elif pose.header.frame_id not in ("", pick_pose.header.frame_id):
+            # A link_base grasp is yawed 90 deg from the base_link place frame
+            orientation_source = (
+                arm.to_frame(pick_pose, pose.header.frame_id) or pick_pose
+            )
 
     # On a shelf the compartment ceiling, not the object, sets the clearance.
     pose.pose.position.z += 0.1 if place_params.is_shelf else drop

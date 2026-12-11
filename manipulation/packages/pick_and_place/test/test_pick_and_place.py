@@ -1032,6 +1032,18 @@ def test_a_table_place_drops_from_the_item_file_height_or_the_default(item_drop)
         assert pose.pose.orientation == outcome.pick_pose.pose.orientation
 
 
+def test_a_link_base_pick_places_with_its_orientation_in_the_place_frame():
+    arm = FakeArm()
+    outcome = PickOutcome(pick_pose=make_pose(z=0.5), object_pick_height=0.1)
+    outcome.pick_pose.header.frame_id = "link_base"
+    turned = make_pose()
+    set_quaternion(turned, Rotation.from_euler("z", 90, degrees=True).as_quat())
+    arm.to_frame = lambda msg, frame: turned if frame == "base_link" else None
+
+    assert run_place(arm, place_perception(), params(), outcome)
+    assert arm.poses["move_to_pose"][-1].pose.orientation == turned.pose.orientation
+
+
 def test_tilted_cylinder_is_placed_top_down_at_the_pick_height():
     arm = FakeArm()
     assert run_place(arm, place_perception(), params(), tilted_pick())
