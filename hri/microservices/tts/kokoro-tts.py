@@ -20,10 +20,10 @@ PREROLL_S = 0.3
 PREROLL_LEVEL = 10 ** (-60 / 20)
 VOICE_THRESHOLD = 0.01  # ~-40 dBFS
 # Louder without raising peaks: the ReSpeaker output distorts at a -1 dBFS peak
-# but is clean at -4 dBFS. Tuned by ear on the Orin (+8.7 dB speech RMS).
+# but is clean at -6 dBFS. Tuned by ear on the Orin (+6.8 dB speech RMS).
 COMP_THRESHOLD = 10 ** (-30 / 20)
 COMP_RATIO = 6
-TARGET_PEAK = 10 ** (-4 / 20)
+TARGET_PEAK = 10 ** (-6 / 20)
 
 
 class TTSService(tts_pb2_grpc.TTSServiceServicer):
