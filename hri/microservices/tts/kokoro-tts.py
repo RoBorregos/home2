@@ -18,6 +18,9 @@ PLAYBACK_TIMEOUT_MARGIN = 2.0
 PREROLL_S = 0.3
 PREROLL_LEVEL = 10 ** (-70 / 20)
 VOICE_THRESHOLD = 0.01  # ~-40 dBFS
+# Kokoro peaks near -8 dBFS; loudness comes from here so the sink can stay at
+# 100% (sink volume above 100% is software gain on the ReSpeaker and clips).
+TARGET_PEAK = 10 ** (-1 / 20)
 
 
 class TTSService(tts_pb2_grpc.TTSServiceServicer):
@@ -94,6 +97,8 @@ class TTSService(tts_pb2_grpc.TTSServiceServicer):
                 else:
                     audio_chunk = audio
 
+                audio_chunk = self._normalize(np.asarray(audio_chunk))
+
                 if i == 0:
                     audio_chunk = self._add_preroll(np.asarray(audio_chunk))
 
@@ -116,6 +121,12 @@ class TTSService(tts_pb2_grpc.TTSServiceServicer):
         except Exception as e:
             print(f"Error during kokoro TTS synthesis: {e}")
             return tts_pb2.SynthesizeResponse(success=False, error_message=str(e))
+
+    @staticmethod
+    def _normalize(audio):
+        """Scale a chunk to TARGET_PEAK; near-silent chunks are left alone."""
+        peak = np.abs(audio).max(initial=0.0)
+        return audio * (TARGET_PEAK / peak) if peak > VOICE_THRESHOLD else audio
 
     def _add_preroll(self, audio):
         """Fill Kokoro's leading silence with noise that opens the speaker's gate,
