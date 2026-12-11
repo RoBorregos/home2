@@ -1239,10 +1239,17 @@ def test_bowl_contact_past_the_rim_retracts_grips_and_lifts(strategies, depth):
     strategies["bowl"].attempt(arm, candidate())
     # A planned move could swing the fingers into the bowl.
     assert "move_to_pose" not in arm.calls
-    assert arm.contact_retracts == [(0.005, 20.0)]
-    assert [d for d, _ in arm.descents] == [0.03]
-    assert arm.descents_down == [False]
-    assert arm.calls.count("close_gripper") == 1
+    assert arm.rises == [(0.005, 20.0), (0.03, 20.0)]
+    # Another straight move would switch the xArm mode again, which takes 2.7 s.
+    assert arm.descents == []
+    actions = [c for c in arm.calls if c in ("rise", "close_gripper")]
+    assert actions == ["rise", "close_gripper", "rise"]
+
+
+def test_bowl_moves_fast_to_the_pre_grasp_only(strategies):
+    arm = bowl_result(True, 0.12)
+    strategies["bowl"].attempt(arm, candidate())
+    assert arm.accelerations == [0.5]
 
 
 @pytest.mark.parametrize("contact,depth", [(True, 0.05), (False, 0.06), (False, 0.20)])
@@ -1257,11 +1264,11 @@ def test_bowl_rim_hit_or_no_contact_backs_out_without_gripping(
 
 
 @pytest.mark.parametrize("contact,rises", [(True, True), (True, False), (False, True)])
-def test_contact_retract_happens_before_leaving_velocity_mode(
+def test_contact_callback_runs_before_leaving_velocity_mode(
     profiles, monkeypatch, contact, rises
 ):
     """Switching modes first leaves the fingers pressing for over 2 s."""
-    monkeypatch.setattr(arm_module, "RETRACT_TIMEOUT_MARGIN", 0.05)
+    monkeypatch.setattr(arm_module, "RISE_TIMEOUT_MARGIN", 0.05)
     events, height = [], [0.5]
 
     @contextmanager
@@ -1287,9 +1294,13 @@ def test_contact_retract_happens_before_leaving_velocity_mode(
 
     stuck = contact and not rises
     with pytest.raises(PickHardwareError) if stuck else nullcontext():
-        result = arm.force_guarded_descent(profiles["bowl"].force_guard, 0.005, 20.0)
+        result = arm.force_guarded_descent(
+            profiles["bowl"].force_guard, lambda depth: arm.rise(0.005, 20.0)
+        )
         assert (result.contact, result.descended_m) == (contact, 0.12)
-    assert events == ([-25.0, 20.0, "exit"] if contact else [-25.0, "exit"])
+    moves = {"stuck": [0.0, 20.0], "rose": [0.0, 20.0, 0.0], "none": []}
+    expected = moves["stuck" if stuck else "rose" if contact else "none"]
+    assert events == [-50.0, *expected, "exit"]
 
 
 def test_bowl_stops_the_task_when_it_cannot_back_out(strategies):
@@ -1306,17 +1317,37 @@ def test_only_the_bowl_returns_at_full_speed(profiles):
         assert arm.named_velocities == [velocity]
 
 
-@pytest.mark.parametrize("is_shelf,raised", [(False, 0.01), (True, 0.0)])
-def test_bowl_is_released_higher_on_a_table_only(strategies, is_shelf, raised):
+def test_bowl_is_released_at_its_own_height_on_a_table(strategies):
     bowl = strategies["bowl"].attempt(FakeArm(), candidate())
+    # The second rung, since the fingers would hit the table at the default height.
+    arm = FakeArm(move_to_pose_results=[False, True])
+    assert run_place(
+        arm, place_perception(heatmap_point=make_point(z=0.7)), params(), bowl
+    )
+    heights = [p.pose.position.z for p in arm.poses["move_to_pose"]]
+    assert heights == pytest.approx([0.88, 0.90])
+    assert arm.accelerations == [0.5]
 
-    def height(outcome):
-        pose = place_pipeline._apply_drop_height(
-            FakeArm(), make_pose(z=0.7), params(is_shelf=is_shelf), outcome
-        )
-        return pose.pose.position.z
 
-    assert height(bowl) - height(PickOutcome()) == pytest.approx(raised)
+def test_other_objects_keep_the_table_ladder():
+    arm = FakeArm(move_to_pose_results=[False, True])
+    assert run_place(
+        arm, place_perception(heatmap_point=make_point(z=0.7)), params(), held()
+    )
+    heights = [p.pose.position.z for p in arm.poses["move_to_pose"]]
+    assert heights[1] - heights[0] == pytest.approx(0.05)
+    assert arm.accelerations == []
+
+
+@pytest.mark.parametrize("field", ["place_height", "empty_acceleration"])
+def test_bowl_place_settings_do_not_reach_a_shelf(field):
+    def place(outcome):
+        arm = FakeArm()
+        run_place(arm, place_perception(), params(is_shelf=True), outcome)
+        heights = [p.pose.position.z for p in arm.poses["move_to_pose"]]
+        return heights, arm.accelerations
+
+    assert place(PickOutcome(**{field: 0.5})) == place(PickOutcome())
 
 
 def test_bowl_abort_before_the_descent(strategies):
@@ -1429,6 +1460,8 @@ def test_every_strategy_key_has_a_profile(profiles):
         ("bowl", "force_guard.max_descent", 0.07, "early_contact_descent"),
         ("bowl", "force_guard.max_descent", 0.02, "min_contact_descent"),
         ("bowl", "return_velocity", 1.5, "return_velocity"),
+        ("bowl", "empty_acceleration", 1.5, "empty_acceleration"),
+        ("bowl", "place_height", -0.1, "place_height"),
         ("bowl", "force_guard.timeout", 7.0, "too short"),
         ("flat", "force_guard.jump_trip", 99.0, "hard_ceiling"),
         ("flat", "force_guard.timeout", 2.0, "less than pre_grasp_height"),

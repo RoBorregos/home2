@@ -79,11 +79,15 @@ bowl:
   lift_after_grasp: true
   post_grasp_height: 0.03 # m, straight up before the return
   return_velocity: 1.0 # full speed back to the carry pose
-  place_extra_height: 0.01 # m, release this much higher on a table
+  place_height: 0.18 # m, wrist above the table at release; it grips at 0.16-0.18
+  empty_acceleration: 0.5 # the shelf moves' value
   force_guard:
     max_descent: 0.20 # m; backstop for a missed contact, which fails the attempt
     early_contact_descent: 0.08 # m; contact before 3 cm below the rim hit the bowl
-    min_contact_descent: 0.03 # m; watch from above the rim
+    min_contact_descent: 0.04 # m; watch from above the rim, past the slowdown
+    fast_descent_speed: 50.0 # mm/s, in the air above the rim
+    fast_until: 0.035 # m
+    ramp_distance: 0.010 # m
     descent_speed: 25.0 # mm/s
     timeout: 10.0 # s
     grace_period: 0.3

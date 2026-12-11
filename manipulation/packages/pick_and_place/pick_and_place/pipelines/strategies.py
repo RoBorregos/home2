@@ -9,6 +9,7 @@ bottom of this file; the numbers each one uses come from
 from dataclasses import dataclass
 from typing import Optional
 
+from frida_constants.manipulation_constants import PICK_ACCELERATION
 from geometry_msgs.msg import PoseStamped
 
 from pick_and_place.pipelines.classification import (
@@ -61,7 +62,9 @@ class PickOutcome:
     object_pick_height: float = 0.0
     object_height: float = 0.0
     place_top_down: bool = False
-    place_extra_height: float = 0.0
+    # Profile values the place needs; 0 => the default.
+    place_height: float = 0.0
+    empty_acceleration: float = 0.0
 
 
 class PickStrategy:
@@ -262,21 +265,25 @@ class BowlPick(PickStrategy):
                 if arm.endpoint_self_collides(candidate.pose):
                     raise PickAttemptFailed("grasp pose self-collides with robot")
 
+        # No settle: the gripper finishes opening during the pre-grasp move.
         with arm.phase("open_gripper"):
-            arm.open_gripper()
+            arm.open_gripper(settle_s=0.0)
 
         pre_grasp = offset_z(candidate.pose, profile.pre_grasp_height)
         with arm.phase("approach_pre_grasp"):
             arm.clear_octomap()
-            if not arm.move_to_pregrasp(pre_grasp, profile.pre_grasp_velocity):
+            with arm.acceleration_scaling(
+                profile.empty_acceleration or PICK_ACCELERATION
+            ):
+                reached = arm.move_to_pregrasp(pre_grasp, profile.pre_grasp_velocity)
+            if not reached:
                 raise PickAttemptFailed("pre-grasp unreachable")
 
         with arm.phase("descend"):
             arm.clear_octomap()
             arm.check_abort()
-            # Relieve the pressure so the gripper can close.
             result = arm.force_guarded_descent(
-                guard, profile.post_contact_retract, profile.descent_speed
+                guard, lambda descended: self._grip_and_lift(arm, descended)
             )
 
         depth_mm = result.descended_m * 1000
@@ -289,18 +296,27 @@ class BowlPick(PickStrategy):
                 f"contact after only {depth_mm:.0f} mm, probably the rim"
             )
 
-        with arm.phase("close_gripper"):
-            arm.close_gripper(settle_s=profile.close_settle)
-
-        if profile.lift_after_grasp:
-            with arm.phase("lift"):
-                self._rise(arm, profile.post_grasp_height)
-
         return PickOutcome(
             pick_pose=candidate.pose,
             grasp_score=candidate.score,
-            place_extra_height=profile.place_extra_height,
+            place_height=profile.place_height,
+            empty_acceleration=profile.empty_acceleration,
         )
+
+    def _grip_and_lift(self, arm, descended: float) -> None:
+        """Runs at contact, before the arm leaves velocity mode."""
+        profile = self.profile
+        if profile.post_contact_retract:
+            # Relieve the pressure so the gripper can close.
+            arm.rise(profile.post_contact_retract, profile.descent_speed)
+        if descended < profile.force_guard.early_contact_descent:
+            return
+        with arm.phase("close_gripper"):
+            arm.close_gripper(settle_s=profile.close_settle)
+        if profile.lift_after_grasp:
+            with arm.phase("lift"):
+                arm.check_abort()
+                arm.rise(profile.post_grasp_height, profile.descent_speed)
 
     def _back_out(self, arm, distance: float) -> None:
         """Leave the bowl the way the fingers came in."""

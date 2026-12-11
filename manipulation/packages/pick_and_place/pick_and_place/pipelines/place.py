@@ -43,6 +43,8 @@ GRASP_FRAME_YAW_FROM_EEF = -np.pi / 4
 # compartment ceiling is close.
 SHELF_LADDER = (3, 0.02)
 TABLE_LADDER = (8, 0.05)
+# When the pick sets the release height, a coarse step would drop the object.
+PLACE_HEIGHT_LADDER = (10, 0.02)
 
 # Fallback drop height when the pick reported no object height.
 DEFAULT_SHELF_DROP = 0.15
@@ -103,7 +105,13 @@ def execute(
         shelf_quat = _shelf_place_quat(arm, pick_outcome)
 
     reached = _reach_place_pose(
-        arm, place_pose, place_params.is_shelf, bounds, shelf_quat, straight_in
+        arm,
+        place_pose,
+        place_params.is_shelf,
+        bounds,
+        shelf_quat,
+        straight_in,
+        PLACE_HEIGHT_LADDER if pick_outcome.place_height else TABLE_LADDER,
     )
 
     if reached:
@@ -118,7 +126,7 @@ def execute(
                 # Keep the octomap on a shelf: it holds the compartment walls.
                 if attempt > 0 and not place_params.is_shelf:
                     arm.clear_octomap()
-                if arm.move_to_named_position("table_stare", velocity=FAST_VELOCITY):
+                if _return_to_stare(arm, place_params.is_shelf, reached, pick_outcome):
                     log.info("Returned to position successfully")
                     returned = True
                     break
@@ -134,6 +142,14 @@ def execute(
         arm.remove_all_collision_objects(attached=True)
         return False
     return reached
+
+
+def _return_to_stare(arm, is_shelf: bool, released: bool, pick_outcome) -> bool:
+    acceleration = pick_outcome.empty_acceleration
+    if is_shelf or not released or not acceleration:
+        return arm.move_to_named_position("table_stare", velocity=FAST_VELOCITY)
+    with arm.acceleration_scaling(acceleration):
+        return arm.move_to_named_position("table_stare", velocity=FAST_VELOCITY)
 
 
 # ======================================================================
@@ -184,6 +200,7 @@ def _reach_place_pose(
     bounds: Optional[tuple] = None,
     shelf_quat=AIM_STRAIGHT_FRONT_QUAT,
     straight_in: bool = False,
+    table_ladder=TABLE_LADDER,
 ) -> bool:
     """Try a ladder of increasing heights until one is reachable.
 
@@ -191,7 +208,10 @@ def _reach_place_pose(
     the wrist wound and the following table_stare then aborted.
     """
     log = arm.logger
-    count, step = SHELF_LADDER if is_shelf else TABLE_LADDER
+    if is_shelf:
+        count, step = SHELF_LADDER
+    else:
+        count, step = table_ladder
     target_link = EEF_LINK_NAME if is_shelf else GRASP_LINK_FRAME
 
     def reach(pose, straight=False):
@@ -555,7 +575,8 @@ def _apply_drop_height(
         if pick_outcome.place_top_down and not place_params.is_shelf:
             orientation_source = set_quaternion(PoseStamped(), TOP_DOWN_QUAT)
 
-    drop += pick_outcome.place_extra_height
+    if pick_outcome.place_height:
+        drop = pick_outcome.place_height
 
     # On a shelf the compartment ceiling, not the object, sets the clearance.
     pose.pose.position.z += 0.1 if place_params.is_shelf else drop

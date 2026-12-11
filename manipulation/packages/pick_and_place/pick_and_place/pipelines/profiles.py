@@ -200,8 +200,10 @@ class PickProfile:
     post_contact_retract: float = 0.0
     # Velocity scaling of the return to the carry pose. 0 => FAST_VELOCITY.
     return_velocity: float = 0.0
-    # m; added to the release height of a table place.
-    place_extra_height: float = 0.0
+    # m; the wrist releases this far above a table. 0 => from the pick.
+    place_height: float = 0.0
+    # Acceleration scaling of the planned moves with the gripper empty. 0 => default.
+    empty_acceleration: float = 0.0
     force_guard: Optional[ForceGuardProfile] = None
     fallback_to_gpd: bool = False
     shelf: Optional[ShelfProfile] = None
@@ -243,15 +245,13 @@ class PickProfile:
                 f"got {self.post_contact_retract}"
             )
 
-        if not 0.0 <= self.return_velocity <= 1.0:
+        for key in ("return_velocity", "empty_acceleration"):
+            value = getattr(self, key)
+            if not 0.0 <= value <= 1.0:
+                raise ProfileError(f"{self.name}.{key} must be in [0, 1], got {value}")
+        if self.place_height < 0.0:
             raise ProfileError(
-                f"{self.name}.return_velocity must be in [0, 1], "
-                f"got {self.return_velocity}"
-            )
-        if self.place_extra_height < 0.0:
-            raise ProfileError(
-                f"{self.name}.place_extra_height must be >= 0, "
-                f"got {self.place_extra_height}"
+                f"{self.name}.place_height must be >= 0, got {self.place_height}"
             )
 
         if self.strategy in (STRATEGY_FIXED_DISTANCE, STRATEGY_CARTESIAN):
