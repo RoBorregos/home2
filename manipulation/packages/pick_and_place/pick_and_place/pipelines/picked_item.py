@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+from typing import Optional
 
 import numpy as np
 from geometry_msgs.msg import PoseStamped
@@ -14,6 +15,7 @@ from pick_and_place.pipelines.pick import (
     Perceived,
     _cloud_points,
     _fitted_height,
+    _top_down_pick_height,
 )
 from pick_and_place.robot.geometry import offset_along_approach, set_quaternion
 
@@ -24,6 +26,35 @@ def save(path: str, arm, outcome, log) -> None:
     """Replace the item file with the outcome's record; an empty path skips it."""
     if path:
         _write(path, record(arm, outcome, log), log)
+
+
+def load(path: str) -> dict:
+    """The item file's record; {} without a path, a file or a JSON object."""
+    try:
+        item = json.loads(Path(path).read_text()) if path else {}
+    except (OSError, ValueError):
+        return {}
+    return item if isinstance(item, dict) else {}
+
+
+def drop_height(item: dict) -> Optional[float]:
+    """The EE's height above the item's bottom where the gripper closed; None without the numbers."""
+    try:
+        grasp, height = item["grasp"], item["height"]
+        if grasp["place_top_down"] and height != MISSING:
+            return _top_down_pick_height(height, margin=0.0)
+        shift = [0.0, 0.0, grasp["alternative_shift"]]
+        in_gripper = grasp["object_in_gripper"]["position"]
+        numbers = [height, *grasp["tip_position"], *grasp["ee_position"], *in_gripper]
+        if MISSING in numbers + grasp["tip_orientation"]:
+            return None
+        # The item's center in the grasp frame: its gripper pose from the shifted tip
+        tip = R.from_quat(grasp["tip_orientation"])
+        center_z = grasp["tip_position"][2] + tip.apply(np.add(shift, in_gripper))[2]
+        drop = grasp["ee_position"][2] - (center_z - height / 2)
+    except (KeyError, TypeError, ValueError):
+        return None
+    return drop if drop > 0 else None
 
 
 def record(arm, outcome, log) -> dict:
@@ -123,7 +154,8 @@ def executed_grasp(arm, outcome, item: dict) -> dict:
     """The grasp the gripper closed on, its EE pose, place inputs and the item in the gripper."""
     perceived, grasp_set = outcome.perceived[-1], outcome.grasp_set
     index = outcome.grasp_index
-    tip, ee = grasp_set.poses[index], outcome.pick_pose
+    tip = grasp_set.poses[index]
+    ee = outcome.closed_pose if outcome.closed_pose is not None else outcome.pick_pose
     scores = grasp_set.scores
     shift = outcome.grasp_shift
     return {

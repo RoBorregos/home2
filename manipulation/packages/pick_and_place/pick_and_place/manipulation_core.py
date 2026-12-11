@@ -396,6 +396,7 @@ class ManipulationCore(Node):
             if not faced:
                 self.get_logger().error(f"Could not face shelf level {level}")
                 return False
+        item_file = self.get_parameter("picked_item_file").value
         with self._shelf_motion(is_shelf):
             success = place_pipeline.execute(
                 self.arm,
@@ -405,6 +406,7 @@ class ManipulationCore(Node):
                 straight_in=is_shelf
                 and self.get_parameter("shelf_place_straight").value,
                 shelf=shelf,
+                item_drop=picked_item.drop_height(picked_item.load(item_file)),
             )
         if success:
             self.arm.remove_all_collision_objects(attached=True)

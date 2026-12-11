@@ -668,9 +668,11 @@ def _fitted_heights(fitted, grasp_pose) -> Tuple[float, float]:
     return grasp_pose.pose.position.z - bottom + SAFETY_HEIGHT_GEOMETRIC, height
 
 
-def _top_down_pick_height(object_height: float) -> float:
+def _top_down_pick_height(
+    object_height: float, margin: float = SAFETY_HEIGHT_GEOMETRIC
+) -> float:
     """The pick height of the top-down grasp, which a tilted pick places with."""
-    return object_height - TOP_GRASP_DEPTH + GRIPPER_REACH + SAFETY_HEIGHT_GEOMETRIC
+    return object_height - TOP_GRASP_DEPTH + GRIPPER_REACH + margin
 
 
 # ======================================================================

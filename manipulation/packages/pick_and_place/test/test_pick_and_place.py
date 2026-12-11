@@ -449,7 +449,8 @@ def test_a_shape_pick_adds_the_fitted_object_and_retries_the_next_candidate(stra
     )
 
 
-def test_a_shape_pick_records_the_fitted_cylinder(strategies):
+def fitted_cylinder():
+    """A 20 cm tall, 4 cm radius cylinder standing on z 0.05, as the generator fits it."""
     fitted = FakeGenerateGraspsResponse(make_pose(z=0.3), object_type="cylinder")
     fitted.grasp_class = "cylindrical"
     fitted.object.pose.header.frame_id = "base_link"
@@ -457,10 +458,17 @@ def test_a_shape_pick_records_the_fitted_cylinder(strategies):
     fitted.object.pose.pose.orientation.w = 1.0
     fitted.object.dimensions.x = fitted.object.dimensions.y = 0.04
     fitted.object.dimensions.z = 0.20
+    return fitted
+
+
+def test_a_shape_pick_records_the_fitted_cylinder(strategies):
     arm = FakeArm()
 
     success, outcome = run_pick(
-        arm, FakePerception(generated_grasps=fitted), strategies, object_name="pringles"
+        arm,
+        FakePerception(generated_grasps=fitted_cylinder()),
+        strategies,
+        object_name="pringles",
     )
 
     item = picked_item.record(arm, outcome, arm.logger)
@@ -471,6 +479,11 @@ def test_a_shape_pick_records_the_fitted_cylinder(strategies):
     assert item["radius"] == pytest.approx(0.04)
     assert item["width"] == pytest.approx(0.08)
     assert item["center"] == pytest.approx([0.0, 0.0, 0.15])
+    # the place drop: the pick's own fitted height, without its margin
+    expected = outcome.object_pick_height - SAFETY_HEIGHT_GEOMETRIC
+    assert picked_item.drop_height(json.loads(json.dumps(item))) == pytest.approx(
+        expected
+    )
 
 
 def test_a_shape_pick_records_the_sampled_grasp_it_closed_on(strategies):
@@ -532,6 +545,9 @@ def test_a_gpd_pick_records_its_cluster_box_and_the_gpd_grasp(strategies):
     # cluster middle z 0.35 from tips one step short of z 0.42
     in_gripper = grasp["object_in_gripper"]["position"]
     assert in_gripper[2] == pytest.approx(0.35 - (0.42 + step), abs=1e-6)
+    assert picked_item.drop_height(item) == pytest.approx(
+        grasp["ee_position"][2] - 0.30, abs=1e-6
+    )
 
 
 @pytest.mark.parametrize("name, strategy_key", [("fork", "flat"), ("basket", "rim")])
@@ -552,6 +568,26 @@ def test_a_shapeless_pick_records_missing_sizes_and_the_generator_grasp(
     flat = strategies[PICK_STRATEGY_FLAT].profile
     expected = flat.post_contact_retract if strategy_key == "flat" else missing
     assert grasp["object_pick_height"] == pytest.approx(expected)
+    assert picked_item.drop_height(item) is None
+
+
+def test_a_rim_pick_records_where_its_descent_closed(strategies):
+    arm = FakeArm()
+
+    success, outcome = run_pick(
+        arm, flat_perception(), strategies, object_name="basket"
+    )
+
+    ee = picked_item.record(arm, outcome, arm.logger)["grasp"]["ee_position"]
+    tweak = strategies[
+        "rim"
+    ].profile.grasp_z_tweak  # the descent ends this far off the pose
+    assert success and ee[2] == pytest.approx(outcome.pick_pose.pose.position.z + tweak)
+
+
+@pytest.mark.parametrize("item", [{}, {"height": 0.1}, {"height": 0.1, "grasp": "x"}])
+def test_no_drop_height_without_the_item_numbers(item):
+    assert picked_item.drop_height(item) is None
 
 
 def test_a_rim_pick_records_the_generator_measurements_as_its_item(strategies):
@@ -616,6 +652,10 @@ def test_a_shelf_pick_records_the_frontal_grasp_with_the_cluster_in_its_frame(
     # base_link cluster moved into the grasp frame
     assert arm.calls.count("to_frame:link_base") == lookups + 1
     assert picked_item.MISSING not in grasp["object_in_gripper"]["position"]
+    bottom = item["center"][2] - item["height"] / 2  # the fake TF is identity
+    assert picked_item.drop_height(item) == pytest.approx(
+        grasp["ee_position"][2] - bottom
+    )
 
 
 def test_a_pick_request_wipes_the_last_item_before_picking(core, monkeypatch, tmp_path):
@@ -972,6 +1012,24 @@ def tilted_pick(height=0.15):
     pose.pose.orientation.y = np.sin(np.radians(67.5))
     pose.pose.orientation.w = np.cos(np.radians(67.5))
     return PickOutcome(pick_pose=pose, object_pick_height=height, place_top_down=True)
+
+
+@pytest.mark.parametrize("item_drop", [0.2, None])
+def test_a_table_place_drops_from_the_item_file_height_or_the_default(item_drop):
+    arm = FakeArm()
+    outcome = PickOutcome(pick_pose=make_pose(z=0.5))  # no pick height of its own
+    place_pipeline.execute(
+        arm, place_perception(), params(), outcome, item_drop=item_drop
+    )
+    pose = arm.poses["move_to_pose"][-1]
+    if item_drop is None:
+        assert pose.pose.position.z == pytest.approx(
+            0.70 + place_pipeline.DEFAULT_TABLE_DROP
+        )
+        assert approach_axis(pose) == pytest.approx([0.0, 0.0, -1.0], abs=1e-6)
+    else:
+        assert pose.pose.position.z == pytest.approx(0.70 + 0.2 + 0.01)
+        assert pose.pose.orientation == outcome.pick_pose.pose.orientation
 
 
 def test_tilted_cylinder_is_placed_top_down_at_the_pick_height():
@@ -1389,10 +1447,13 @@ def test_a_place_on_a_shelf_level_faces_it_and_places_on_its_board(core, monkeyp
     )
     monkeypatch.setattr(
         "pick_and_place.pipelines.place.execute",
-        lambda arm, perception, params, outcome, straight_in, shelf: seen.update(
-            params=params, shelf=shelf
-        )
-        or True,
+        lambda arm,
+        perception,
+        params,
+        outcome,
+        straight_in,
+        shelf,
+        item_drop: seen.update(params=params, shelf=shelf) or True,
     )
     core._shelf = make_shelf(levels=((0.39, 0.02), (0.68, 0.02)))
     place = _Request(ManipulationTask.PLACE)
@@ -1403,6 +1464,28 @@ def test_a_place_on_a_shelf_level_faces_it_and_places_on_its_board(core, monkeyp
     assert seen["params"].table_height == pytest.approx(0.68)
     assert seen["shelf"] is core._shelf
     assert place.place_params.table_height == 0.0  # the goal itself is untouched
+
+
+def test_a_place_drops_from_the_item_file_until_the_pick_is_forgotten(
+    core, strategies, monkeypatch, tmp_path
+):
+    core.parameters["picked_item_file"] = str(tmp_path / "picked_item.json")
+    drops = []
+    monkeypatch.setattr(
+        "pick_and_place.pipelines.place.execute",
+        lambda *a, **k: drops.append(k["item_drop"]) or True,
+    )
+    perception = FakePerception(generated_grasps=fitted_cylinder())
+    _, core._last_pick = run_pick(
+        FakeArm(), perception, strategies, object_name="pringles"
+    )
+    expected = core._last_pick.object_pick_height - SAFETY_HEIGHT_GEOMETRIC
+
+    core._run_place(_Request(ManipulationTask.PLACE))
+    core._forget_pick_cb(Trigger.Request(), Trigger.Response())  # a deus pick
+    core._run_place(_Request(ManipulationTask.PLACE))
+
+    assert drops[0] == pytest.approx(expected) and drops[1] is None
 
 
 def test_a_place_on_a_level_the_scan_does_not_have_fails(core, monkeypatch):

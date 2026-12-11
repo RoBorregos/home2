@@ -56,6 +56,7 @@ class PickOutcome:
     """
 
     pick_pose: Optional[PoseStamped] = None
+    closed_pose: Optional[PoseStamped] = None  # EE where the gripper closed
     grasp_score: float = 0.0
     object_name: str = ""
     object_pick_height: float = 0.0
@@ -130,7 +131,11 @@ class FixedDistanceDescentPick(PickStrategy):
             arm.close_gripper(settle_s=profile.close_settle)
 
         # No lift: the pick pipeline chooses the return pose.
-        return PickOutcome(pick_pose=candidate.pose, grasp_score=candidate.score)
+        return PickOutcome(
+            pick_pose=candidate.pose,
+            closed_pose=offset_z(pre_grasp, -descent),
+            grasp_score=candidate.score,
+        )
 
 
 class CartesianApproachPick(PickStrategy):
@@ -182,7 +187,11 @@ class CartesianApproachPick(PickStrategy):
                     offset_z(candidate.pose, profile.post_grasp_height), velocity=0.6
                 )
 
-        return PickOutcome(pick_pose=candidate.pose, grasp_score=candidate.score)
+        return PickOutcome(
+            pick_pose=candidate.pose,
+            closed_pose=offset_along_approach(pre_grasp, distance),
+            grasp_score=candidate.score,
+        )
 
 
 class ForceGuardedDescentPick(PickStrategy):
@@ -236,6 +245,7 @@ class ForceGuardedDescentPick(PickStrategy):
         # moved it up, so place knows how high to release above the surface.
         return PickOutcome(
             pick_pose=candidate.pose,
+            closed_pose=retract_pose,
             grasp_score=candidate.score,
             object_pick_height=profile.post_contact_retract,
         )
