@@ -89,6 +89,10 @@ class TTSService(tts_pb2_grpc.TTSServiceServicer):
                 else:
                     audio_chunk = audio
 
+                # Test: drop Kokoro's leading silence (below ~-40 dBFS)
+                if i == 0:
+                    audio_chunk = audio_chunk[np.argmax(np.abs(audio_chunk) > 0.01) :]
+
                 # Add to complete audio collection
                 all_audio.append(audio_chunk)
 
