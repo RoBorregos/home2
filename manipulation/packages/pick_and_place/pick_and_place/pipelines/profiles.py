@@ -58,6 +58,10 @@ class ForceGuardProfile:
     fast_until: float = 0.0
     # m; distance before fast_until over which speed ramps down smoothly.
     ramp_distance: float = 0.0
+    # m; stop here, measured on the TCP, even without contact. 0 => no limit.
+    max_descent: float = 0.0
+    # m; contact shallower than this hit the object instead of passing it.
+    early_contact_descent: float = 0.0
 
     def validate(self, profile_name: str) -> None:
         _require_positive(
@@ -90,6 +94,27 @@ class ForceGuardProfile:
                 f"({self.ramp_distance}) must not exceed fast_until"
             )
         _require_positive(self.timeout, f"{profile_name}.force_guard.timeout")
+        if self.max_descent < 0.0 or self.early_contact_descent < 0.0:
+            raise ProfileError(
+                f"{profile_name}.force_guard.max_descent and early_contact_descent "
+                "must be >= 0"
+            )
+        if self.max_descent:
+            if not self.min_contact_descent < self.max_descent:
+                raise ProfileError(
+                    f"{profile_name}.force_guard.max_descent ({self.max_descent}) must "
+                    "be deeper than min_contact_descent, or contact is never watched"
+                )
+            if not self.early_contact_descent < self.max_descent:
+                raise ProfileError(
+                    f"{profile_name}.force_guard.max_descent ({self.max_descent}) must "
+                    "be deeper than early_contact_descent"
+                )
+            if self.timeout * self.descent_speed / 1000.0 < self.max_descent:
+                raise ProfileError(
+                    f"{profile_name}.force_guard.timeout ({self.timeout} s) is too "
+                    f"short to reach max_descent ({self.max_descent} m)"
+                )
         _require_positive(self.jump_window, f"{profile_name}.force_guard.jump_window")
         _require_positive(self.jump_trip, f"{profile_name}.force_guard.jump_trip")
         _require_positive(self.hard_ceiling, f"{profile_name}.force_guard.hard_ceiling")

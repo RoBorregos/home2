@@ -185,26 +185,25 @@ send it to `gpd` instead.
 |---|---|---|---|
 | `flat` | fork, knife, spoon, cutlery, plate, red_plate, toothpaste, sponge, dishwasher_tab | `ForceGuardedDescentPick` | Descends until joint effort jumps. A fixed descent onto a 3 mm object either stops short or drives into the table. |
 | `rim` | basket, laundry_basket | `FixedDistanceDescentPick` | Straddles the rim; fingers close around the wall. |
-| `bowl` | bowl | `FixedDistanceDescentPick` | Same motion, much shorter descent. |
+| `bowl` | bowl | `BowlPick` | Straddles the rim down to `force_guard.max_descent`. Contact before `early_contact_descent` hit the rim and fails the attempt; contact after it grips there. Then lifts straight up. |
 | `peak` | clothes | `FixedDistanceDescentPick` | Descends onto the highest content in a cavity. |
 | `geometric` | any other name: cans, boxes, fruit | `CartesianApproachPick` | Backs off along the generator's approach axis, drives straight in under cartesian velocity, closes, then attaches the fitted shape and reports object heights to `place`. Falls back to `gpd` when it fails. |
 | `shelf` | any shelf pick | `CartesianApproachPick` | Frontal grasps from the cluster inside the compartment (`geometric_grasps.shelf_frontal_grasps`), straight in, then two straight MoveIt paths out. Falls back to `gpd`. See [`SHELF.md`](SHELF.md). |
 | `gpd` | no name, pour picks, the geometric and shelf fallback | `DirectGraspPick` | Plans straight to a GPD grasp. Attaches the object in the planning scene and reports object heights to `place`. |
 
-Rim, bowl and peak are one algorithm with three parameter sets. The descent distance is always
+Rim and peak are one algorithm with two parameter sets. The descent distance is always
 `pre_grasp_height - grasp_z_tweak`:
 
 | | pre_grasp_height | grasp_z_tweak | descent |
 |---|---|---|---|
 | rim | 0.10 | −0.05 | **0.15 m** |
-| bowl | 0.10 | 0.02 | **0.08 m** |
 | peak | 0.15 | 0.00 | **0.15 m** |
 
 ## Configuration
 
 Every tuned number lives in [`config/pick_profiles.yaml`](config/pick_profiles.yaml) — pre-grasp
-heights, descent distances and speeds, gripper settle times, and the flat strategy's contact-force
-thresholds. Retuning is a YAML edit, not a code change.
+heights, descent distances and speeds, gripper settle times, and the flat and bowl strategies'
+contact-force thresholds. Retuning is a YAML edit, not a code change.
 
 Profiles are loaded and **validated at startup**, so a bad value fails at launch rather than
 mid-descent with the arm in cartesian-velocity mode. Validation catches unknown and missing keys,

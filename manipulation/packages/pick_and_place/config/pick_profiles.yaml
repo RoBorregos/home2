@@ -65,15 +65,37 @@ rim:
   descent_speed: 20.0 # mm/s
   validate_endpoint: true
 
-# Bowls: the same rim straddle with a much shorter descent.
+# Bowls: straddle the rim down to a set depth; contact is only a safety stop, because
+# the inner finger meets the inside of the bowl before the outer one meets the table.
+# Depths are from the pre-grasp, where the fingertips are ~5 cm above the rim. Tuned
+# for a rim 8.5 cm above the table: fingertips at (0.135 - depth) m above the table.
 bowl:
   <<: *defaults
-  strategy: fixed_distance
+  strategy: force_guarded
   tip_offset_param: bowl_tip_offset
   pre_grasp_height: 0.10
-  grasp_z_tweak: 0.02 # -> derived descent 0.08 m, fingers ~3 cm below the rim top
-  descent_speed: 20.0
+  descent_speed: 20.0 # mm/s, the straight rises
   validate_endpoint: true
+  post_contact_retract: 0.005
+  lift_after_grasp: true
+  post_grasp_height: 0.10
+  force_guard:
+    max_descent: 0.10 # m, the grip depth: fingertips 3.5 cm above the table. Not past 0.115
+    early_contact_descent: 0.08 # m; contact before 3 cm below the rim hit the bowl
+    min_contact_descent: 0.03 # m; watch from above the rim
+    descent_speed: 12.0 # mm/s
+    fast_descent_speed: 40.0 # mm/s, used until fast_until
+    fast_until: 0.03
+    ramp_distance: 0.01
+    timeout: 11.0 # s
+    grace_period: 0.3
+    contact_settle: 1.0
+    # Contact thresholds of the flat pick.
+    ignore_joints: [0, 1, 5]
+    jump_window: 0.3
+    jump_trip: 2.5
+    jump_sustain: 3
+    hard_ceiling: 15.0
 
 # Clothes: descend onto the highest content inside a cavity.
 peak:

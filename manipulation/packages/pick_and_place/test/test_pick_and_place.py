@@ -10,6 +10,7 @@ working robot.
 
 import asyncio
 import copy
+import dataclasses
 import inspect
 import numpy as np
 import threading
@@ -1223,6 +1224,113 @@ def test_a_raising_pour_does_not_leave_a_stale_outcome_behind(core, monkeypatch)
 
 
 # ============================================================================
+# bowl
+# ============================================================================
+
+
+def bowl_result(contact, depth):
+    return FakeArm(contact_results=[ContactResult(contact, depth)])
+
+
+def test_bowl_grips_at_the_depth_limit_and_lifts_straight_up(strategies):
+    arm = bowl_result(False, 0.10)
+    strategies["bowl"].attempt(arm, candidate())
+    assert arm.descents == [(0.10, 20.0)] and arm.descents_down == [False]
+    assert arm.calls.index("close_gripper") < arm.calls.index("fixed_distance_descent")
+    # A planned move could swing the fingers into the bowl.
+    assert "move_to_pose" not in arm.calls
+
+
+def test_bowl_contact_past_the_rim_retracts_then_grips(strategies):
+    arm = bowl_result(True, 0.09)
+    strategies["bowl"].attempt(arm, candidate())
+    assert [d for d, _ in arm.descents] == [0.005, 0.10]
+    assert arm.descents_down == [False, False]
+    assert arm.calls.count("close_gripper") == 1
+
+
+@pytest.mark.parametrize("contact,depth", [(True, 0.05), (False, 0.06)])
+def test_bowl_rim_hit_or_stall_backs_out_without_gripping(strategies, contact, depth):
+    arm = bowl_result(contact, depth)
+    with pytest.raises(PickAttemptFailed):
+        strategies["bowl"].attempt(arm, candidate())
+    assert [d for d, _ in arm.descents] == [depth] and arm.descents_down == [False]
+    assert "close_gripper" not in arm.calls
+
+
+def test_bowl_stops_the_task_when_it_cannot_back_out(strategies):
+    """The next candidate would be planned with the fingers around the rim."""
+    arm = FakeArm(contact_results=[ContactResult(True, 0.05)], descent_results=[False])
+    with pytest.raises(PickHardwareError):
+        strategies["bowl"].attempt(arm, candidate())
+
+
+def test_bowl_abort_before_the_descent(strategies):
+    arm = FakeArm(abort_after=0)
+    with pytest.raises(PickAborted):
+        strategies["bowl"].attempt(arm, candidate())
+    assert "force_guarded_descent" not in arm.calls
+
+
+def test_bowl_without_a_depth_limit_fails_at_launch(tmp_path):
+    with pytest.raises(ProfileError, match="max_descent"):
+        build_strategies(_load_with(tmp_path, "bowl", "force_guard.max_descent", 0.0))
+
+
+class _Descending:
+    """Just enough RobotArm to run the contact loop: the TCP drops 1 mm a read."""
+
+    tcp = 0.5
+    _estop = False
+
+    def __init__(self, contact_below=None):
+        self._log = FakeLogger()
+        self._contact_below = contact_below
+
+    def tcp_xyz(self):
+        self.tcp -= 0.001
+        return np.array([0.4, 0.0, self.tcp])
+
+    @property
+    def _latest_joint_state(self):
+        hit = self._contact_below is not None and self.tcp < self._contact_below
+        return SimpleNamespace(effort=[0.0, 0.0, 9.0 if hit else 0.0, 0.0, 0.0, 0.0])
+
+    def _send_cartesian_velocity(self, *args):
+        pass
+
+
+def _descend(profiles, arm, key="bowl"):
+    guard = dataclasses.replace(profiles[key].force_guard, contact_settle=0.0)
+    return RobotArm._monitor_for_contact(arm, guard, np.zeros(6), "test", 0.5)
+
+
+def test_depth_limit_stops_the_descent_on_the_measured_depth(profiles):
+    contact, depth = _descend(profiles, _Descending())
+    assert not contact
+    assert depth == pytest.approx(0.10, abs=0.002)
+
+
+def test_contact_stops_the_descent_before_the_depth_limit(profiles):
+    contact, depth = _descend(profiles, _Descending(contact_below=0.45))
+    assert contact
+    assert 0.05 <= depth < 0.06
+
+
+def test_estop_stops_a_depth_limited_descent(profiles):
+    arm = _Descending()
+    arm._estop = True
+    with pytest.raises(PickAborted):
+        _descend(profiles, arm)
+
+
+def test_flat_keeps_descending_until_contact(profiles):
+    """The bowl's depth limit must not leak into the utensils."""
+    guard = profiles["flat"].force_guard
+    assert guard.max_descent == 0.0 and guard.early_contact_descent == 0.0
+
+
+# ============================================================================
 # profiles
 # ============================================================================
 
@@ -1263,7 +1371,10 @@ def test_every_strategy_key_has_a_profile(profiles):
 @pytest.mark.parametrize(
     "profile,field,value,fragment",
     [
-        ("bowl", "grasp_z_tweak", 0.5, "must be positive"),
+        ("rim", "grasp_z_tweak", 0.5, "must be positive"),
+        ("bowl", "force_guard.max_descent", 0.07, "early_contact_descent"),
+        ("bowl", "force_guard.max_descent", 0.02, "min_contact_descent"),
+        ("bowl", "force_guard.timeout", 8.0, "too short"),
         ("flat", "force_guard.jump_trip", 99.0, "hard_ceiling"),
         ("flat", "force_guard.timeout", 2.0, "less than pre_grasp_height"),
         ("gpd", "num_alternatives", 0, "num_alternatives"),
@@ -1315,7 +1426,7 @@ def test_bowl_wins_over_rim():
     """BOWL_NAME is a member of RIM_NAMES, so ordering decides the outcome.
 
     If rim were tested first, every bowl would get the rim profile and descend
-    0.15 m instead of 0.08 m -- straight through the bowl.
+    0.15 m without watching for contact -- straight through the bowl.
     """
     assert BOWL_NAME in RIM_NAMES
     assert resolve_pick_strategy(BOWL_NAME) == PICK_STRATEGY_BOWL

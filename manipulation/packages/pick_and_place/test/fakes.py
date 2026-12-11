@@ -106,6 +106,7 @@ class FakeArm:
             "endpoint_self_collides": [],
         }
         self.descents: List[tuple] = []
+        self.descents_down: List[bool] = []
         self.approaches: List[tuple] = []
         self.move_kwargs: List[dict] = []
         self.close_settles: List[float] = []
@@ -197,6 +198,7 @@ class FakeArm:
     def fixed_distance_descent(self, distance_m, speed_mm_s, descend=True):
         self.calls.append("fixed_distance_descent")
         self.descents.append((distance_m, speed_mm_s))
+        self.descents_down.append(descend)
         return self._next(self._descent_results, True)
 
     def cartesian_approach(
