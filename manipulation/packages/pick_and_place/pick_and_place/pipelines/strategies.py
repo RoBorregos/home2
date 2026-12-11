@@ -6,7 +6,7 @@ bottom of this file; the numbers each one uses come from
 ``config/pick_profiles.yaml``.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Optional
 
 from geometry_msgs.msg import PoseStamped
@@ -56,11 +56,22 @@ class PickOutcome:
     """
 
     pick_pose: Optional[PoseStamped] = None
+    closed_pose: Optional[PoseStamped] = None  # EE where the gripper closed
     grasp_score: float = 0.0
     object_name: str = ""
     object_pick_height: float = 0.0
     object_height: float = 0.0
+    grasp_index: int = 0  # the grasp set pose the strategy closed on
+    grasp_alternative: int = 0  # and which of its tip offset steps
+    grasp_shift: float = 0.0  # that step's extra tip offset, m
+    grasp_set: Optional[object] = None  # pick.GraspSet the pose came from
+    strategy: str = ""  # the strategy key that closed
+    perceived: list = field(default_factory=list)  # each attempt's pick.Perceived
     place_top_down: bool = False
+    place_height: float = 0.0
+    place_height_tolerance: float = 0.0
+    release_z: Optional[float] = None  # wrist z in base_link
+    empty_acceleration: float = 0.0
 
 
 class PickStrategy:
@@ -124,7 +135,11 @@ class FixedDistanceDescentPick(PickStrategy):
             arm.close_gripper(settle_s=profile.close_settle)
 
         # No lift: the pick pipeline chooses the return pose.
-        return PickOutcome(pick_pose=candidate.pose, grasp_score=candidate.score)
+        return PickOutcome(
+            pick_pose=candidate.pose,
+            closed_pose=offset_z(pre_grasp, -descent),
+            grasp_score=candidate.score,
+        )
 
 
 class CartesianApproachPick(PickStrategy):
@@ -176,7 +191,11 @@ class CartesianApproachPick(PickStrategy):
                     offset_z(candidate.pose, profile.post_grasp_height), velocity=0.6
                 )
 
-        return PickOutcome(pick_pose=candidate.pose, grasp_score=candidate.score)
+        return PickOutcome(
+            pick_pose=candidate.pose,
+            closed_pose=offset_along_approach(pre_grasp, distance),
+            grasp_score=candidate.score,
+        )
 
 
 class ForceGuardedDescentPick(PickStrategy):
@@ -230,6 +249,7 @@ class ForceGuardedDescentPick(PickStrategy):
         # moved it up, so place knows how high to release above the surface.
         return PickOutcome(
             pick_pose=candidate.pose,
+            closed_pose=retract_pose,
             grasp_score=candidate.score,
             object_pick_height=profile.post_contact_retract,
         )

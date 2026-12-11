@@ -47,6 +47,7 @@ TABLE_LADDER = (8, 0.05)
 # Fallback drop height when the pick reported no object height.
 DEFAULT_SHELF_DROP = 0.15
 DEFAULT_TABLE_DROP = 0.10
+PLACE_DROP_MARGIN = 0.02  # above a known drop height, covers perception error
 
 # The motion planner's own defaults. Pick's tighter ones make every rung of the
 # ladder harder to plan.
@@ -71,6 +72,7 @@ def execute(
     pick_outcome: PickOutcome,
     straight_in: bool = False,
     shelf=None,
+    item_drop: Optional[float] = None,
 ) -> bool:
     """Place the held object; a shelf place needs ``shelf``, the ShelfScan. True on success."""
     log = arm.logger
@@ -82,7 +84,9 @@ def execute(
             arm.move_to_named_position("table_stare", velocity=0.3)
 
     with arm.phase("choose_pose"):
-        place_pose = _choose_place_pose(arm, perception, place_params, pick_outcome)
+        place_pose = _choose_place_pose(
+            arm, perception, place_params, pick_outcome, item_drop
+        )
     if place_pose is None:
         log.error("Could not determine a place pose")
         return False
@@ -293,7 +297,7 @@ def _offset_along_local_z(pose: PoseStamped, distance: float) -> PoseStamped:
 
 
 def _choose_place_pose(
-    arm, perception, place_params, pick_outcome: PickOutcome
+    arm, perception, place_params, pick_outcome: PickOutcome, item_drop=None
 ) -> Optional[PoseStamped]:
     """Decide where the object goes, then lift it clear of the surface."""
     if place_params.is_trash:
@@ -306,7 +310,7 @@ def _choose_place_pose(
 
     if pose is None:
         return None
-    return _apply_drop_height(arm, pose, place_params, pick_outcome)
+    return _apply_drop_height(arm, pose, place_params, pick_outcome, item_drop)
 
 
 def _forced_pose(arm, place_params, pick_outcome: PickOutcome) -> Optional[PoseStamped]:
@@ -533,13 +537,13 @@ def _clamp_to_reach(log, point, shelf_z: float) -> None:
 
 
 def _apply_drop_height(
-    arm, pose: PoseStamped, place_params, pick_outcome: PickOutcome
+    arm, pose: PoseStamped, place_params, pick_outcome: PickOutcome, item_drop=None
 ) -> PoseStamped:
     """Lift the place point by how high the object was grasped, and orient it."""
     log = arm.logger
     pick_pose = pick_outcome.pick_pose
     unknown = (
-        pick_outcome.object_pick_height == 0
+        (pick_outcome.object_pick_height == 0 and item_drop is None)
         or pick_pose is None
         or pick_pose.header.frame_id == ""
     )
@@ -551,9 +555,18 @@ def _apply_drop_height(
     else:
         log.info(f"Object pick height: {pick_outcome.object_pick_height}")
         drop = pick_outcome.object_pick_height
+        if item_drop is not None:
+            log.info(f"Item file drop height: {item_drop:.3f} m")
+            drop = max(drop, item_drop)  # the file never lowers a safer pick height
+        drop += PLACE_DROP_MARGIN
         orientation_source = pick_pose
         if pick_outcome.place_top_down and not place_params.is_shelf:
             orientation_source = set_quaternion(PoseStamped(), TOP_DOWN_QUAT)
+        elif pose.header.frame_id not in ("", pick_pose.header.frame_id):
+            # A link_base grasp is yawed 90 deg from the base_link place frame
+            orientation_source = (
+                arm.to_frame(pick_pose, pose.header.frame_id) or pick_pose
+            )
 
     # On a shelf the compartment ceiling, not the object, sets the clearance.
     pose.pose.position.z += 0.1 if place_params.is_shelf else drop

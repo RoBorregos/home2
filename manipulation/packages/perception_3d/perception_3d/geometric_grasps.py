@@ -1,5 +1,5 @@
 from collections import Counter
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import Callable
 
 import numpy as np
@@ -154,6 +154,7 @@ class Scene:
     gripper_to_base: np.ndarray
     bbox: tuple
     cylinder_diagonal: bool = False
+    measured: dict = field(default_factory=dict, compare=False)  # filled by measure()
 
     @property
     def roi(self) -> np.ndarray:
@@ -218,6 +219,34 @@ def above_support(points: np.ndarray, margin: float) -> tuple:
     support_z = np.percentile(points[:, 2], FLOOR_PERCENTILE)
     above = points[points[:, 2] > support_z + margin]
     return support_z, above if len(above) >= MIN_POINTS_FOR_PCA else points
+
+
+def measure(scene: Scene, points, support_z: float, top_z: float, **extra) -> None:
+    """Record the object's raw numbers for the picked item file."""
+    center, _, long_axis, short, long = fit_box(points)
+    scene.measured.update(
+        support_z=support_z,
+        top_z=top_z,
+        max_z=points[:, 2].max(),
+        height=top_z - support_z,
+        center_x=center[0],
+        center_y=center[1],
+        center_z=(support_z + top_z) / 2,
+        length=long,
+        width=short,
+        yaw=np.arctan2(long_axis[1], long_axis[0]),
+        point_count=len(points),
+        **extra,
+    )
+
+
+def fit_circle(xy: np.ndarray) -> tuple:
+    """Least-squares circle: center x, y, radius, rms."""
+    a = np.column_stack((2 * xy, np.ones(len(xy))))
+    (cx, cy, c), *_ = np.linalg.lstsq(a, (xy**2).sum(axis=1), rcond=None)
+    radius = np.sqrt(max(c + cx**2 + cy**2, 0.0))
+    rms = np.sqrt(np.mean((np.hypot(xy[:, 0] - cx, xy[:, 1] - cy) - radius) ** 2))
+    return cx, cy, radius, rms
 
 
 def segment(scene: Scene, margin: float) -> tuple:
@@ -319,6 +348,18 @@ def flat(scene: Scene) -> tuple:
 
     xmin, ymin, xmax, ymax = scene.bbox
     table_z = scene.deproject((xmin + xmax) / 2.0, (ymin + ymax) / 2.0, table_depth)
+    measure(
+        scene,
+        points,
+        table_z[0, 2],
+        np.percentile(points[:, 2], TOP_PERCENTILE),
+        pca_yaw=np.arctan2(long_axis[1], long_axis[0]),
+        pca_length=np.ptp(along),
+        pca_width=np.ptp(across),
+        elongation=ratio,
+        handle_side=sign,
+        handle_reach=reach,
+    )
     return None, [
         Grasp(
             np.array([*grasp_xy, table_z[0, 2] + FLAT_SURFACE_OFFSET]),
@@ -328,7 +369,7 @@ def flat(scene: Scene) -> tuple:
 
 
 def rim(scene: Scene) -> tuple:
-    _, points = above_support(scene.points(scene.valid), FLOOR_MARGIN)
+    support_z, points = above_support(scene.points(scene.valid), FLOOR_MARGIN)
     top_z = np.percentile(points[:, 2], TOP_PERCENTILE)
     ring = points[points[:, 2] > top_z - RIM_TOP_BAND]
     ring = ring if len(ring) >= MIN_POINTS_FOR_PCA else points
@@ -339,6 +380,24 @@ def rim(scene: Scene) -> tuple:
 
     radial = np.array([near_rim[0], near_rim[1], 0.0])
     require(np.linalg.norm(radial) > 1e-6, "rim point at the robot origin")
+    cx, cy, radius, rms = fit_circle(ring[:, :2])
+    _, _, ring_axis, ring_short, ring_long = fit_box(ring)
+    bearing = np.degrees(np.arctan2(ring[:, 1] - cy, ring[:, 0] - cx))
+    measure(
+        scene,
+        points,
+        support_z,
+        top_z,
+        radius=radius,
+        ring_center_x=cx,
+        ring_center_y=cy,
+        ring_rms=rms,
+        ring_arc_deg=10.0 * len(np.unique(bearing // 10)),  # 10 deg sectors with rim
+        ring_length=ring_long,
+        ring_width=ring_short,
+        ring_yaw=np.arctan2(ring_axis[1], ring_axis[0]),
+        ring_points=len(ring),
+    )
     return None, [Grasp(near_rim, grasp_frame(TOP_DOWN, radial))]
 
 
@@ -360,6 +419,17 @@ def peak(scene: Scene) -> tuple:
     peaks_xy = origin + (cells + 0.5) * PEAK_GRID_RES
     center = np.median(points[:, :2], axis=0)
     best = np.argmin(np.linalg.norm(peaks_xy - center, axis=1))
+    peak_z = grid[tuple(cells[best])]
+    top_z = np.percentile(points[:, 2], TOP_PERCENTILE)
+    measure(
+        scene,
+        points,
+        floor_z,
+        top_z,
+        peak_z=peak_z,
+        peak_height=peak_z - floor_z,
+        peak_count=len(cells),
+    )
 
     return None, [
         Grasp(
@@ -372,9 +442,10 @@ def peak(scene: Scene) -> tuple:
 def trash_bin(scene: Scene) -> tuple:
     top_half = scene.valid
     top_half[int(len(top_half) * TRASH_TOP_BBOX_FRACTION) :] = False
-    _, points = above_support(scene.points(top_half), FLOOR_MARGIN)
+    support_z, points = above_support(scene.points(top_half), FLOOR_MARGIN)
     center_x, center_y = np.median(points[:, :2], axis=0)
     drop_z = np.percentile(points[:, 2], TOP_PERCENTILE) + PLACE_TRASH_HEIGHT_OFFSET
+    measure(scene, points, support_z, drop_z - PLACE_TRASH_HEIGHT_OFFSET, drop_z=drop_z)
     return None, [
         Grasp(
             np.array([center_x, center_y, drop_z]),
@@ -656,6 +727,15 @@ def solid(scene: Scene, grasp_class: str, segmented: tuple) -> tuple:
         raise GraspRejected(
             "; ".join(f"{reason} x{count}" for reason, count in rejected.most_common())
         )
+    measure(
+        scene,
+        points,
+        support_z,
+        top_z,
+        neighbour_points=len(obstacles),
+        candidates=len(grasps),
+        rejected=sum(rejected.values()),
+    )
     cheapest = min(costs)  # the trip every candidate shares cancels out
     grasps = [
         replace(grasp, score=grasp.score * np.exp(-(cost - cheapest) / MOVE_SCALE))
