@@ -225,7 +225,7 @@ Chosen by object name in `pipelines/classification.py`; tuned in `config/pick_pr
 |---|---|---|
 | `flat` | forks, plates, sponges | Descend until **joint effort** reports contact |
 | `rim` | baskets | Descend a fixed distance, straddling the rim |
-| `bowl` | bowls | Straddles the rim to a set depth, stopping on contact |
+| `bowl` | bowls | Straddles the rim and descends until contact |
 | `peak` | clothes piles | Same, onto the highest point |
 | `geometric` | **any other name** (cans, boxes, fruit) | Back off along the generator's approach axis, drive straight in, close; falls back to `gpd` |
 | `shelf` | **any shelf pick** | Frontal grasp into the compartment, straight in (mode 5), straight MoveIt exit; falls back to `gpd` ([shelf](packages/pick_and_place/SHELF.md)) |

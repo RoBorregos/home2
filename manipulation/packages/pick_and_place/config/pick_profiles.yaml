@@ -65,10 +65,8 @@ rim:
   descent_speed: 20.0 # mm/s
   validate_endpoint: true
 
-# Bowls: straddle the rim down to a set depth; contact is only a safety stop, because
-# the inner finger meets the inside of the bowl before the outer one meets the table.
-# Depths are from the pre-grasp, where the fingertips are ~5 cm above the rim. Tuned
-# for a rim 8.5 cm above the table: fingertips at (0.135 - depth) m above the table.
+# Bowls: straddle the rim and descend until contact, normally the inside of the bowl.
+# Depths are from the pre-grasp, where the fingertips are ~5 cm above the detected rim.
 bowl:
   <<: *defaults
   strategy: force_guarded
@@ -83,11 +81,11 @@ bowl:
   return_velocity: 1.0 # full speed back to the carry pose
   place_extra_height: 0.02 # m, release this much higher on a table
   force_guard:
-    max_descent: 0.125 # m, the grip depth: fingertips 1 cm above the table
+    max_descent: 0.20 # m; backstop for a missed contact, which fails the attempt
     early_contact_descent: 0.08 # m; contact before 3 cm below the rim hit the bowl
     min_contact_descent: 0.03 # m; watch from above the rim
     descent_speed: 25.0 # mm/s
-    timeout: 6.0 # s
+    timeout: 10.0 # s
     grace_period: 0.3
     contact_settle: 1.0
     # Contact thresholds of the flat pick.

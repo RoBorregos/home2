@@ -1232,25 +1232,21 @@ def bowl_result(contact, depth):
     return FakeArm(contact_results=[ContactResult(contact, depth)])
 
 
-def test_bowl_grips_at_the_depth_limit_and_lifts_straight_up(strategies):
-    arm = bowl_result(False, strategies["bowl"].profile.force_guard.max_descent)
+@pytest.mark.parametrize("depth", [0.09, 0.19])
+def test_bowl_contact_past_the_rim_retracts_grips_and_lifts(strategies, depth):
+    arm = bowl_result(True, depth)
     strategies["bowl"].attempt(arm, candidate())
-    assert arm.descents == [(0.03, 20.0)] and arm.descents_down == [False]
-    assert arm.calls.index("close_gripper") < arm.calls.index("fixed_distance_descent")
     # A planned move could swing the fingers into the bowl.
     assert "move_to_pose" not in arm.calls
-
-
-def test_bowl_contact_past_the_rim_retracts_then_grips(strategies):
-    arm = bowl_result(True, 0.09)
-    strategies["bowl"].attempt(arm, candidate())
     assert [d for d, _ in arm.descents] == [0.005, 0.03]
     assert arm.descents_down == [False, False]
     assert arm.calls.count("close_gripper") == 1
 
 
-@pytest.mark.parametrize("contact,depth", [(True, 0.05), (False, 0.06)])
-def test_bowl_rim_hit_or_stall_backs_out_without_gripping(strategies, contact, depth):
+@pytest.mark.parametrize("contact,depth", [(True, 0.05), (False, 0.06), (False, 0.20)])
+def test_bowl_rim_hit_or_no_contact_backs_out_without_gripping(
+    strategies, contact, depth
+):
     arm = bowl_result(contact, depth)
     with pytest.raises(PickAttemptFailed):
         strategies["bowl"].attempt(arm, candidate())
@@ -1395,7 +1391,7 @@ def test_every_strategy_key_has_a_profile(profiles):
         ("bowl", "force_guard.max_descent", 0.07, "early_contact_descent"),
         ("bowl", "force_guard.max_descent", 0.02, "min_contact_descent"),
         ("bowl", "return_velocity", 1.5, "return_velocity"),
-        ("bowl", "force_guard.timeout", 4.5, "too short"),
+        ("bowl", "force_guard.timeout", 7.0, "too short"),
         ("flat", "force_guard.jump_trip", 99.0, "hard_ceiling"),
         ("flat", "force_guard.timeout", 2.0, "less than pre_grasp_height"),
         ("gpd", "num_alternatives", 0, "num_alternatives"),

@@ -237,11 +237,11 @@ class ForceGuardedDescentPick(PickStrategy):
 
 
 class BowlPick(PickStrategy):
-    """Straddle a bowl's rim down to a set depth, with contact as a safety stop.
+    """Straddle a bowl's rim and descend until contact.
 
-    The inner finger meets the inside of the bowl before the outer one reaches the
-    table, so the table cannot be the target. Contact deep enough to grip is a
-    grasp; contact before that landed on the rim.
+    Only contact ends in a grasp: the detected rim is not accurate enough to pick
+    the depth. Contact before ``early_contact_descent`` landed on the rim, and none
+    by ``max_descent`` was missed; both fail the attempt.
 
     Every move between the descent and the lift is a straight line: a planned one
     could swing the fingers into the bowl.
@@ -259,11 +259,8 @@ class BowlPick(PickStrategy):
 
         if profile.validate_endpoint:
             with arm.phase("validate_endpoint"):
-                endpoint = offset_z(
-                    candidate.pose, profile.pre_grasp_height - guard.max_descent
-                )
-                if arm.endpoint_self_collides(endpoint):
-                    raise PickAttemptFailed("descent endpoint self-collides with robot")
+                if arm.endpoint_self_collides(candidate.pose):
+                    raise PickAttemptFailed("grasp pose self-collides with robot")
 
         with arm.phase("open_gripper"):
             arm.open_gripper()
@@ -280,16 +277,16 @@ class BowlPick(PickStrategy):
             result = arm.force_guarded_descent(guard)
 
         depth_mm = result.descended_m * 1000
-        if result.contact and result.descended_m < guard.early_contact_descent:
+        if not result.contact:
+            self._back_out(arm, result.descended_m)
+            raise PickAttemptFailed(f"no contact after {depth_mm:.0f} mm")
+        if result.descended_m < guard.early_contact_descent:
             self._back_out(arm, result.descended_m)
             raise PickAttemptFailed(
                 f"contact after only {depth_mm:.0f} mm, probably the rim"
             )
-        if not result.contact and result.descended_m < guard.max_descent:
-            self._back_out(arm, result.descended_m)
-            raise PickAttemptFailed(f"descent stopped short at {depth_mm:.0f} mm")
 
-        if result.contact and profile.post_contact_retract:
+        if profile.post_contact_retract:
             with arm.phase("retract"):
                 # Relieve the pressure so the gripper can close.
                 self._rise(arm, profile.post_contact_retract)
