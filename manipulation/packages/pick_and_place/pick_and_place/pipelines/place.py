@@ -552,6 +552,24 @@ def _clamp_to_reach(log, point, shelf_z: float) -> None:
         )
 
 
+def _release_height(arm, surface: PoseStamped, pick_outcome: PickOutcome) -> float:
+    """Wrist height above the surface to release at: as gripped, or place_height."""
+    default = pick_outcome.place_height
+    in_base = arm.to_frame(surface, "base_link")
+    if pick_outcome.release_z is None or in_base is None:
+        arm.logger.warn(f"Grip height unknown, releasing at {default:.3f} m")
+        return default
+    height = pick_outcome.release_z - in_base.pose.position.z
+    if abs(height - default) > pick_outcome.place_height_tolerance:
+        arm.logger.warn(
+            f"Grip height gives {height:.3f} m above this surface, "
+            f"releasing at {default:.3f} m"
+        )
+        return default
+    arm.logger.info(f"Releasing at {height:.3f} m above the surface, from the grip")
+    return height
+
+
 def _apply_drop_height(
     arm, pose: PoseStamped, place_params, pick_outcome: PickOutcome
 ) -> PoseStamped:
@@ -576,7 +594,7 @@ def _apply_drop_height(
             orientation_source = set_quaternion(PoseStamped(), TOP_DOWN_QUAT)
 
     if pick_outcome.place_height:
-        drop = pick_outcome.place_height
+        drop = _release_height(arm, pose, pick_outcome)
 
     # On a shelf the compartment ceiling, not the object, sets the clearance.
     pose.pose.position.z += 0.1 if place_params.is_shelf else drop

@@ -9,7 +9,7 @@ bottom of this file; the numbers each one uses come from
 from dataclasses import dataclass
 from typing import Optional
 
-from frida_constants.manipulation_constants import PICK_ACCELERATION
+from frida_constants.manipulation_constants import GRASP_LINK_FRAME, PICK_ACCELERATION
 from geometry_msgs.msg import PoseStamped
 
 from pick_and_place.pipelines.classification import (
@@ -64,6 +64,9 @@ class PickOutcome:
     place_top_down: bool = False
     # Profile values the place needs; 0 => the default.
     place_height: float = 0.0
+    place_height_tolerance: float = 0.0
+    # Wrist z in base_link to release at, on a table as high as the pick's.
+    release_z: Optional[float] = None
     empty_acceleration: float = 0.0
 
 
@@ -282,9 +285,13 @@ class BowlPick(PickStrategy):
         with arm.phase("descend"):
             arm.clear_octomap()
             arm.check_abort()
-            result = arm.force_guarded_descent(
-                guard, lambda descended: self._grip_and_lift(arm, descended)
-            )
+            release_z = None
+
+            def on_contact(descended):
+                nonlocal release_z
+                release_z = self._grip_and_lift(arm, descended)
+
+            result = arm.force_guarded_descent(guard, on_contact)
 
         depth_mm = result.descended_m * 1000
         if not result.contact:
@@ -300,23 +307,28 @@ class BowlPick(PickStrategy):
             pick_pose=candidate.pose,
             grasp_score=candidate.score,
             place_height=profile.place_height,
+            place_height_tolerance=profile.place_height_tolerance,
+            release_z=release_z,
             empty_acceleration=profile.empty_acceleration,
         )
 
-    def _grip_and_lift(self, arm, descended: float) -> None:
-        """Runs at contact, before the arm leaves velocity mode."""
+    def _grip_and_lift(self, arm, descended: float) -> Optional[float]:
+        """Runs at contact, before the arm leaves velocity mode. Returns the release z."""
         profile = self.profile
         if profile.post_contact_retract:
             # Relieve the pressure so the gripper can close.
             arm.rise(profile.post_contact_retract, profile.descent_speed)
         if descended < profile.force_guard.early_contact_descent:
-            return
+            return None
         with arm.phase("close_gripper"):
             arm.close_gripper(settle_s=profile.close_settle)
+        # The bowl still rests on the table here.
+        grip = arm.link_pose(GRASP_LINK_FRAME, "base_link")
         if profile.lift_after_grasp:
             with arm.phase("lift"):
                 arm.check_abort()
                 arm.rise(profile.post_grasp_height, profile.descent_speed)
+        return None if grip is None else grip.pose.position.z + profile.place_clearance
 
     def _back_out(self, arm, distance: float) -> None:
         """Leave the bowl the way the fingers came in."""

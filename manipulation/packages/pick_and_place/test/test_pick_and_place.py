@@ -1329,6 +1329,31 @@ def test_bowl_is_released_at_its_own_height_on_a_table(strategies):
     assert arm.accelerations == [0.5]
 
 
+@pytest.mark.parametrize(
+    "grip_z,released_z",
+    [
+        (0.865, 0.875),
+        (0.880, 0.890),
+        (0.80, 0.88),  # another table: far from 18 cm above this one
+        (0.95, 0.88),
+        (None, 0.88),
+    ],
+)
+def test_bowl_is_released_as_high_as_it_was_gripped(strategies, grip_z, released_z):
+    grip = None if grip_z is None else make_pose(z=grip_z)
+    bowl = strategies["bowl"].attempt(FakeArm(link_pose=grip), candidate())
+    arm = FakeArm()
+    run_place(arm, place_perception(heatmap_point=make_point(z=0.7)), params(), bowl)
+    assert arm.poses["move_to_pose"][0].pose.position.z == pytest.approx(released_z)
+
+
+def test_bowl_grip_height_is_read_before_the_lift(strategies):
+    arm = FakeArm()
+    strategies["bowl"].attempt(arm, candidate())
+    steps = [c for c in arm.calls if c == "rise" or c.startswith(("close_", "link_"))]
+    assert steps == ["rise", "close_gripper", "link_pose:gripper_grasp_frame", "rise"]
+
+
 def test_other_objects_keep_the_table_ladder():
     arm = FakeArm(move_to_pose_results=[False, True])
     assert run_place(
@@ -1462,6 +1487,7 @@ def test_every_strategy_key_has_a_profile(profiles):
         ("bowl", "return_velocity", 1.5, "return_velocity"),
         ("bowl", "empty_acceleration", 1.5, "empty_acceleration"),
         ("bowl", "place_height", -0.1, "place_height"),
+        ("bowl", "place_clearance", -0.1, "place_clearance"),
         ("bowl", "force_guard.timeout", 7.0, "too short"),
         ("flat", "force_guard.jump_trip", 99.0, "hard_ceiling"),
         ("flat", "force_guard.timeout", 2.0, "less than pre_grasp_height"),
