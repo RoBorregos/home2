@@ -87,9 +87,9 @@ bowl:
   force_guard:
     max_descent: 0.20 # m; backstop for a missed contact, which fails the attempt
     early_contact_descent: 0.08 # m; contact before 3 cm below the rim hit the bowl
-    min_contact_descent: 0.04 # m; watch from above the rim, past the slowdown
-    fast_descent_speed: 50.0 # mm/s, in the air above the rim
-    fast_until: 0.035 # m
+    min_contact_descent: 0.04 # m; watch from above the rim
+    fast_descent_speed: 50.0 # mm/s
+    fast_until: 0.05 # m, about the rim
     ramp_distance: 0.010 # m
     descent_speed: 25.0 # mm/s
     timeout: 10.0 # s
