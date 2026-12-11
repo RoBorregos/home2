@@ -273,6 +273,7 @@ class GPSRSingleTask(GenericTask):
 
     def deus_pick(self, command: PickObject):
         deus_machina_retries = 0
+        self.subtask_manager.manipulation.forget_pick()
         self.subtask_manager.hri.say(
             f"I couldn't make a pick on my own. I will require some help picking the {command.object_to_pick}!"
         )

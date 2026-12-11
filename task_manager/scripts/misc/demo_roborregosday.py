@@ -92,6 +92,7 @@ class DemoRoborregosDay(Node):
     def _deus_pick(self, object_name: str) -> int:
         """Ask the operator to hand the object to the gripper."""
         Logger.warn(self, f"Deus ex machina pick for '{object_name}'.")
+        self.subtask_manager.manipulation.forget_pick()
         self.subtask_manager.manipulation.open_gripper()
         self.subtask_manager.hri.say(
             f"I am having trouble picking the {object_name}. "
