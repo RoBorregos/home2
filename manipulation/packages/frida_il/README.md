@@ -51,3 +51,13 @@ Nothing else may command the arm while recording: stop the pick pipeline first.
 - `action[t] = state[t+1]`: the next joint targets and gripper command
 
 Train on the `replay` episodes: same motion, no human in the frame.
+
+## Dataset for training
+
+Needs Python 3.12 and no ROS; `uv` installs LeRobot the first time.
+
+```bash
+uv run manipulation/packages/frida_il/training/to_lerobot.py il_data il_data/lerobot_apple --task "pick apple"
+```
+
+It takes the replays of that exact task, brings 25% and 50% replays to the same speed (`--speed`, default 0.5), cuts the still start and end, and skips broken episodes. Leave out failed ones with `--exclude 8 10`.
