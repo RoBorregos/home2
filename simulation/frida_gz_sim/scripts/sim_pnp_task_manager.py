@@ -5,8 +5,6 @@ Uses the real vision and manipulation subtask managers; navigation and HRI are n
 involved because the robot base is static in front of the table.
 """
 
-import time
-
 import rclpy
 import tf2_geometry_msgs  # noqa: F401 (registers PointStamped transforms)
 from frida_constants.manipulation_constants import GRIPPER_GRASP_STATE_TOPIC
@@ -54,6 +52,7 @@ class SimPickAndPlaceTM(Node):
         self.attempts: dict[str, int] = {}
         self.results: list[tuple[str, str]] = []
         self.holding = False
+        self.cleared = False
         self.tf_buffer = Buffer()
         self.tf_listener = TransformListener(self.tf_buffer, self)
         self.create_subscription(
@@ -64,9 +63,9 @@ class SimPickAndPlaceTM(Node):
         )
 
     def wait(self, seconds: float):
-        """Sleep while keeping the node spinning."""
-        end = time.time() + seconds
-        while time.time() < end:
+        """Sleep on the node clock (sim time with use_sim_time) while keeping the node spinning."""
+        end = self.get_clock().now() + Duration(seconds=seconds)
+        while self.get_clock().now() < end:
             rclpy.spin_once(self, timeout_sec=0.1)
 
     def on_dining_table(self, detection) -> bool:
@@ -105,10 +104,10 @@ class SimPickAndPlaceTM(Node):
             self.wait(2.0)
         return False
 
-    def look_at_table(self) -> list:
-        """Move to table_stare and return pickable detections, closest first."""
+    def look_at_table(self) -> list | None:
+        """Move to table_stare and return pickable detections, closest first; None if it could not look."""
         if not self.go_to_table_stare():
-            return []
+            return None
         self.wait(self.settle_time)
         # The detector can lag a few seconds behind the camera after the arm moves
         for _ in range(6):
@@ -117,7 +116,8 @@ class SimPickAndPlaceTM(Node):
                 break
             self.wait(2.0)
         else:
-            return []
+            # Six empty looks = an empty table; any other status = could not look
+            return [] if status == Status.TARGET_NOT_FOUND else None
         names = [d.classname for d in detections]
         self.get_logger().info(f"Detections: {names}")
         pickable = [
@@ -159,11 +159,20 @@ class SimPickAndPlaceTM(Node):
     def run(self):
         self.get_logger().info("Sim pick and place started")
         self.manipulation.open_gripper()
+        seen = 0  # most pickable objects seen at once
         for _ in range(self.max_objects * self.attempt_limit):
             # Only finish once the table looks empty twice in a row
             targets = self.look_at_table() or self.look_at_table()
             if not targets:
+                # Cleared: table seen empty (None = could not look), nothing given up on, none knocked off
+                placed = sum(1 for _, o in self.results if o == "success")
+                self.cleared = (
+                    targets is not None
+                    and placed >= seen
+                    and all(n < self.attempt_limit for n in self.attempts.values())
+                )
                 break
+            seen = max(seen, len(targets))
             name = targets[0].classname
             outcome = self.pick_and_place(name)
             self.results.append((name, outcome))
@@ -180,6 +189,10 @@ class SimPickAndPlaceTM(Node):
             self.get_logger().info(f"  {name:12s} {outcome}")
         self.get_logger().info(
             f"  placed {successes} object(s) in {len(self.results)} attempt(s)"
+        )
+        # One line for episodes.py: success once the table looks empty
+        self.get_logger().info(
+            f"  RESULT {'success' if self.cleared else 'failure'} placed {successes} attempts {len(self.results)}"
         )
 
 

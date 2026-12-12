@@ -87,6 +87,8 @@ class ManipulationCore(Node):
         # Shelf speed-ups to try on the robot one at a time (defaults: as validated).
         self.declare_parameter("shelf_acceleration", SHELF_ACCELERATION)
         self.declare_parameter("shelf_place_straight", False)
+        # Sim launched for RL (sim_time_only:=true): every pipeline wait runs on sim time
+        self.declare_parameter("sim_time_only", False)
         self.add_on_set_parameters_callback(self._validate_parameters)
 
         self.arm = RobotArm(self)
