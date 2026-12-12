@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FRIDA demos</title>
+<style>
+  :root {
+    --bench: #cfd8dc; --panel: #f3f6f7; --ink: #12262f; --soft: #4b626d; --line: #a9b8bf;
+    --locked: #3c525d; --free: #04688f; --rec: #b3201a; --auto: #f2b705;
+    --state: var(--locked); --on-state: #fff;
+  }
+  body[data-arm=free] { --state: var(--free); }
+  body[data-arm=rec] { --state: var(--rec); }
+  body[data-arm=auto] { --state: var(--auto); --on-state: #2b2000; }
+  body[data-arm=fault] { --state: #fff; --on-state: var(--rec); }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bench); color: var(--ink);
+    font: 16px/1.45 "Ubuntu", "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1320px; margin: 0 auto; padding: 20px; display: grid; gap: 20px;
+    grid-template-columns: minmax(0, 1fr) 390px; align-items: start; }
+  h2 { font-size: 17px; margin: 0 0 10px; }
+  button, input, select { font: inherit; color: inherit; }
+  button { min-height: 46px; padding: 8px 16px; border: 2px solid var(--ink); border-radius: 6px;
+    background: transparent; cursor: pointer; font-weight: 500; }
+  button:hover:not(:disabled) { background: #dde6ea; }
+  button:disabled { opacity: .38; cursor: not-allowed; }
+  :focus-visible { outline: 3px solid var(--free); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+
+  .view { border: 12px solid var(--state); border-radius: 14px; background: #1d2b32; overflow: hidden; position: relative; }
+  .view img { display: block; width: 100%; aspect-ratio: 16/9; object-fit: contain; }
+  .view p { position: absolute; inset: 0; margin: 0; display: grid; place-content: center; text-align: center;
+    padding: 24px; color: #fff; background: #1d2b32; }
+  .player { display: flex; gap: 12px; align-items: center; padding: 10px 0 0; }
+  .player input { flex: 1; min-width: 0; }
+
+  .state { background: var(--state); color: var(--on-state); border-radius: 14px; padding: 20px 22px; }
+  body[data-arm=fault] .state { border: 6px solid var(--rec); }
+  .state strong { display: block; font-size: 34px; line-height: 1.1; font-weight: 700; }
+  .state span { display: block; margin-top: 8px; }
+  .side { display: grid; gap: 20px; }
+  .controls { display: grid; gap: 12px; }
+  .row { display: flex; gap: 10px; } .row > * { flex: 1; min-width: 0; }
+  .record { min-height: 76px; font-size: 21px; font-weight: 700; color: #fff; background: var(--rec); border-color: var(--rec); }
+  .record:hover:not(:disabled) { background: #8f1813; }
+  .halt { min-height: 96px; font-size: 24px; font-weight: 700; background: var(--ink); color: #fff; }
+  .halt:hover:not(:disabled) { background: #000; }
+  label { display: block; font-weight: 500; margin-bottom: 5px; }
+  input[type=text], select { width: 100%; min-height: 46px; padding: 8px 12px; border: 2px solid var(--line); border-radius: 6px; background: #fff; }
+  #notice { min-height: 24px; margin: 0; } #notice.bad { color: var(--rec); font-weight: 600; }
+
+  .joints { margin-top: 20px; display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
+  .joints div { border-top: 6px solid var(--line); padding-top: 6px; font-size: 14px; color: var(--soft); }
+  .joints div.moved { border-color: var(--free); color: var(--ink); }
+  .joints b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+  .below { grid-column: 1 / -1; background: var(--panel); border-radius: 14px; padding: 20px 22px; }
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 10px 14px 10px 0; border-bottom: 1px solid var(--line); }
+  th { font-weight: 500; color: var(--soft); } td:last-child { text-align: right; white-space: nowrap; }
+  td button { min-height: 38px; padding: 4px 12px; margin-left: 6px; }
+  .tools { display: flex; justify-content: space-between; gap: 16px; align-items: center; margin-bottom: 8px; }
+  .tools label { margin: 0; display: flex; gap: 10px; align-items: center; white-space: nowrap; }
+  dialog { max-width: 470px; border: 0; border-radius: 14px; padding: 26px; color: var(--ink); }
+  dialog::backdrop { background: rgb(18 38 47 / .65); } dialog h2 { font-size: 22px; }
+  dialog .row { margin-top: 20px; } .go { background: var(--auto); }
+  .go:hover:not(:disabled) { background: #d9a300; }
+  @media (max-width: 960px) { main { grid-template-columns: minmax(0, 1fr); padding: 12px; } .side { order: -1; } .joints { grid-template-columns: repeat(3, 1fr); } }
+</style>
+</head>
+<body data-arm="fault">
+<main>
+  <section>
+    <div class="view">
+      <img id="cam" alt="Cámara del brazo" src="/live">
+      <p id="nocam">Sin imagen de la ZED. Revisa que su contenedor esté corriendo.</p>
+    </div>
+    <div class="player" id="player" hidden>
+      <span id="playing"></span>
+      <input type="range" id="scrub" min="0" value="0" aria-label="Cuadro de la grabación">
+      <button id="live">Volver a en vivo</button>
+    </div>
+    <div class="joints" id="joints"></div>
+  </section>
+
+  <section class="side">
+    <div class="state" role="status"><strong id="arm">Conectando</strong><span id="hint"></span></div>
+    <div class="controls">
+      <button class="halt" id="cancel" hidden>Detener replay</button>
+      <div id="task"><label for="instruction">Tarea que vas a enseñar</label>
+        <input type="text" id="instruction" placeholder="pick the cup and place it on the table" autocomplete="off"></div>
+      <button class="record" id="start">Grabar demo</button>
+      <button class="record" id="stop" hidden>Guardar demo</button>
+      <button id="discard" hidden>Descartar demo</button>
+      <div class="row"><button id="manual">Soltar brazo</button><button id="gripper">Cerrar gripper</button></div>
+      <p id="notice" role="alert"></p>
+    </div>
+  </section>
+
+  <section class="below">
+    <div class="tools"><h2>Grabaciones</h2>
+      <label>Velocidad del replay <select id="speed"><option value="0.25">25%</option><option value="0.5" selected>50%</option><option value="1">100%</option></select></label></div>
+    <div class="scroll"><table><thead><tr><th>Episodio</th><th>Tipo</th><th>Tarea</th><th>Duración</th><th>Articulaciones que se movieron</th><th>Gripper</th><th></th></tr></thead><tbody id="episodes"></tbody></table></div>
+    <p id="empty" hidden>Todavía no hay grabaciones. Escribe la tarea y graba la primera demo.</p>
+  </section>
+</main>
+
+<dialog id="confirm">
+  <h2 id="ctitle"></h2><p id="ctext"></p>
+  <div class="row"><button id="cno">Cancelar</button><button id="cyes" class="go"></button></div>
+</dialog>
+
+<script>
+const $ = id => document.getElementById(id), deg = r => Math.round(r * 180 / Math.PI);
+let s = {}, waiting = false, low = null, high = null, wasRecording = '', typed = false, player = null;
+
+$('joints').innerHTML = [1,2,3,4,5,6].map(i => `<div><b>0°</b>Articulación ${i}</div>`).join('');
+
+function notice(text, bad) { $('notice').textContent = text; $('notice').className = bad ? 'bad' : ''; }
+
+async function send(name, body = {}) {
+  try {
+    const r = await fetch('/api/' + name, {method: 'POST', headers: {'X-Frida-IL': '1', 'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+    return await r.json();
+  } catch { return {ok: false, message: 'Se perdió la conexión con el robot'}; }
+}
+// One command at a time; stopping a replay never waits for the others
+async function run(name, body, done) {
+  waiting = true; notice(''); draw();
+  const r = await send(name, body);
+  waiting = false;
+  notice(r.ok ? done : `No se pudo: ${r.message}`, !r.ok);
+  await poll(); loadEpisodes();
+  return r.ok;
+}
+function ask(title, text, yes) {
+  $('ctitle').textContent = title; $('ctext').textContent = text; $('cyes').textContent = yes;
+  $('confirm').showModal(); $('cno').focus();
+  return new Promise(ok => {
+    $('cyes').onclick = () => { ok(true); $('confirm').close(); };
+    $('cno').onclick = () => $('confirm').close();
+    $('confirm').onclose = () => ok(false);
+  });
+}
+
+function armState() {
+  if (!s.online) return ['fault', 'Sin conexión', 'El recorder no responde. No toques el brazo hasta que regrese.'];
+  if (s.err) return ['fault', `Error C${s.err}`, 'El xArm está en error. Resuélvelo en el brazo antes de seguir.'];
+  if (s.replaying) return ['auto', 'Se mueve solo', 'Aléjate del brazo.'];
+  if (s.recording) return ['rec', `Grabando ${(s.frames / s.rate).toFixed(0)} s`, s.teach_mode ? 'Mueve el brazo con la mano. Sujétalo antes de guardar.' : 'El modo manual está apagado.'];
+  if (s.mode === 2) return ['free', 'Suelto', 'Puedes moverlo con la mano. Todavía no se graba.'];
+  if (s.mode === 1) return ['locked', 'Bloqueado', 'Mantiene su posición.'];
+  return ['fault', s.mode == null ? 'Sin datos del xArm' : `Modo ${s.mode}`, 'El brazo no está en un modo conocido. Revisa el driver.'];
+}
+
+function draw() {
+  const [kind, title, hint] = armState(), rec = s.recording === 'demo';
+  const blocked = waiting || !s.online || !!s.err || s.replaying;
+  document.body.dataset.arm = kind; $('arm').textContent = title; $('hint').textContent = hint;
+  $('cancel').hidden = !s.replaying;
+  $('start').hidden = rec || s.replaying; $('stop').hidden = $('discard').hidden = !rec;
+  $('task').hidden = s.replaying; $('instruction').disabled = rec;
+  $('start').disabled = blocked || !s.camera; $('gripper').disabled = blocked;
+  $('stop').disabled = $('discard').disabled = waiting || !s.online;
+  $('manual').disabled = blocked || rec || !s.teach_mode;
+  $('manual').textContent = s.mode === 2 ? 'Bloquear brazo' : 'Soltar brazo';
+  $('gripper').textContent = s.gripper ? 'Abrir gripper' : 'Cerrar gripper';
+  $('nocam').hidden = !!s.camera || !!player;
+  document.querySelectorAll('.replay').forEach(b => b.disabled = blocked || !!s.recording);
+  if (!typed && document.activeElement !== $('instruction')) $('instruction').value = s.instruction || '';
+  const j = s.joints;
+  if (j && j.every(v => v != null)) {
+    if (s.recording && s.recording !== wasRecording) { low = [...j]; high = [...j]; }
+    if (s.recording && low) { low = low.map((v, i) => Math.min(v, j[i])); high = high.map((v, i) => Math.max(v, j[i])); }
+    [...$('joints').children].forEach((el, i) => {
+      const moved = s.recording && low ? high[i] - low[i] : 0;
+      el.className = moved > 0.035 ? 'moved' : '';
+      el.innerHTML = `<b>${deg(j[i])}°</b>Articulación ${i + 1}` + (s.recording ? `<br>recorrió ${deg(moved)}°` : '');
+    });
+  }
+  wasRecording = s.recording;
+}
+
+async function poll() {
+  try { const r = await fetch('/api/status', {signal: AbortSignal.timeout(2000)}); const was = s.camera; s = await r.json();
+    if (s.camera && !was && !player) $('cam').src = '/live?' + Date.now();
+  } catch { s = {...s, online: false, camera: false}; }
+  draw();
+}
+
+async function loadEpisodes() {
+  let list; try { list = await (await fetch('/api/episodes')).json(); } catch { return; }
+  $('empty').hidden = list.length > 0; $('episodes').replaceChildren(...list.map(e => {
+    const tr = document.createElement('tr'), moved = e.moved.map((m, i) => m > 0.035 ? `${i + 1} (${deg(m)}°)` : '').filter(Boolean).join(', ');
+    for (const text of [e.index, e.kind === 'demo' ? 'Demo a mano' : `Replay de ${e.source}`, e.instruction || 'Sin tarea', `${e.seconds} s`, moved || 'Ninguna', e.grips ? `${e.grips} cambios` : 'Sin cambios'])
+      tr.insertCell().textContent = text;
+    const last = tr.insertCell(), add = (label, act, cls) => { const b = document.createElement('button'); b.textContent = label; b.onclick = act; if (cls) b.className = cls; last.append(b); };
+    add('Ver', () => play(e));
+    if (e.kind === 'demo') add('Replay', () => replay(e), 'replay');
+    return tr;
+  }));
+  draw();
+}
+
+function play(e) {
+  stopPlayer(); $('player').hidden = false; $('scrub').max = e.frames - 1; $('playing').textContent = `Episodio ${e.index}`;
+  const show = i => { $('scrub').value = i; $('cam').src = `/frames/${e.index}/${i}.jpg`; };
+  let i = 0; show(0);
+  player = setInterval(() => { if (++i >= e.frames) { clearInterval(player); return; } if ($('cam').complete) show(i); }, 1000 / e.rate);
+  $('scrub').oninput = () => { clearInterval(player); i = +$('scrub').value; show(i); };
+  draw(); $('cam').scrollIntoView({block: 'nearest'});
+}
+function stopPlayer() { clearInterval(player); player = null; $('player').hidden = true; }
+$('live').onclick = () => { stopPlayer(); $('cam').src = '/live?' + Date.now(); draw(); };
+
+async function replay(e) {
+  if (!await ask(`¿Repetir el episodio ${e.index}?`, 'El brazo irá directo al inicio de la demo y luego la repetirá. No esquiva obstáculos: despeja la mesa, aléjate y ten el e-stop a la mano.', 'Mover el brazo')) return;
+  if (player) $('live').click();
+  run('replay', {index: e.index, speed: +$('speed').value}, 'Replay guardado');
+}
+async function saveTask() {
+  if (!typed) return true;
+  const r = await send('instruction', {text: $('instruction').value});
+  if (r.ok) { typed = false; s.instruction = $('instruction').value.trim(); } else notice(`No se pudo: ${r.message}`, true);
+  return r.ok;
+}
+$('instruction').oninput = () => typed = true; $('instruction').onchange = saveTask;
+$('start').onclick = async () => {
+  if (!$('instruction').value.trim()) { notice('Escribe primero la tarea: el modelo aprende de ese texto.', true); $('instruction').focus(); return; }
+  if (!await saveTask()) return;
+  if (s.mode !== 2 && s.teach_mode && !await ask('Sujeta el brazo', 'Al empezar a grabar el brazo se suelta y puede bajar por su peso.', 'Ya lo sujeto, grabar')) return;
+  if (player) $('live').click();
+  run('start', {}, 'Grabando');
+};
+$('stop').onclick = () => run('stop', {}, 'Demo guardada');
+$('discard').onclick = async () => { if (await ask('¿Descartar esta demo?', 'La grabación actual se pierde y el brazo se bloquea donde está.', 'Descartar demo')) run('discard', {}, 'Demo descartada'); };
+$('gripper').onclick = () => run('gripper', {}, '');
+$('manual').onclick = async () => {
+  const free = s.mode !== 2;
+  if (free && !await ask('Sujeta el brazo', 'Al soltarlo puede bajar por su peso.', 'Ya lo sujeto, soltar')) return;
+  run('manual', {free}, free ? 'Brazo suelto' : 'Brazo bloqueado');
+};
+$('cancel').onclick = async () => { const r = await send('cancel'); notice(r.ok ? 'Deteniendo el replay' : `No se pudo: ${r.message}. Usa el e-stop.`, !r.ok); };
+
+(async function loop() { await poll(); setTimeout(loop, 250); })(); loadEpisodes();
+</script>
+</body>
+</html>

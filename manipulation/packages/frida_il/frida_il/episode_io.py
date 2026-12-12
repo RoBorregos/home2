@@ -2,6 +2,7 @@
 
 import json
 import os
+import zipfile
 
 import cv2
 import numpy as np
@@ -58,3 +59,23 @@ def load(root: str, index: int):
     with open(os.path.join(path, "meta.json")) as f:
         meta = json.load(f)
     return data["t"], data["state"], meta
+
+
+def list_episodes(root: str) -> list[dict]:
+    """Saved episodes, newest first: the meta.json plus the index and how far each joint moved (rad)."""
+    episodes = []
+    for index in range(next_index(root) - 1, -1, -1):
+        try:
+            t, state, meta = load(root, index)
+        except (OSError, ValueError, KeyError, zipfile.BadZipFile):
+            continue  # missing, or still being written
+        episodes.append(
+            {
+                **meta,
+                "index": index,
+                "seconds": round(float(t[-1]), 1),
+                "moved": [round(float(m), 3) for m in np.ptp(state[:, :6], axis=0)],
+                "grips": int(np.abs(np.diff(state[:, 6])).sum()),
+            }
+        )
+    return episodes
