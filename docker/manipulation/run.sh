@@ -50,6 +50,9 @@ case $TASK in
     "--restaurant")
         RUN="ros2 launch manipulation_general restaurant.launch.py"
         ;;
+    "--il")
+        RUN="ros2 launch frida_il il.launch.py"
+        ;;
     *)
         RUN="bash"
         ;;

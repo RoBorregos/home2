@@ -2,7 +2,7 @@
 """Browser panel for demo_recorder: live ZED, arm state, recording and replay.
 
 Listens on 127.0.0.1 only, since it moves the arm and has no login; from another computer:
-ssh -L 8090:localhost:8090 orin@<robot>, then open http://localhost:8090
+ssh -L 8091:localhost:8090 orin@<robot>, then open http://localhost:8091
 """
 
 import json

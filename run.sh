@@ -55,6 +55,10 @@ Competition Tasks:
   --safety           Runs the safety routine (nav + manipulation/hric + hri/ppc +
                      zed + ppc display + safety task manager; vision is not started).
 
+Robot Learning:
+  --il               Records imitation-learning demos: ZED + arm driver + recorder and its
+                     web panel on port 8090 (no pick pipeline). Ctrl+C stops the arm driver.
+
 Control Commands:
   --stop             Stops the running containers without removing them.
   --down             Stops and removes all containers, networks, and volumes.
@@ -99,6 +103,12 @@ case $INPUT in
     ;;
   --hric|--ppc|--gpsr|--dlc|--restaurant|--finals|--safety)
     run_task "$@"
+    ;;
+  --il)
+    INPUT=zed
+    run_area zed -d || exit 1
+    INPUT=manipulation
+    run_area manipulation --il "${@:2}"
     ;;
   vision|manipulation|navigation|integration|hri|zed|display|roudi|simulation)
     run_area "$@"
