@@ -44,7 +44,7 @@ block until the whole stack is live (about a minute for manip, two to three for 
 | `--all` | Start both stacks in the arena world (the arena has no objects to pick) |
 | `--tm` | Run the pick-and-place task manager in the foreground |
 | `--nav-tm` | Run the navigation task manager in the foreground |
-| `--episodes` | Run episodes on a sim started with `--rl` (sim nodes and pick pipeline on sim time only) |
+| `--episodes` | Run episodes on a sim started with `--rl` (sim nodes and pick pipeline on sim time only); `frida_gz_sim.pnp_env` wraps the same episodes as the gym env `FridaPickAndPlace-v0` |
 | `--rviz` | Open RViz again on a running sim (`--manip` / `--nav` already open it) |
 | `--status` | Show the running sim processes and their memory |
 | `--kill` | Kill the sim processes, keep the container |

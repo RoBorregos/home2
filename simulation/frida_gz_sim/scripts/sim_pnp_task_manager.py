@@ -104,10 +104,10 @@ class SimPickAndPlaceTM(Node):
             self.wait(2.0)
         return False
 
-    def look_at_table(self) -> list:
-        """Move to table_stare and return pickable detections, closest first."""
+    def look_at_table(self) -> list | None:
+        """Move to table_stare and return pickable detections, closest first; None if it could not look."""
         if not self.go_to_table_stare():
-            return []
+            return None
         self.wait(self.settle_time)
         # The detector can lag a few seconds behind the camera after the arm moves
         for _ in range(6):
@@ -116,7 +116,8 @@ class SimPickAndPlaceTM(Node):
                 break
             self.wait(2.0)
         else:
-            return []
+            # Six empty looks = an empty table; any other status = could not look
+            return [] if status == Status.TARGET_NOT_FOUND else None
         names = [d.classname for d in detections]
         self.get_logger().info(f"Detections: {names}")
         pickable = [
@@ -158,15 +159,20 @@ class SimPickAndPlaceTM(Node):
     def run(self):
         self.get_logger().info("Sim pick and place started")
         self.manipulation.open_gripper()
+        seen = 0  # most pickable objects seen at once
         for _ in range(self.max_objects * self.attempt_limit):
             # Only finish once the table looks empty twice in a row
             targets = self.look_at_table() or self.look_at_table()
             if not targets:
-                # Not cleared when an object was given up on after attempt_limit tries
-                self.cleared = all(
-                    n < self.attempt_limit for n in self.attempts.values()
+                # Cleared: table seen empty (None = could not look), nothing given up on, none knocked off
+                placed = sum(1 for _, o in self.results if o == "success")
+                self.cleared = (
+                    targets is not None
+                    and placed >= seen
+                    and all(n < self.attempt_limit for n in self.attempts.values())
                 )
                 break
+            seen = max(seen, len(targets))
             name = targets[0].classname
             outcome = self.pick_and_place(name)
             self.results.append((name, outcome))
