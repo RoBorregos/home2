@@ -7,8 +7,20 @@ Imitation-learning demos for FRIDA's xArm: move the arm by hand (teach mode), re
 ```bash
 ros2 launch frida_il demo_recorder.launch.py                      # robot: teach mode on
 ros2 launch frida_il demo_recorder.launch.py teach_mode:=false use_sim_time:=true joint_topic:=/joint_states   # sim
-ros2 run frida_il il_cli.py                                       # keyboard
+ros2 run frida_il il_cli.py                                       # keyboard, optional
 ```
+
+## Panel
+
+The launch also serves a browser panel on port 8090 (`ui:=false` to skip it): live ZED, arm state, free/lock the arm, record, replay at 25-100% speed, stop a replay, and watch saved episodes. It has no login and moves the arm, so it only listens on the robot itself; from a laptop open a tunnel and then http://localhost:8090:
+
+```bash
+ssh -L 8090:localhost:8090 orin@<robot>
+```
+
+A replay does not avoid obstacles: it goes straight to the demo start first. "Detener replay" is not an e-stop.
+
+## Keyboard
 
 | Key | Does |
 |---|---|

@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FRIDA demos</title>
+<link rel="icon" href="data:,">
 <style>
   :root {
     --bench: #cfd8dc; --panel: #f3f6f7; --ink: #12262f; --soft: #4b626d; --line: #a9b8bf;
@@ -60,7 +61,7 @@
   th, td { text-align: left; padding: 10px 14px 10px 0; border-bottom: 1px solid var(--line); }
   th { font-weight: 500; color: var(--soft); } td:last-child { text-align: right; white-space: nowrap; }
   td button { min-height: 38px; padding: 4px 12px; margin-left: 6px; }
-  .tools { display: flex; justify-content: space-between; gap: 16px; align-items: center; margin-bottom: 8px; }
+  .tools { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; align-items: center; margin-bottom: 8px; }
   .tools label { margin: 0; display: flex; gap: 10px; align-items: center; white-space: nowrap; }
   dialog { max-width: 470px; border: 0; border-radius: 14px; padding: 26px; color: var(--ink); }
   dialog::backdrop { background: rgb(18 38 47 / .65); } dialog h2 { font-size: 22px; }
@@ -130,7 +131,8 @@ async function run(name, body, done) {
   waiting = true; notice(''); draw();
   const r = await send(name, body);
   waiting = false;
-  notice(r.ok ? done : `No se pudo: ${r.message}`, !r.ok);
+  const stopped = r.message === 'replay stopped';
+  notice(r.ok ? done : stopped ? 'Replay detenido. No se guardó.' : `No se pudo: ${r.message}`, !r.ok && !stopped);
   await poll(); loadEpisodes();
   return r.ok;
 }
@@ -193,7 +195,7 @@ async function loadEpisodes() {
   let list; try { list = await (await fetch('/api/episodes')).json(); } catch { return; }
   $('empty').hidden = list.length > 0; $('episodes').replaceChildren(...list.map(e => {
     const tr = document.createElement('tr'), moved = e.moved.map((m, i) => m > 0.035 ? `${i + 1} (${deg(m)}°)` : '').filter(Boolean).join(', ');
-    for (const text of [e.index, e.kind === 'demo' ? 'Demo a mano' : `Replay de ${e.source}`, e.instruction || 'Sin tarea', `${e.seconds} s`, moved || 'Ninguna', e.grips ? `${e.grips} cambios` : 'Sin cambios'])
+    for (const text of [e.index, e.kind === 'demo' ? 'Demo a mano' : `Replay de ${e.source}`, e.instruction || 'Sin tarea', `${e.seconds} s`, moved || 'Ninguna', e.grips ? `${e.grips} ${e.grips === 1 ? 'cambio' : 'cambios'}` : 'Sin cambios'])
       tr.insertCell().textContent = text;
     const last = tr.insertCell(), add = (label, act, cls) => { const b = document.createElement('button'); b.textContent = label; b.onclick = act; if (cls) b.className = cls; last.append(b); };
     add('Ver', () => play(e));
