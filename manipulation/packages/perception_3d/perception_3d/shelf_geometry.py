@@ -45,7 +45,7 @@ class ShelfParams:
     wall_search: float = 0.20  # a wall must sit within this of the boards' extent
     # Vertical points this far in front of the boards are not walls (plinth, clutter).
     wall_front_margin: float = 0.10
-    # A plane further inside the boards' edge is an object's side, not a wall.
+    # A plane further inside the boards' edge is an object's face, not a wall.
     wall_inside_tolerance: float = 0.04
     wall_thickness: float = 0.02
     # Box unseen walls at the boards' edge: the scan often misses them.
@@ -202,6 +202,25 @@ def _fill_fraction(values: np.ndarray, lo: float, hi: float, width: float) -> fl
     return len(occupied) / bins
 
 
+def _covered(values: np.ndarray, width: float) -> float:
+    """Length covered by ``values``: occupied ``width`` bins times ``width``."""
+    return len(np.unique(np.floor(values / width).astype(np.int64))) * width
+
+
+def _tall_columns(strip: np.ndarray, height: float, gap: float, width: float) -> float:
+    """Width of the y-columns whose points rise ``height`` with no gap over ``gap``."""
+    columns = np.floor(strip[:, 1] / width).astype(np.int64)
+    tall = 0
+    for column in np.unique(columns):
+        z = np.sort(strip[columns == column, 2])
+        breaks = np.flatnonzero(np.diff(z) > gap)
+        starts = z[np.r_[0, breaks + 1]]
+        ends = z[np.r_[breaks, len(z) - 1]]
+        if np.max(ends - starts) >= height:
+            tall += 1
+    return tall * width
+
+
 # ======================================================================
 # Detection
 # ======================================================================
@@ -297,16 +316,20 @@ def _walls(
     for x_peak, _ in _histogram_peaks(
         back[:, 0], p.x_min, p.x_max, p.wall_bin, p.min_wall_points
     ):
-        if not -p.wall_search <= x_peak - boards_back_x <= p.wall_search:
-            continue  # inside the compartment, or a room wall far behind the shelf
+        # The boards end at the back wall, so a plane in front of their far edge is
+        # an object's face; far behind them it is a room wall.
+        if not -p.wall_inside_tolerance <= x_peak - boards_back_x <= p.wall_search:
+            continue
         strip = back[np.abs(back[:, 0] - x_peak) <= 1.5 * p.wall_bin]
-        z_lo, z_hi = _extent(strip[:, 2])
-        y_lo, y_hi = _extent(strip[:, 1])
-        tall = z_hi - z_lo >= p.wall_min_height
-        wide = y_hi - y_lo >= p.min_width_fraction * width
-        # Tall alone is not enough: an object's face near the back is tall too.
-        some_width = y_hi - y_lo >= p.back_wall_min_width_fraction * width
-        if not (wide or (tall and some_width)):
+        _, z_hi = _extent(strip[:, 2])
+        # Covered width and unbroken height, not the span: faces at the same depth
+        # at both ends of a board, or on two levels, are not one wall.
+        wide = _covered(strip[:, 1], p.extent_bin) >= p.min_width_fraction * width
+        tall = (
+            _tall_columns(strip, p.wall_min_height, p.max_board_thickness, p.extent_bin)
+            >= p.back_wall_min_width_fraction * width
+        )
+        if not (wide or tall):
             continue
         if found["back"] is None or x_peak < found["back"]:
             found["back"] = x_peak  # the nearest tall plane behind the boards

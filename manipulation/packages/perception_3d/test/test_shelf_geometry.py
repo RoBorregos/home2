@@ -13,6 +13,7 @@ from perception_3d.shelf_geometry import (
     Frame,
     ShelfNotFound,
     ShelfParams,
+    _tall_columns,
     detect_shelf,
 )
 
@@ -380,3 +381,52 @@ def test_tall_object_face_near_the_back_is_not_the_back_wall():
     geometry = detect_shelf(_with(shelf_frames(), 1, face))
     assert geometry.has_back_wall
     assert abs(geometry.back_x - BACK) < 0.02, geometry.back_x
+
+
+def _face(x, y_lo, y_hi, z_lo, z_hi):
+    """A robot-facing object face."""
+    return _patch([x], np.arange(y_lo, y_hi, STEP), np.arange(z_lo, z_hi, STEP))
+
+
+# Objects at the same depth moved the back wall up to 20 cm forward.
+SAME_DEPTH_OBJECTS = {
+    "two_cans_at_both_ends": [
+        _face(0.72, -0.38, -0.26, BOARDS[1], BOARDS[1] + 0.12),
+        _face(0.72, 0.26, 0.38, BOARDS[1], BOARDS[1] + 0.12),
+    ],
+    "bottle_and_cereal_box": [
+        _face(0.70, -0.20, -0.12, BOARDS[1], BOARDS[1] + 0.25),
+        _face(0.70, -0.10, 0.10, BOARDS[1], BOARDS[1] + 0.30),
+    ],
+    "boxes_on_two_levels": [
+        _face(0.83, -0.30, -0.15, BOARDS[1], BOARDS[1] + 0.15),
+        _face(0.83, 0.15, 0.30, BOARDS[2], BOARDS[2] + 0.15),
+    ],
+}
+
+
+@pytest.mark.parametrize("name", SAME_DEPTH_OBJECTS)
+def test_objects_at_the_same_depth_do_not_move_the_back_wall(name):
+    geometry = detect_shelf(_with(shelf_frames(), 1, *SAME_DEPTH_OBJECTS[name]))
+    assert geometry.has_back_wall
+    assert abs(geometry.back_x - BACK) < 0.02, geometry.back_x
+
+
+@pytest.mark.parametrize("name", SAME_DEPTH_OBJECTS)
+def test_objects_at_the_same_depth_are_not_an_unseen_back_wall(name):
+    frames = _with(shelf_frames(walls=False), 1, *SAME_DEPTH_OBJECTS[name])
+    geometry = detect_shelf(frames)
+    assert not geometry.has_back_wall
+    assert geometry.back_x > BACK - 0.03, geometry.back_x
+
+
+def test_faces_on_two_levels_are_not_one_tall_plane():
+    # Two 15 cm faces on boards 2 and 3 span 44 cm of height but neither is 25 cm.
+    strip = np.vstack(
+        [
+            _face(BACK, -0.30, -0.15, BOARDS[1], BOARDS[1] + 0.15),
+            _face(BACK, -0.30, -0.15, BOARDS[2], BOARDS[2] + 0.15),
+        ]
+    )
+    p = ShelfParams()
+    assert _tall_columns(strip, p.wall_min_height, p.max_board_thickness, 0.02) == 0
