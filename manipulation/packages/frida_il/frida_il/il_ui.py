@@ -27,8 +27,7 @@ from xarm_msgs.srv import SetInt16
 
 from frida_il import episode_io
 
-STREAM_PERIOD = 0.1  # s between live frames
-STREAM_WIDTH = 800
+LIVE_WIDTH = 480  # small: video and commands share one SSH tunnel over Wi-Fi
 
 
 class Panel(Node):
@@ -67,10 +66,12 @@ class Panel(Node):
         if self.image is None or time.monotonic() - self.image_at > 2.0:
             return None
         frame = self.bridge.imgmsg_to_cv2(self.image, desired_encoding="bgr8")
-        if frame.shape[1] > STREAM_WIDTH:
-            height = round(frame.shape[0] * STREAM_WIDTH / frame.shape[1])
-            frame = cv2.resize(frame, (STREAM_WIDTH, height))
-        return cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 70])[1].tobytes()
+        if frame.shape[1] > LIVE_WIDTH:
+            height = round(frame.shape[0] * LIVE_WIDTH / frame.shape[1])
+            frame = cv2.resize(
+                frame, (LIVE_WIDTH, height), interpolation=cv2.INTER_AREA
+            )
+        return cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 60])[1].tobytes()
 
     def call(self, client, request, timeout: float = 60.0) -> dict:
         """Blocks an HTTP thread until the service answers; the node spins on another thread."""
@@ -140,8 +141,12 @@ def make_handler(panel: Panel, page: bytes):
                 self._json(panel.snapshot())
             elif self.path == "/api/episodes":
                 self._json(episode_io.list_episodes(panel.root))
-            elif self.path.startswith("/live"):
-                self._stream()
+            elif self.path == "/live.jpg":
+                # One frame per request: the page asks again once it arrived, so video never queues up
+                jpeg = panel.jpeg()
+                if jpeg is None:
+                    return self._json({"message": "no camera image"}, 503)
+                self._send(jpeg, "image/jpeg")
             elif frame:
                 folder = episode_io.episode_dir(panel.root, int(frame[1]))
                 path = os.path.join(folder, "frames", f"{int(frame[2]):06d}.jpg")
@@ -151,20 +156,6 @@ def make_handler(panel: Panel, page: bytes):
                     self._send(f.read(), "image/jpeg")
             else:
                 self._json({"message": "not found"}, 404)
-
-        def _stream(self):
-            self.send_response(200)
-            self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=f")
-            self.end_headers()
-            try:
-                while rclpy.ok():
-                    jpeg = panel.jpeg()
-                    if jpeg:
-                        head = f"--f\r\nContent-Type: image/jpeg\r\nContent-Length: {len(jpeg)}\r\n\r\n"
-                        self.wfile.write(head.encode() + jpeg + b"\r\n")
-                    time.sleep(STREAM_PERIOD)
-            except (BrokenPipeError, ConnectionResetError):
-                pass
 
         def do_POST(self):
             # The custom header cannot be sent by another site without a CORS preflight

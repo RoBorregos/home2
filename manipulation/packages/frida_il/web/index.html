@@ -75,7 +75,7 @@
 <main>
   <section>
     <div class="view">
-      <img id="cam" alt="Cámara del brazo" src="/live">
+      <img id="cam" alt="Cámara del brazo">
       <p id="nocam">Sin imagen de la ZED. Revisa que su contenedor esté corriendo.</p>
     </div>
     <div class="player" id="player" hidden>
@@ -193,9 +193,7 @@ function draw() {
 }
 
 async function poll() {
-  try { const r = await fetch('/api/status', {signal: AbortSignal.timeout(2000)}); const was = s.camera; s = await r.json();
-    if (s.camera && !was && !player) $('cam').src = '/live?' + Date.now();
-  } catch { s = {...s, online: false, camera: false}; }
+  try { const r = await fetch('/api/status', {signal: AbortSignal.timeout(4000)}); s = await r.json(); } catch { s = {...s, online: false, camera: false}; }
   draw();
 }
 
@@ -222,7 +220,15 @@ function play(e) {
   draw(); $('cam').scrollIntoView({block: 'nearest'});
 }
 function stopPlayer() { clearInterval(player); player = null; $('player').hidden = true; }
-$('live').onclick = () => { stopPlayer(); $('cam').src = '/live?' + Date.now(); draw(); };
+$('live').onclick = () => { stopPlayer(); draw(); };
+// The next frame is requested only after the last one arrived, so a slow link gets fewer frames, not late commands
+async function live() {
+  if (s.camera && !player) try {
+    const r = await fetch('/live.jpg', {signal: AbortSignal.timeout(5000)});
+    if (r.ok && !player) { const old = $('cam').src; $('cam').src = URL.createObjectURL(await r.blob()); if (old.startsWith('blob:')) setTimeout(() => URL.revokeObjectURL(old), 1000); }
+  } catch {}
+  setTimeout(live, 100);
+}
 
 async function replay(e) {
   if (!await ask(`¿Repetir el episodio ${e.index}?`, 'El brazo irá directo al inicio de la demo y luego la repetirá. No esquiva obstáculos: despeja la mesa, aléjate y ten el e-stop a la mano.', 'Mover el brazo')) return;
@@ -253,7 +259,7 @@ $('manual').onclick = async () => {
 };
 $('cancel').onclick = async () => { const r = await send('cancel'); notice(r.ok ? 'Deteniendo el replay' : `No se pudo: ${r.message}. Usa el e-stop.`, !r.ok); };
 
-(async function loop() { await poll(); setTimeout(loop, 250); })(); loadEpisodes();
+(async function loop() { await poll(); setTimeout(loop, 250); })(); live(); loadEpisodes();
 </script>
 </body>
 </html>
