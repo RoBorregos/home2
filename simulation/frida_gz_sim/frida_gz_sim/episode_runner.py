@@ -115,6 +115,9 @@ def run_episode(runner: Runner, command: list[str], log: str, timeout: float):
                 result = re.sub(
                     r"\x1b\[[0-9;]*m", "", line.split("RESULT ", 1)[1]
                 ).strip()
+    # Stopped at the timeout: the task manager still reports what it placed before that
+    if not finished and "(sim timeout)" not in result:
+        result += " (sim timeout)"
     return result, runner.sim_seconds() - start_sim, time.monotonic() - start_wall
 
 
@@ -138,3 +141,4 @@ if __name__ == "__main__":
     assert math.isclose(score("success placed 3 attempts 3", 100.0), 2.8)
     assert math.isclose(score("failure placed 2 attempts 5", 0.0), 1.4)
     assert math.isclose(score("failure (sim timeout)", 900.0), -1.8)
+    assert math.isclose(score("failure placed 2 attempts 2 (sim timeout)", 70.0), 1.86)

@@ -180,7 +180,6 @@ class SimPickAndPlaceTM(Node):
             if sum(1 for _, o in self.results if o == "success") >= self.max_objects:
                 break
         self.manipulation.move_to_position("table_stare")
-        self.report()
 
     def report(self):
         successes = sum(1 for _, o in self.results if o == "success")
@@ -204,6 +203,7 @@ def main(args=None):
     except KeyboardInterrupt:
         pass
     finally:
+        node.report()  # also when stopped (episode timeout), so episodes.py scores what was placed
         node.destroy_node()
         rclpy.try_shutdown()
 

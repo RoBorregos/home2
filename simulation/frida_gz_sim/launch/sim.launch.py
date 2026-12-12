@@ -5,6 +5,7 @@ import os
 import re
 import tempfile
 
+import launch.logging
 from ament_index_python.packages import get_package_share_directory
 from frida_gz_sim.description import build_robot_description
 from launch import LaunchDescription
@@ -18,6 +19,8 @@ from launch.actions import (
 from launch.event_handlers import OnProcessExit
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
+
+RENDER_TIMEOUT = 180  # s to wait for the first camera frame, like the spawners' controller-manager timeout
 
 
 def _resource_path() -> str:
@@ -177,18 +180,25 @@ def launch_setup(context, *args, **kwargs):
     # gz stops stepping while it sets up rendering for the robot's camera, which ate the
     # spawners' 5 s switch timeout: start them once the camera has rendered a frame
     rendered = ExecuteProcess(
-        cmd=["gz", "topic", "-e", "-n", "1", "-t", "/zed_rgbd/camera_info"],
+        cmd=["timeout", f"{RENDER_TIMEOUT}"]
+        + ["gz", "topic", "-e", "-n", "1", "-t", "/zed_rgbd/camera_info"],
         output="log",
     )
+
+    def start_controllers(event, _context):
+        # Never rendered: say so, and start them anyway in case they still come up
+        if event.returncode != 0:
+            launch.logging.get_logger("sim.launch").error(
+                f"no /zed_rgbd/camera_info after {RENDER_TIMEOUT} s: the camera is not rendering"
+            )
+        return [
+            spawner("joint_state_broadcaster"),
+            spawner("xarm6_traj_controller"),
+            spawner("xarm_gripper_traj_controller"),
+        ]
+
     controllers = RegisterEventHandler(
-        OnProcessExit(
-            target_action=rendered,
-            on_exit=[
-                spawner("joint_state_broadcaster"),
-                spawner("xarm6_traj_controller"),
-                spawner("xarm_gripper_traj_controller"),
-            ],
-        )
+        OnProcessExit(target_action=rendered, on_exit=start_controllers)
     )
 
     cloud_fix = Node(
