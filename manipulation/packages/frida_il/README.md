@@ -4,7 +4,7 @@ Imitation-learning demos for FRIDA's xArm: move the arm by hand (teach mode), re
 
 ## Run
 
-On the robot, everything at once (ZED, arm driver, recorder and panel; `--build` the first time):
+On the robot, everything at once (ZED, arm driver, recorder and panel; it builds itself when needed, logs in `docker/manipulation/log/il`):
 
 ```bash
 ./run.sh --il

@@ -28,6 +28,14 @@ CYCLONE_SOURCE="source /usr/local/bin/cyclonedds_setup.sh"
 # Non-fatal: keep going on failure since the plugin's OMPL fallback works without VAMP.
 VAMP_SETUP="(bash /workspace/src/docker/manipulation/setup_vamp.sh || echo '[WARN] VAMP setup failed — vamp planning unavailable, OMPL fallback still works')"
 
+# --il builds itself when a pull brought launch or web files that are not installed yet
+if [ "$TASK" == "--il" ]; then
+    for file in ../../manipulation/packages/frida_il/{launch,web}/*.*; do
+        # -L: the installed links point to paths inside the container
+        [ -L "install/frida_il/share/frida_il/${file#*/frida_il/}" ] || BUILD="true"
+    done
+fi
+
 if [ "$BUILD" == "true" ]; then
     SETUP="$GPD_SETUP && $GPD_EXPORT && $SOURCE_ROS && $SOURCE_INTERFACES &&  $CYCLONE_SOURCE && $COLCON && $SOURCE"
 else
@@ -51,7 +59,8 @@ case $TASK in
         RUN="ros2 launch manipulation_general restaurant.launch.py"
         ;;
     "--il")
-        RUN="ros2 launch frida_il il.launch.py"
+        # Logs in the mounted log/ so they outlive the container
+        RUN="ROS_LOG_DIR=/workspace/log/il ros2 launch frida_il il.launch.py"
         ;;
     *)
         RUN="bash"

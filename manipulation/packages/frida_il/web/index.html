@@ -49,6 +49,7 @@
   .halt:hover:not(:disabled) { background: #000; }
   label { display: block; font-weight: 500; margin-bottom: 5px; }
   input[type=text], select { width: 100%; min-height: 46px; padding: 8px 12px; border: 2px solid var(--line); border-radius: 6px; background: #fff; }
+  #why { margin: 0; font-weight: 600; }
   #notice { min-height: 24px; margin: 0; } #notice.bad { color: var(--rec); font-weight: 600; }
 
   .joints { margin-top: 20px; display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
@@ -92,6 +93,7 @@
       <div id="task"><label for="instruction">Tarea que vas a enseñar</label>
         <input type="text" id="instruction" placeholder="pick the cup and place it on the table" autocomplete="off"></div>
       <button class="record" id="start">Grabar demo</button>
+      <p id="why" hidden></p>
       <button class="record" id="stop" hidden>Guardar demo</button>
       <button id="discard" hidden>Descartar demo</button>
       <div class="row"><button id="manual">Soltar brazo</button><button id="gripper">Cerrar gripper</button></div>
@@ -121,10 +123,12 @@ $('joints').innerHTML = [1,2,3,4,5,6].map(i => `<div><b>0°</b>Articulación ${i
 function notice(text, bad) { $('notice').textContent = text; $('notice').className = bad ? 'bad' : ''; }
 
 async function send(name, body = {}) {
+  // A hung tunnel must not leave the buttons disabled; a replay lasts as long as its demo
+  const signal = AbortSignal.timeout(name === 'replay' ? 1800e3 : 25e3);
   try {
-    const r = await fetch('/api/' + name, {method: 'POST', headers: {'X-Frida-IL': '1', 'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+    const r = await fetch('/api/' + name, {method: 'POST', signal, headers: {'X-Frida-IL': '1', 'Content-Type': 'application/json'}, body: JSON.stringify(body)});
     return await r.json();
-  } catch { return {ok: false, message: 'Se perdió la conexión con el robot'}; }
+  } catch { return {ok: false, message: 'el robot no respondió. Revisa el túnel SSH y recarga la página'}; }
 }
 // One command at a time; stopping a replay never waits for the others
 async function run(name, body, done) {
@@ -138,11 +142,13 @@ async function run(name, body, done) {
 }
 function ask(title, text, yes) {
   $('ctitle').textContent = title; $('ctext').textContent = text; $('cyes').textContent = yes;
-  $('confirm').showModal(); $('cno').focus();
+  const box = $('confirm'); box.returnValue = '';
+  box.showModal(); $('cno').focus();
+  // Answer only once it has closed, or that close event would cancel the next question
   return new Promise(ok => {
-    $('cyes').onclick = () => { ok(true); $('confirm').close(); };
-    $('cno').onclick = () => $('confirm').close();
-    $('confirm').onclose = () => ok(false);
+    $('cyes').onclick = () => box.close('yes');
+    $('cno').onclick = () => box.close();
+    box.onclose = () => ok(box.returnValue === 'yes');
   });
 }
 
@@ -164,6 +170,8 @@ function draw() {
   $('start').hidden = rec || s.replaying; $('stop').hidden = $('discard').hidden = !rec;
   $('task').hidden = s.replaying; $('instruction').disabled = rec;
   $('start').disabled = blocked || !s.camera; $('gripper').disabled = blocked;
+  const why = !s.online ? 'No se puede grabar: el recorder no responde.' : s.err ? 'No se puede grabar: el xArm está en error.' : !s.camera ? 'No se puede grabar: no llega imagen de la ZED.' : '';
+  $('why').textContent = why; $('why').hidden = !why || rec || s.replaying;
   $('stop').disabled = $('discard').disabled = waiting || !s.online;
   $('manual').disabled = blocked || rec || !s.teach_mode;
   $('manual').textContent = s.mode === 2 ? 'Bloquear brazo' : 'Soltar brazo';
@@ -229,7 +237,7 @@ async function saveTask() {
 }
 $('instruction').oninput = () => typed = true; $('instruction').onchange = saveTask;
 $('start').onclick = async () => {
-  if (!$('instruction').value.trim()) { notice('Escribe primero la tarea: el modelo aprende de ese texto.', true); $('instruction').focus(); return; }
+  if (!$('instruction').value.trim() && !await ask('¿Grabar sin tarea?', 'Sirve para probar el brazo, pero no para entrenar: el modelo aprende de ese texto.', 'Grabar sin tarea')) { $('instruction').focus(); return; }
   if (!await saveTask()) return;
   if (s.mode !== 2 && s.teach_mode && !await ask('Sujeta el brazo', 'Al empezar a grabar el brazo se suelta y puede bajar por su peso.', 'Ya lo sujeto, grabar')) return;
   if (player) $('live').click();
