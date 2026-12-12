@@ -5,8 +5,6 @@ Uses the real vision and manipulation subtask managers; navigation and HRI are n
 involved because the robot base is static in front of the table.
 """
 
-import time
-
 import rclpy
 import tf2_geometry_msgs  # noqa: F401 (registers PointStamped transforms)
 from frida_constants.manipulation_constants import GRIPPER_GRASP_STATE_TOPIC
@@ -54,6 +52,7 @@ class SimPickAndPlaceTM(Node):
         self.attempts: dict[str, int] = {}
         self.results: list[tuple[str, str]] = []
         self.holding = False
+        self.cleared = False
         self.tf_buffer = Buffer()
         self.tf_listener = TransformListener(self.tf_buffer, self)
         self.create_subscription(
@@ -64,9 +63,9 @@ class SimPickAndPlaceTM(Node):
         )
 
     def wait(self, seconds: float):
-        """Sleep while keeping the node spinning."""
-        end = time.time() + seconds
-        while time.time() < end:
+        """Sleep on the node clock (sim time with use_sim_time) while keeping the node spinning."""
+        end = self.get_clock().now() + Duration(seconds=seconds)
+        while self.get_clock().now() < end:
             rclpy.spin_once(self, timeout_sec=0.1)
 
     def on_dining_table(self, detection) -> bool:
@@ -163,6 +162,10 @@ class SimPickAndPlaceTM(Node):
             # Only finish once the table looks empty twice in a row
             targets = self.look_at_table() or self.look_at_table()
             if not targets:
+                # Not cleared when an object was given up on after attempt_limit tries
+                self.cleared = all(
+                    n < self.attempt_limit for n in self.attempts.values()
+                )
                 break
             name = targets[0].classname
             outcome = self.pick_and_place(name)
@@ -180,6 +183,10 @@ class SimPickAndPlaceTM(Node):
             self.get_logger().info(f"  {name:12s} {outcome}")
         self.get_logger().info(
             f"  placed {successes} object(s) in {len(self.results)} attempt(s)"
+        )
+        # One line for episodes.py: success once the table looks empty
+        self.get_logger().info(
+            f"  RESULT {'success' if self.cleared else 'failure'} placed {successes} attempts {len(self.results)}"
         )
 
 

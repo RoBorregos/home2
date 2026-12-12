@@ -7,7 +7,6 @@ Read this file top to bottom and you have the whole pick.
 """
 
 import copy
-import time
 from dataclasses import dataclass, field, replace
 from typing import Iterator, List, Optional, Tuple
 
@@ -182,7 +181,7 @@ def _pick(
         outcome = _run_strategy(arm, strategy, grasp_set)
         if outcome is not None:
             break
-        time.sleep(0.2)
+        arm.sleep(0.2)
 
     if outcome is None:
         log.error(f"[{strategy_key}] pick failed: no candidate succeeded")

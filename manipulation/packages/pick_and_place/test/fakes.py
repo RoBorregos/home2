@@ -310,6 +310,12 @@ class FakeArm:
 
         return Time()
 
+    def seconds(self):
+        return 0.0
+
+    def sleep(self, seconds):
+        pass
+
     @property
     def estop_active(self):
         return self._estop

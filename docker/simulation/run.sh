@@ -21,6 +21,7 @@ AREA=manip
 GUI=true
 RVIZ_VIEW=true
 MOVEIT_RVIZ=false
+SIM_TIME_ONLY=false
 for arg in "${ARGS[@]}"; do
   case $arg in
     --manip) AREA=manip ;;
@@ -29,6 +30,7 @@ for arg in "${ARGS[@]}"; do
     --headless) GUI=false ;;
     --no-rviz) RVIZ_VIEW=false ;;
     --moveit-rviz) MOVEIT_RVIZ=true ;;
+    --rl) SIM_TIME_ONLY=true ;;
   esac
 done
 
@@ -45,6 +47,8 @@ Tasks:
                    (ppc; flags: --seed N, --gui). Report in docker/simulation/logs/runs/
   --scenario <f>   Replay a saved scenario.json
   --suite          Run several seeds and summarize (flags: --tasks ppc --seeds 1,2,3)
+  --episodes       Run episodes on the running sim, reset between them instead of relaunched
+                   (flags: -n 20 --params tune.json [-- <episode command>]; default the --tm task)
   --test           Run the harness unit tests
   --tm             Run the pick-and-place task manager (foreground)
   --nav-tm         Run the navigation task manager (foreground)
@@ -58,6 +62,7 @@ Flags:
   --headless       Do not open the Gazebo window
   --no-rviz        Do not open RViz
   --moveit-rviz    Also open MoveIt's own RViz
+  --rl             Time every sim node and the pick pipeline on sim time only (needed by --episodes)
   --recreate       Recreate the container
   --stop | --down  Stop / remove the container
   --clean          Delete build/, install/ and log/
@@ -68,6 +73,11 @@ Examples:
   ./run.sh simulation --nav-tm
   ./run.sh simulation --manip --headless --no-rviz
   ./run.sh simulation --task ppc --seed 3
+  SIM_RTF=2 ./run.sh simulation --manip --rl --headless --no-rviz && ./run.sh simulation --episodes -n 20
+  SIM_INSTANCE=1 ./run.sh simulation --manip --rl --headless --no-rviz   # a second sim beside the first
+
+Env: SIM_RTF (physics real-time factor, 0 = as fast as the CPU allows), SIM_INSTANCE (N > 0 runs
+its own sim in the container: DDS domain +N, gz partition, logs in docker/simulation/logs/instanceN)
 USAGE
 }
 
@@ -78,7 +88,7 @@ esac
 # The environment type and run.sh's own flags stay here; the rest goes to the task harness
 HARNESS_ARGS=()
 for arg in "${ARGS[@]}"; do
-  [[ "$arg" =~ ^(cpu|cuda|l4t|-d|--build|--build-image|--upload-image|--clean|--recreate|--headless|--no-rviz|--moveit-rviz)$ ]] \
+  [[ "$arg" =~ ^(cpu|cuda|l4t|-d|--build|--build-image|--upload-image|--clean|--recreate|--headless|--no-rviz|--moveit-rviz|--rl)$ ]] \
     || HARNESS_ARGS+=("$arg")
 done
 
@@ -102,6 +112,18 @@ SETUP="source /opt/ros/jazzy/setup.bash && source /usr/local/bin/cyclonedds_setu
 PACKAGES="frida_interfaces frida_constants frida_gz_sim frida_task_sim task_manager manipulation_general xarm6_ikfast_plugin nav_main map_context ira_laser_tools"
 IGNORE="realsense_gazebo_plugin xarm_gazebo mujoco_ros2_control mujoco_spawn vamp vamp_moveit_plugin omnidriver sllidar_ros2 p9n_node p9n_interface"
 
+# Parallel sims share the container; instance N gets its own DDS domain, gz partition and logs
+SIM_INSTANCE=${SIM_INSTANCE:-0}
+LOGS=logs
+INSTANCE_ENV=""
+if [ "$SIM_INSTANCE" != 0 ]; then
+  LOGS=logs/instance$SIM_INSTANCE
+  INSTANCE_ENV="-e GZ_PARTITION=frida_sim_$SIM_INSTANCE"
+  mkdir -p "$LOGS"
+fi
+# This instance's PIDs matching a pattern: its processes carry its ROS_DOMAIN_ID
+MINE='mine() { for p in $(pgrep -f "$1"); do grep -qz "^ROS_DOMAIN_ID=$DOMAIN\$" /proc/$p/environ 2>/dev/null && echo $p; done; }'
+
 ensure_container() {
   if [ -n "$BUILD_IMAGE" ] || [ -z "$(docker ps -q -f name=^home2-simulation$)" ]; then
     $COMPOSE up -d $BUILD_IMAGE
@@ -111,14 +133,14 @@ ensure_container() {
 in_container() {
   local tty_flag="-i"
   [ -t 0 ] && tty_flag="-it"
-  docker exec $tty_flag home2-simulation bash -c "$SETUP && $1"
+  docker exec $tty_flag -e ROS_DOMAIN_ID=$DOMAIN $INSTANCE_ENV home2-simulation bash -c "$SETUP && $1"
 }
 
 in_background() {
   local name=$1
   local cmd=$2
-  docker exec -d home2-simulation bash -c "$SETUP && exec $cmd > /workspace/sim_logs/$name.log 2>&1"
-  echo "started $name (log: docker/simulation/logs/$name.log)"
+  docker exec -d -e ROS_DOMAIN_ID=$DOMAIN $INSTANCE_ENV home2-simulation bash -c "$SETUP && exec $cmd > /workspace/sim_$LOGS/$name.log 2>&1"
+  echo "started $name (log: docker/simulation/$LOGS/$name.log)"
 }
 
 build_ws() {
@@ -133,9 +155,9 @@ wait_for_logs() {
   local deadline=$((SECONDS + ${READY_TIMEOUT:-300}))
   local pair
   for pair in "$@"; do
-    until grep -q "${pair#*:}" "logs/${pair%%:*}.log" 2>/dev/null; do
+    until grep -q "${pair#*:}" "$LOGS/${pair%%:*}.log" 2>/dev/null; do
       if [ $SECONDS -ge $deadline ]; then
-        echo "timed out waiting for '${pair#*:}' in docker/simulation/logs/${pair%%:*}.log" >&2
+        echo "timed out waiting for '${pair#*:}' in docker/simulation/$LOGS/${pair%%:*}.log" >&2
         return 1
       fi
       sleep 2
@@ -164,12 +186,12 @@ start_all() {
   if [ "$GUI" = true ] || [ "$RVIZ_VIEW" = true ] || [ "$MOVEIT_RVIZ" = true ]; then
     xhost +local: >/dev/null
   fi
-  rm -f logs/sim.log logs/manipulation.log logs/vision.log logs/rviz.log logs/navigation.log
-  in_background sim "ros2 launch frida_gz_sim sim.launch.py $(sim_args)"
+  rm -f $LOGS/sim.log $LOGS/manipulation.log $LOGS/vision.log $LOGS/rviz.log $LOGS/navigation.log
+  in_background sim "ros2 launch frida_gz_sim sim.launch.py $(sim_args) rtf:=${SIM_RTF:-1.0} sim_time_only:=$SIM_TIME_ONLY"
   wait_for_logs "sim:activated xarm6_traj_controller"
 
   if [ "$AREA" = manip ] || [ "$AREA" = all ]; then
-    in_background manipulation "ros2 launch frida_gz_sim sim_manipulation.launch.py show_rviz:=$MOVEIT_RVIZ"
+    in_background manipulation "ros2 launch frida_gz_sim sim_manipulation.launch.py show_rviz:=$MOVEIT_RVIZ sim_time_only:=$SIM_TIME_ONLY"
     in_background vision "ros2 launch frida_gz_sim sim_vision.launch.py"
   fi
   if [ "$AREA" = nav ] || [ "$AREA" = all ]; then
@@ -199,12 +221,12 @@ start_rviz() {
 }
 
 kill_sim() {
-  # Bracketed patterns keep pkill from matching (and killing) this very shell
-  docker exec home2-simulation bash -c "pkill -INT -f '[r]os2 launch'; sleep 3; pkill -9 -f '[g]z sim'; pkill -9 -f '[/]workspace/install/'; pkill -9 -f '[/]opt/ros/jazzy/lib/'; true" >/dev/null 2>&1 || true
+  # Bracketed patterns keep pgrep from matching (and killing) this very shell
+  docker exec -e DOMAIN=$DOMAIN home2-simulation bash -c "$MINE; kill -INT \$(mine '[r]os2 launch') 2>/dev/null; sleep 3; kill -9 \$(mine '[g]z sim') \$(mine '[/]workspace/install/') \$(mine '[/]opt/ros/jazzy/lib/') 2>/dev/null; true" >/dev/null 2>&1 || true
   # Starting a new stack while the old one still holds its DDS endpoints leaves the
   # /clock bridge dead, so wait for the processes to actually go
   local waited=0
-  while docker exec home2-simulation bash -c "pgrep -f '[g]z sim|[/]opt/ros/jazzy/lib/ros_gz_bridge' >/dev/null" 2>/dev/null; do
+  while docker exec -e DOMAIN=$DOMAIN home2-simulation bash -c "$MINE; [ -n \"\$(mine '[g]z sim|[/]opt/ros/jazzy/lib/ros_gz_bridge')\" ]" 2>/dev/null; do
     [ $waited -ge 20 ] && break
     sleep 1
     waited=$((waited + 1))
@@ -219,6 +241,7 @@ if [ "$UPLOAD_IMAGE" == "true" ]; then
 fi
 
 ensure_container
+DOMAIN=$(( $(docker exec home2-simulation printenv ROS_DOMAIN_ID 2>/dev/null || echo 77) + SIM_INSTANCE ))
 if [ "$BUILD" == "true" ]; then
   build_ws
 fi
@@ -231,6 +254,7 @@ case $TASK in
   --suite)
     kill_sim
     in_container "ros2 run frida_task_sim run_suite.py ${HARNESS_ARGS[*]:1}" ;;
+  --episodes) in_container "ros2 run frida_gz_sim episodes.py ${HARNESS_ARGS[*]:1}" ;;
   --test) in_container "PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python3 -m pytest -q /workspace/src/simulation/frida_task_sim/test" ;;
   --tm) in_container "ros2 run frida_gz_sim sim_pnp_task_manager.py" ;;
   --nav-tm) in_container "ros2 run frida_gz_sim sim_nav_task_manager.py" ;;

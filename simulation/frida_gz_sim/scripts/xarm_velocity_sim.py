@@ -46,6 +46,8 @@ class XArmVelocitySim(Node):
         super().__init__("xarm_velocity_sim")
         group = ReentrantCallbackGroup()
         self.mode = 1
+        # RL episodes: the pipeline times on sim time too, so lines run at the commanded sim speed
+        self.sim_time_only = self.declare_parameter("sim_time_only", False).value
         # Sim seconds per wall second, so commanded speeds hold in wall time
         self.rtf = 1.0
         self._last_tick = None
@@ -79,9 +81,12 @@ class XArmVelocitySim(Node):
         self.create_service(
             MoveVelocity, XARM_MOVEVELOCITY_SERVICE, self._ok, callback_group=group
         )
-        # Wall clock: robot_states must keep flowing whatever the real-time factor
+        # Wall clock: robot_states must keep flowing whatever the real-time factor (sim clock for RL)
         self.create_timer(
-            1.0 / RATE, self._step, callback_group=group, clock=rclpy.clock.Clock()
+            1.0 / RATE,
+            self._step,
+            callback_group=group,
+            clock=None if self.sim_time_only else rclpy.clock.Clock(),
         )
         self.get_logger().info("xArm velocity-mode emulator ready")
 
@@ -149,7 +154,9 @@ class XArmVelocitySim(Node):
         """Plan a straight TCP line along the commanded velocity and stream it."""
         tcp = self.tcp()
         # The pick pipeline times its moves on the wall clock; the controller runs on sim time
-        speed = float(np.linalg.norm(self.velocity)) / self.rtf
+        speed = float(np.linalg.norm(self.velocity)) / (
+            1.0 if self.sim_time_only else self.rtf
+        )
         if (
             tcp is None
             or len(self.joints) < len(JOINTS)

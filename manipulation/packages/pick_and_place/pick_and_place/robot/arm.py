@@ -126,9 +126,17 @@ class AttachResult:
 class RobotArm:
     """The robot, as the pipelines see it."""
 
+    _sim_clock = False  # set in __init__ from the core's sim_time_only
+
     def __init__(self, node):
         self._node = node
         self._log = node.get_logger()
+        # RL episodes (sim launched with sim_time_only) time every wait on sim time; the robot keeps the wall clock
+        self._sim_clock = (
+            node.has_parameter("sim_time_only")
+            and node.get_parameter("sim_time_only").value
+            and node.get_parameter("use_sim_time").value
+        )
         group = node.callback_group
 
         # --- state fed by subscriptions ------------------------------------
@@ -330,9 +338,37 @@ class RobotArm:
         if self._goal_handle is not None and self._goal_handle.is_cancel_requested:
             raise PickAborted("goal cancelled")
 
+    def seconds(self) -> float:
+        """time.time(), or sim seconds when the sim runs sim_time_only (RL episodes)."""
+        if self._sim_clock:
+            return self._node.get_clock().now().nanoseconds / 1e9
+        return time.time()
+
+    def _sim_wait(self, done, seconds: float) -> bool:
+        """Polls done() for up to `seconds` sim seconds, with a 10x wall backstop for a stalled clock."""
+        end, wall_end = (
+            self.seconds() + seconds,
+            time.monotonic() + 10.0 * seconds + 1.0,
+        )
+        while not done():
+            if self.seconds() >= end or time.monotonic() >= wall_end:
+                return False
+            time.sleep(0.002)
+        return True
+
+    def sleep(self, seconds: float) -> None:
+        """time.sleep(), or sim seconds when the sim runs sim_time_only."""
+        if self._sim_clock:
+            self._sim_wait(lambda: False, seconds)
+        else:
+            time.sleep(seconds)
+
     def wait_for_future(self, future, timeout=60):
         """Wait for a future, yielding to the executor. False on timeout."""
-        result = wait_for_future(future, timeout=timeout)
+        if self._sim_clock and future is not None:
+            result = future if self._sim_wait(future.done, timeout) else False
+        else:
+            result = wait_for_future(future, timeout=timeout)
         if result is False:
             self._log.error(f"Future did not complete within {timeout}s")
             return False
@@ -363,11 +399,11 @@ class RobotArm:
         label = f"[{self._context}] {name}" if self._context else f"[{name}]"
         self._publish_feedback(f"{self._context}/{name}" if self._context else name)
         self._log.info(f"{label}: start")
-        started = time.time()
+        started = self.seconds()
         try:
             yield
         finally:
-            self._log.info(f"{label}: done in {time.time() - started:.2f}s")
+            self._log.info(f"{label}: done in {self.seconds() - started:.2f}s")
 
     def _publish_feedback(self, state: str):
         if self._goal_handle is None or self._feedback_factory is None:
@@ -521,12 +557,12 @@ class RobotArm:
     def open_gripper(self, settle_s: float = 0.5) -> None:
         self._gripper_client.wait_for_service(timeout_sec=2.0)
         open_gripper(self._gripper_client)
-        time.sleep(settle_s)
+        self.sleep(settle_s)
 
     def close_gripper(self, settle_s: float = 1.5) -> None:
         self._gripper_client.wait_for_service(timeout_sec=2.0)
         close_gripper(self._gripper_client)
-        time.sleep(settle_s)
+        self.sleep(settle_s)
 
     # ==================================================================
     # Planning scene
@@ -537,7 +573,7 @@ class RobotArm:
         if self._clear_octomap_client.wait_for_service(timeout_sec=1.0):
             future = self._clear_octomap_client.call_async(Empty.Request())
             self.wait_for_future(future, timeout=2.0)
-        time.sleep(settle_s)
+        self.sleep(settle_s)
 
     def get_collision_objects(self):
         request = GetCollisionObjects.Request()
@@ -698,7 +734,7 @@ class RobotArm:
             raise PickHardwareError(f"[{label}] could not enter mode 5")
 
         self._log.info(f"[{label}] waiting {MODE_SWITCH_SETTLE_TIME}s for mode 5")
-        time.sleep(MODE_SWITCH_SETTLE_TIME)
+        self.sleep(MODE_SWITCH_SETTLE_TIME)
         try:
             yield
         finally:
@@ -762,7 +798,7 @@ class RobotArm:
         for _ in range(samples):
             if self._latest_joint_state is not None:
                 readings.append(list(self._latest_joint_state.effort))
-            time.sleep(0.02)
+            self.sleep(0.02)
 
         if len(readings) < required:
             self._log.error(f"[{label}] not enough baseline readings")
@@ -780,7 +816,7 @@ class RobotArm:
         history = deque()  # (timestamp, effort) inside the jump window
         consecutive = 0
         last_log = 0.0
-        start_time = time.time()
+        start_time = self.seconds()
         last_time = start_time
 
         fast_until = guard.fast_until or guard.min_contact_descent
@@ -799,9 +835,9 @@ class RobotArm:
         descended = 0.0
         entered_ramp = speed != fast_speed
 
-        while (time.time() - start_time) < guard.timeout:
-            time.sleep(0.02)
-            now = time.time()
+        while (self.seconds() - start_time) < guard.timeout:
+            self.sleep(0.02)
+            now = self.seconds()
             elapsed = now - start_time
             descended += (now - last_time) * speed / 1000.0
             last_time = now
@@ -868,7 +904,7 @@ class RobotArm:
                 )
                 return True, descended
 
-        elapsed = time.time() - start_time
+        elapsed = self.seconds() - start_time
         self._log.warn(
             f"[{label}] timeout after {elapsed:.1f}s "
             f"(~{descended * 1000:.1f}mm descended)"
@@ -900,14 +936,14 @@ class RobotArm:
 
         # Read the start position before any mode switch, so a stale TCP reading
         # cannot be mistaken for progress.
-        wait_start = time.time()
+        wait_start = self.seconds()
         while self.tcp_xyz() is None:
-            if time.time() - wait_start > 2.0:
+            if self.seconds() - wait_start > 2.0:
                 self._log.error(
                     f"[{label}] no robot_states after 2s, cannot verify the move"
                 )
                 return False
-            time.sleep(0.05)
+            self.sleep(0.05)
 
         start_xyz = self.tcp_xyz()
         self._log.info(
@@ -929,11 +965,11 @@ class RobotArm:
             self._send_cartesian_velocity(speed_mm_s, label, direction)
 
             timeout = (distance_m * 1000.0 / speed_mm_s) * DESCENT_TIMEOUT_FACTOR
-            loop_start = time.time()
+            loop_start = self.seconds()
 
             while True:
-                time.sleep(0.02)  # 50 Hz
-                elapsed = time.time() - loop_start
+                self.sleep(0.02)  # 50 Hz
+                elapsed = self.seconds() - loop_start
 
                 if elapsed > timeout:
                     self._log.warn(
@@ -1101,12 +1137,12 @@ class RobotArm:
             return False
 
     def _wait_mode_report(self, reported, label: str):
-        start = time.time()
-        while time.time() - start < MODE_SWITCH_TIMEOUT:
+        start = self.seconds()
+        while self.seconds() - start < MODE_SWITCH_TIMEOUT:
             robot = self._latest_robot_state
             if robot is not None and reported(robot):
                 return
-            time.sleep(0.02)
+            self.sleep(0.02)
         self._log.warn(f"[xArm] {label} not reported after {MODE_SWITCH_TIMEOUT}s")
 
     def _stop_cartesian_velocity(self):
@@ -1129,12 +1165,12 @@ class RobotArm:
         for attempt in range(MODE1_RETRY_ATTEMPTS):
             if not self._set_xarm_mode(0):
                 self._log.warn(f"[xArm] mode 0 failed (attempt {attempt + 1})")
-                time.sleep(1.0)
+                self.sleep(1.0)
                 continue
 
             if not self._set_xarm_mode(1):
                 self._log.warn(f"[xArm] mode 1 failed (attempt {attempt + 1})")
-                time.sleep(1.0)
+                self.sleep(1.0)
                 continue
 
             if on_mode1 is not None:
@@ -1146,15 +1182,15 @@ class RobotArm:
         self._log.error("[xArm] CRITICAL: could not restore mode 1!")
 
     def _wait_mode1_ready(self):
-        start = time.time()
-        time.sleep(MODE1_MIN_WAIT)
-        while time.time() - start < MODE1_RECOVERY_TIME:
+        start = self.seconds()
+        self.sleep(MODE1_MIN_WAIT)
+        while self.seconds() - start < MODE1_RECOVERY_TIME:
             robot = self._latest_robot_state
             if robot is not None and robot.mode == 1:
                 if robot.state in MODE1_READY_STATES:
                     self._log.info(
-                        f"[xArm] mode 1 ready after {time.time() - start:.2f}s"
+                        f"[xArm] mode 1 ready after {self.seconds() - start:.2f}s"
                     )
                     return
-            time.sleep(0.05)
+            self.sleep(0.05)
         self._log.warn(f"[xArm] mode 1 not ready after {MODE1_RECOVERY_TIME}s")
