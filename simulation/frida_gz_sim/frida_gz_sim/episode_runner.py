@@ -69,16 +69,18 @@ class Runner(Node):
         return result is not None and all(r.successful for r in result.results)
 
     def sim_time_only(self) -> bool:
-        """True when the sim was started with --rl (the xArm emulator's sim_time_only)."""
+        """True when both launches got --rl: sim.launch (cloud_frame_fix) and sim_manipulation (xArm emulator)."""
         # Sim time starts with the first /clock; limits taken before it would expire at once
         deadline = time.monotonic() + 30.0
         while self.sim_seconds() == 0.0 and time.monotonic() < deadline:
             pass
         request = GetParameters.Request(names=["sim_time_only"])
-        result = self.call(
-            GetParameters, "/xarm_velocity_sim/get_parameters", request, 10.0
-        )
-        return bool(result and result.values and result.values[0].bool_value)
+        for node in ("/cloud_frame_fix", "/xarm_velocity_sim"):
+            result = self.call(GetParameters, f"{node}/get_parameters", request, 10.0)
+            if not (result and result.values and result.values[0].bool_value):
+                self.get_logger().error(f"{node} is not on sim_time_only")
+                return False
+        return True
 
     def reset_episode(self):
         """Trigger reply of /sim/episode/reset; the first call saves the scene instead."""

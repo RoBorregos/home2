@@ -173,6 +173,8 @@ def main():
     except KeyboardInterrupt:
         pass
     finally:
+        if trial and len(rewards) < args.tune:  # stopped mid-trial: close it as failed
+            study.tell(trial, state=optuna.trial.TrialState.FAIL)
         runner.destroy_node()
         rclpy.try_shutdown()
     print(summarize(rows, space))
