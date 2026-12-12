@@ -43,6 +43,7 @@ JOINTS = [f"joint{i}" for i in range(1, 7)]
 TEACH_MODE = 2  # xArm manual mode: the arm is moved by hand
 MOVEIT_MODE = 1
 GRIPPER_IO = 1  # tool digital output of the gripper (0 open, 1 closed)
+CONTROLLER_RESTART = 1.5  # s the driver takes to restart the controller after mode 1
 APPROACH_SPEED = 0.3  # rad/s of the joint farthest from the replay start
 
 
@@ -222,11 +223,24 @@ class DemoRecorder(Node):
             self.get_logger().error(f"could not switch the xArm to mode {mode}")
         return ok
 
+    def _to_teach(self) -> bool:
+        """Mode 0 then 2: straight from mode 1 the arm ends up in mode 0."""
+        if self.robot_mode == TEACH_MODE:
+            return True
+        if self._xarm_mode(0) and self._xarm_mode(TEACH_MODE):
+            return True
+        self._back_to_moveit()  # do not leave the arm half way
+        return False
+
     def _back_to_moveit(self) -> bool:
         """Mode 0 then 1 so the trajectory controller and MoveIt take the arm again."""
         if not self.teach_mode:
             return True
-        return self._xarm_mode(0) and self._xarm_mode(MOVEIT_MODE)
+        if not (self._xarm_mode(0) and self._xarm_mode(MOVEIT_MODE)):
+            return False
+        # A goal sent before the controller is back is rejected or aborted
+        self._wait(lambda: False, CONTROLLER_RESTART)
+        return self.robot_mode == MOVEIT_MODE
 
     def _set_gripper(self, closed: int) -> bool:
         request = SetDigitalIO.Request(ionum=GRIPPER_IO, value=int(closed))
@@ -277,11 +291,7 @@ class DemoRecorder(Node):
         if self.episode is not None or self.busy:
             response.success, response.message = False, "already recording"
             return response
-        if (
-            self.teach_mode
-            and self.robot_mode != TEACH_MODE
-            and not self._xarm_mode(TEACH_MODE)
-        ):
+        if self.teach_mode and not self._to_teach():
             response.success, response.message = False, "could not enter teach mode"
             return response
         self._begin("demo")
@@ -327,9 +337,7 @@ class DemoRecorder(Node):
                 "stop the recording first" if self.episode else "teach mode is off"
             )
             return response
-        response.success = (
-            self._xarm_mode(TEACH_MODE) if request.data else self._back_to_moveit()
-        )
+        response.success = self._to_teach() if request.data else self._back_to_moveit()
         response.message = (
             ("arm free" if request.data else "arm locked")
             if (response.success)
