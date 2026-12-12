@@ -8,7 +8,6 @@ the octomap and calls every extra_resets Trigger service (scene props such as a 
 """
 
 import json
-import subprocess
 import threading
 import time
 
@@ -20,6 +19,8 @@ from frida_constants.manipulation_constants import (
 )
 from frida_gz_sim.objects import GRASPABLE_OBJECTS, ROBOT_MODEL, WORLD_NAME
 from geometry_msgs.msg import Twist
+from gz.msgs10.boolean_pb2 import Boolean
+from gz.msgs10.pose_pb2 import Pose
 from gz.msgs10.pose_v_pb2 import Pose_V
 from gz.transport13 import Node as GzNode
 from gz.transport13 import SubscribeOptions
@@ -169,20 +170,14 @@ class EpisodeReset(Node):
 
     def _set_pose(self, name: str, pose) -> bool:
         (x, y, z), (qx, qy, qz, qw) = pose
-        request = (
-            f'name: "{name}", position: {{x: {x}, y: {y}, z: {z}}}, '
-            f"orientation: {{x: {qx}, y: {qy}, z: {qz}, w: {qw}}}"
+        request = Pose(name=name)
+        request.position.x, request.position.y, request.position.z = x, y, z
+        o = request.orientation
+        o.x, o.y, o.z, o.w = qx, qy, qz, qw
+        ok, reply = self.gz.request(
+            f"/world/{self.world}/set_pose", request, Pose, Boolean, 5000
         )
-        reply = subprocess.run(
-            ["gz", "service", "-s", f"/world/{self.world}/set_pose"]
-            + ["--reqtype", "gz.msgs.Pose", "--reptype", "gz.msgs.Boolean"]
-            + ["--timeout", "5000", "--req", request],
-            capture_output=True,
-            text=True,
-            timeout=15,
-            check=False,
-        )
-        return "true" in reply.stdout
+        return ok and reply.data
 
     def _arm_back(self, target: list[float]) -> bool:
         current = [self.joints[j] for j in JOINTS]
