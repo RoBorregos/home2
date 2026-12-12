@@ -3,7 +3,7 @@
     env = gymnasium.make("FridaPickAndPlace-v0", space={"/manipulation_core": {"pick_method": ["geometric", "gpd"]}})
 
 Needs a sim started with --rl. The action picks one value per parameter of `space` (the episodes.py
---params format); reset() is /sim/episode/reset and the reward comes from the episode's RESULT line.
+--params format, lists only); reset() is /sim/episode/reset and the reward comes from the episode's RESULT line.
 """
 
 import os
@@ -29,7 +29,7 @@ def score(result: str, sim_s: float) -> float:
 
 
 class PickAndPlaceEnv(gym.Env):
-    # ponytail: no observation, every episode starts from the saved scene; add scene features when the best parameters depend on it
+    # No observation, every episode starts from the saved scene; add scene features when the best parameters depend on it
     observation_space = gym.spaces.Box(0.0, 1.0, (1,), np.float32)
 
     def __init__(self, space: dict, command=DEFAULT_COMMAND, timeout=900.0, log_dir=""):
