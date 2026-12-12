@@ -137,6 +137,7 @@ class DemoRecorder(Node):
 
     def _wait(self, done, seconds: float) -> bool:
         """Polls done() for up to `seconds` on the node clock, with a 10x wall backstop for a stalled clock."""
+        seconds = float(seconds)  # a numpy float32 rounds the epoch time to 128 s
         end, wall_end = self._now() + seconds, time.monotonic() + 10.0 * seconds + 5.0
         while not done():
             if self._now() >= end or time.monotonic() >= wall_end:
@@ -283,9 +284,11 @@ class DemoRecorder(Node):
 
     def _wait_goal(self, timeout: float) -> bool:
         result = self._goal.get_result_async()
-        return (
-            self._wait(result.done, timeout) and result.result().result.error_code == 0
-        )
+        if not self._wait(result.done, timeout):
+            self._goal.cancel_goal_async()  # never leave the arm moving after giving up
+            self.get_logger().error("trajectory timed out, cancelled")
+            return False
+        return result.result().result.error_code == 0
 
     @staticmethod
     def _point(positions, seconds: float) -> JointTrajectoryPoint:
@@ -324,7 +327,7 @@ class DemoRecorder(Node):
         """Approach the first pose, then stream the demo while recording a clean episode."""
         with self.lock:
             current = [self.joints.get(j, 0.0) for j in JOINTS]
-        start = state[0, :6]
+        start = [float(p) for p in state[0, :6]]
         approach = max(
             1.0, max(abs(a - b) for a, b in zip(start, current)) / APPROACH_SPEED
         )
