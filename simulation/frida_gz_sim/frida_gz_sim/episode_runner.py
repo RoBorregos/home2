@@ -1,4 +1,4 @@
-"""Runs episode commands on a sim started with --rl, timing them on sim time (episodes.py, pnp_env)."""
+"""Runs episode commands on a sim started with --rl, timing them on sim time, and scores them (episodes.py)."""
 
 import os
 import re
@@ -97,13 +97,17 @@ def run_episode(runner: Runner, command: list[str], log: str, timeout: float):
         process = subprocess.Popen(
             command, stdout=out, stderr=subprocess.STDOUT, start_new_session=True
         )
-        finished = runner.wait(lambda: process.poll() is not None, timeout)
-        if not finished:
-            os.killpg(process.pid, signal.SIGINT)
-            try:
-                process.wait(timeout=10.0)
-            except subprocess.TimeoutExpired:
-                os.killpg(process.pid, signal.SIGKILL)
+        finished = False
+        try:
+            finished = runner.wait(lambda: process.poll() is not None, timeout)
+        finally:
+            # Timeout or Ctrl-C: the command has its own session, so Ctrl-C never reaches it
+            if not finished:
+                os.killpg(process.pid, signal.SIGINT)
+                try:
+                    process.wait(timeout=10.0)
+                except subprocess.TimeoutExpired:
+                    os.killpg(process.pid, signal.SIGKILL)
     result = "failure (no RESULT line)" if finished else "failure (sim timeout)"
     with open(log, errors="replace") as f:
         for line in f:
@@ -112,3 +116,25 @@ def run_episode(runner: Runner, command: list[str], log: str, timeout: float):
                     r"\x1b\[[0-9;]*m", "", line.split("RESULT ", 1)[1]
                 ).strip()
     return result, runner.sim_seconds() - start_sim, time.monotonic() - start_wall
+
+
+# Reward weights: the knobs that decide what the tuner maximizes
+PLACED = 1.0  # per object placed
+WASTED_ATTEMPT = -0.2  # per pick or place that failed
+SIM_SECOND = -0.002  # per sim second the episode took
+
+
+def score(result: str, sim_s: float) -> float:
+    """Reward of one episode from its RESULT text, e.g. "success placed 3 attempts 3"."""
+    found = re.search(r"placed (\d+) attempts (\d+)", result)  # none after a timeout
+    placed, attempts = map(int, found.groups()) if found else (0, 0)
+    return PLACED * placed + WASTED_ATTEMPT * (attempts - placed) + SIM_SECOND * sim_s
+
+
+if __name__ == "__main__":
+    # python3 -m frida_gz_sim.episode_runner: checks the reward
+    import math
+
+    assert math.isclose(score("success placed 3 attempts 3", 100.0), 2.8)
+    assert math.isclose(score("failure placed 2 attempts 5", 0.0), 1.4)
+    assert math.isclose(score("failure (sim timeout)", 900.0), -1.8)

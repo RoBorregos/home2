@@ -247,8 +247,8 @@ if [ "$BUILD" == "true" ]; then
 fi
 # RL tools, also in Dockerfile.simulation: installed here while the l4t image can't be rebuilt (torch pin)
 if [ "$SIM_TIME_ONLY" = true ]; then
-  in_container "python3 -c 'import gymnasium, optuna' 2>/dev/null || pip3 install -q gymnasium==1.4.0 optuna==5.1.0" \
-    || echo "could not install gymnasium/optuna (offline?): --tune and the gym env need them" >&2
+  in_container "python3 -c 'import optuna' 2>/dev/null || pip3 install -q optuna==5.1.0" \
+    || echo "could not install optuna (offline?): --tune needs it" >&2
 fi
 
 case $TASK in

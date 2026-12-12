@@ -11,7 +11,7 @@ the episode command (default: the pick-and-place task manager on sim time), then
 a throughput figure). The summary gives the success rate per listed parameter value.
 
 --tune K draws with Optuna's GP sampler instead: -n trials of K episodes, each trial scored by the
-mean pnp_env reward. The study is kept in <out>/optuna.journal, so rerunning with the same --out resumes it.
+mean episode_runner.score reward. The study is kept in <out>/optuna.journal, so rerunning with the same --out resumes it.
 """
 
 import argparse
@@ -23,7 +23,7 @@ import time
 from collections import defaultdict
 
 import rclpy
-from frida_gz_sim.episode_runner import DEFAULT_COMMAND, Runner, run_episode
+from frida_gz_sim.episode_runner import DEFAULT_COMMAND, Runner, run_episode, score
 
 
 def draw(key: str, values, rng: random.Random, trial=None):
@@ -112,7 +112,6 @@ def main():
     rows, study, trial = [], None, None
     if args.tune:
         import optuna
-        from frida_gz_sim.pnp_env import score
         from optuna.storages import JournalStorage
         from optuna.storages.journal import JournalFileBackend
 
