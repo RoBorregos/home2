@@ -6,7 +6,7 @@ Imitation-learning demos for FRIDA's xArm: move the arm by hand (teach mode), re
 
 ```bash
 ros2 launch frida_il demo_recorder.launch.py                      # robot: teach mode on
-ros2 launch frida_il demo_recorder.launch.py teach_mode:=false use_sim_time:=true   # sim
+ros2 launch frida_il demo_recorder.launch.py teach_mode:=false use_sim_time:=true joint_topic:=/joint_states   # sim
 ros2 run frida_il il_cli.py                                       # keyboard
 ```
 

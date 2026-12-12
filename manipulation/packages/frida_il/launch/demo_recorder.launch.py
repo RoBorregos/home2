@@ -11,6 +11,7 @@ def generate_launch_description():
         "teach_mode": "true",
         "use_sim_time": "false",
         "data_dir": "/workspace/src/il_data",
+        "joint_topic": "/xarm/joint_states",  # sim: /joint_states
         "rate": "15.0",
         "replay_speed": "1.0",
     }

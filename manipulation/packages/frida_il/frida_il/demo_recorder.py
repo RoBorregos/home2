@@ -56,6 +56,8 @@ class DemoRecorder(Node):
             "trajectory_action", "/xarm6_traj_controller/follow_joint_trajectory"
         ).value
 
+        joint_topic = self.declare_parameter("joint_topic", "/joint_states").value
+
         self.bridge = CvBridge()
         self.lock = threading.Lock()
         self.image = None
@@ -70,7 +72,7 @@ class DemoRecorder(Node):
             Image, CAMERA_TOPIC, self._on_image, 1, callback_group=group
         )
         self.create_subscription(
-            JointState, "/joint_states", self._on_joints, 10, callback_group=group
+            JointState, joint_topic, self._on_joints, 10, callback_group=group
         )
         self.create_subscription(
             RobotMsg, XARM_ROBOT_STATES_TOPIC, self._on_robot, 10, callback_group=group
@@ -156,8 +158,12 @@ class DemoRecorder(Node):
 
     def _xarm_mode(self, mode: int) -> bool:
         """set_mode then set_state(0), as the pick pipeline does."""
-        ok = self._call(self.set_mode, SetInt16.Request(data=mode)) is not None
-        ok = ok and self._call(self.set_state, SetInt16.Request(data=0)) is not None
+        ok = True
+        for client, value in ((self.set_mode, mode), (self.set_state, 0)):
+            reply = self._call(client, SetInt16.Request(data=value))
+            ok = ok and reply is not None and reply.ret == 0
+        # Trust the mode the arm reports, not only the service reply
+        ok = ok and self._wait(lambda: self.robot_mode == mode, 2.0)
         if not ok:
             self.get_logger().error(f"could not switch the xArm to mode {mode}")
         return ok
@@ -170,7 +176,8 @@ class DemoRecorder(Node):
 
     def _set_gripper(self, closed: int) -> bool:
         request = SetDigitalIO.Request(ionum=GRIPPER_IO, value=int(closed))
-        if self._call(self.gripper_io, request) is None:
+        reply = self._call(self.gripper_io, request)
+        if reply is None or reply.ret != 0:
             return False
         self.gripper = int(closed)
         return True
