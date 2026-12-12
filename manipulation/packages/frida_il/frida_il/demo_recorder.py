@@ -1,0 +1,370 @@
+#!/usr/bin/env python3
+"""Records xArm demos for imitation learning: ZED frames + joints + gripper at a fixed rate.
+
+/il/start   teach mode (mode 2) and start an episode     /il/stop     save it, back to mode 1
+/il/discard drop the running episode, back to mode 1      /il/gripper  toggle open/close
+/il/replay  (data = demo index, -1 = last) replays it in mode 1 and records the clean ZED view
+"""
+
+import threading
+import time
+
+import cv2
+import rclpy
+from builtin_interfaces.msg import Duration
+from control_msgs.action import FollowJointTrajectory
+from cv_bridge import CvBridge
+from frida_constants.manipulation_constants import (
+    XARM_ROBOT_STATES_TOPIC,
+    XARM_SET_DIGITAL_TGPIO_SERVICE,
+    XARM_SETMODE_SERVICE,
+    XARM_SETSTATE_SERVICE,
+)
+from frida_constants.vision_constants import CAMERA_TOPIC
+from rclpy.action import ActionClient
+from rclpy.callback_groups import ReentrantCallbackGroup
+from rclpy.executors import MultiThreadedExecutor
+from rclpy.node import Node
+from sensor_msgs.msg import Image, JointState
+from std_srvs.srv import Trigger
+from trajectory_msgs.msg import JointTrajectory, JointTrajectoryPoint
+from xarm_msgs.msg import RobotMsg
+from xarm_msgs.srv import SetDigitalIO, SetInt16
+
+from frida_il import episode_io
+
+JOINTS = [f"joint{i}" for i in range(1, 7)]
+TEACH_MODE = 2  # xArm manual mode: the arm is moved by hand
+MOVEIT_MODE = 1
+GRIPPER_IO = 1  # tool digital output of the gripper (0 open, 1 closed)
+APPROACH_SPEED = 0.3  # rad/s of the joint farthest from the replay start
+
+
+class DemoRecorder(Node):
+    def __init__(self):
+        super().__init__("demo_recorder")
+        group = ReentrantCallbackGroup()
+        self.root = self.declare_parameter("data_dir", "/workspace/src/il_data").value
+        self.rate = self.declare_parameter("rate", 15.0).value
+        # Width kept at the camera aspect; training pads to its own size
+        self.width = self.declare_parameter("image_width", 320).value
+        # False in sim: there is no arm to push by hand, the demo comes from another source
+        self.teach_mode = self.declare_parameter("teach_mode", True).value
+        self.declare_parameter("instruction", "")  # task text saved with each demo
+        self.replay_speed = self.declare_parameter("replay_speed", 1.0).value
+        controller = self.declare_parameter(
+            "trajectory_action", "/xarm6_traj_controller/follow_joint_trajectory"
+        ).value
+
+        self.bridge = CvBridge()
+        self.lock = threading.Lock()
+        self.image = None
+        self.joints = {}
+        self.robot_mode = None
+        self.gripper = 0  # last commanded state: 0 open, 1 closed
+        self.episode = None  # dict of lists while recording
+        self.busy = False  # a replay is running
+        self._goal = None  # handle of the running trajectory goal
+
+        self.create_subscription(
+            Image, CAMERA_TOPIC, self._on_image, 1, callback_group=group
+        )
+        self.create_subscription(
+            JointState, "/joint_states", self._on_joints, 10, callback_group=group
+        )
+        self.create_subscription(
+            RobotMsg, XARM_ROBOT_STATES_TOPIC, self._on_robot, 10, callback_group=group
+        )
+        self.set_mode = self.create_client(
+            SetInt16, XARM_SETMODE_SERVICE, callback_group=group
+        )
+        self.set_state = self.create_client(
+            SetInt16, XARM_SETSTATE_SERVICE, callback_group=group
+        )
+        self.gripper_io = self.create_client(
+            SetDigitalIO, XARM_SET_DIGITAL_TGPIO_SERVICE, callback_group=group
+        )
+        self.trajectory = ActionClient(
+            self, FollowJointTrajectory, controller, callback_group=group
+        )
+        for name, handler in (
+            ("/il/start", self._start),
+            ("/il/stop", self._stop),
+            ("/il/discard", self._discard),
+            ("/il/gripper", self._toggle_gripper),
+        ):
+            self.create_service(Trigger, name, handler, callback_group=group)
+        self.create_service(SetInt16, "/il/replay", self._replay, callback_group=group)
+        self.create_timer(1.0 / self.rate, self._sample, callback_group=group)
+        self.get_logger().info(
+            f"Demo recorder ready: {CAMERA_TOPIC} at {self.rate} Hz -> {self.root}"
+            f" (teach mode {'on' if self.teach_mode else 'off'})"
+        )
+
+    # --- inputs ---------------------------------------------------------
+    def _on_image(self, msg: Image):
+        self.image = msg
+
+    def _on_joints(self, msg: JointState):
+        with self.lock:
+            self.joints.update(zip(msg.name, msg.position))
+
+    def _on_robot(self, msg: RobotMsg):
+        self.robot_mode = msg.mode
+
+    def _sample(self):
+        """One row per tick: the latest frame, joints and commanded gripper."""
+        episode, image = self.episode, self.image
+        if episode is None or image is None:
+            return
+        frame = self.bridge.imgmsg_to_cv2(image, desired_encoding="bgr8")
+        height = round(frame.shape[0] * self.width / frame.shape[1])
+        frame = cv2.resize(frame, (self.width, height), interpolation=cv2.INTER_AREA)
+        with self.lock:
+            # stop/discard may have swapped the episode out while the frame was converted
+            if self.episode is not episode or not all(j in self.joints for j in JOINTS):
+                return
+            episode["frames"].append(frame)
+            episode["stamps"].append(self._now())
+            episode["joints"].append([self.joints[j] for j in JOINTS])
+            episode["gripper"].append(self.gripper)
+
+    # --- clock: sim time in the sim, wall time on the robot ---------------
+    def _now(self) -> float:
+        return self.get_clock().now().nanoseconds / 1e9
+
+    def _wait(self, done, seconds: float) -> bool:
+        """Polls done() for up to `seconds` on the node clock, with a 10x wall backstop for a stalled clock."""
+        end, wall_end = self._now() + seconds, time.monotonic() + 10.0 * seconds + 5.0
+        while not done():
+            if self._now() >= end or time.monotonic() >= wall_end:
+                return False
+            time.sleep(0.005)
+        return True
+
+    # --- xArm helpers ---------------------------------------------------
+    def _call(self, client, request, timeout: float = 5.0):
+        """Blocking call from a service callback (the executor serves the reply on another thread)."""
+        if not client.wait_for_service(timeout_sec=2.0):
+            self.get_logger().error(f"{client.srv_name} unavailable")
+            return None
+        future = client.call_async(request)
+        end = time.monotonic() + timeout
+        while not future.done() and time.monotonic() < end:
+            time.sleep(0.01)
+        return future.result() if future.done() else None
+
+    def _xarm_mode(self, mode: int) -> bool:
+        """set_mode then set_state(0), as the pick pipeline does."""
+        ok = self._call(self.set_mode, SetInt16.Request(data=mode)) is not None
+        ok = ok and self._call(self.set_state, SetInt16.Request(data=0)) is not None
+        if not ok:
+            self.get_logger().error(f"could not switch the xArm to mode {mode}")
+        return ok
+
+    def _back_to_moveit(self) -> bool:
+        """Mode 0 then 1 so the trajectory controller and MoveIt take the arm again."""
+        if not self.teach_mode:
+            return True
+        return self._xarm_mode(0) and self._xarm_mode(MOVEIT_MODE)
+
+    def _set_gripper(self, closed: int) -> bool:
+        request = SetDigitalIO.Request(ionum=GRIPPER_IO, value=int(closed))
+        if self._call(self.gripper_io, request) is None:
+            return False
+        self.gripper = int(closed)
+        return True
+
+    # --- recording ------------------------------------------------------
+    def _begin(self, kind: str, source: int = -1):
+        self.episode = {
+            "kind": kind,
+            "source": source,
+            "instruction": self.get_parameter("instruction").value,
+            "frames": [],
+            "stamps": [],
+            "joints": [],
+            "gripper": [],
+        }
+
+    def _finish(self) -> str:
+        """Saves the running episode; returns its folder ('' if too short)."""
+        with self.lock:
+            episode, self.episode = self.episode, None
+        if episode is None or len(episode["frames"]) < 2:
+            return ""
+        index = episode_io.next_index(self.root)
+        return episode_io.save(
+            self.root,
+            index,
+            episode["frames"],
+            episode["stamps"],
+            episode["joints"],
+            episode["gripper"],
+            {
+                "kind": episode["kind"],
+                "source": episode["source"],
+                "instruction": episode["instruction"],
+                "rate": self.rate,
+                "joints": JOINTS,
+                "camera": CAMERA_TOPIC,
+            },
+        )
+
+    def _start(self, request, response):
+        if self.episode is not None or self.busy:
+            response.success, response.message = False, "already recording"
+            return response
+        if self.teach_mode and not self._xarm_mode(TEACH_MODE):
+            response.success, response.message = False, "could not enter teach mode"
+            return response
+        self._begin("demo")
+        response.success = True
+        response.message = (
+            f"recording demo ({'teach mode' if self.teach_mode else 'no teach mode'})"
+        )
+        self.get_logger().info(response.message)
+        return response
+
+    def _stop(self, request, response):
+        if self.episode is None or self.busy:
+            response.success, response.message = False, "not recording a demo"
+            return response
+        frames = len(self.episode["frames"])
+        path = self._finish()
+        restored = self._back_to_moveit()
+        response.success = bool(path) and restored
+        response.message = (
+            f"saved {frames} frames to {path}" if path else "too short, not saved"
+        ) + ("" if restored else "; ARM NOT BACK IN MODE 1")
+        self.get_logger().info(response.message)
+        return response
+
+    def _discard(self, request, response):
+        if self.busy:
+            response.success, response.message = False, "replay running"
+            return response
+        self.episode = None
+        response.success = self._back_to_moveit()
+        response.message = "discarded" + (
+            "" if response.success else "; ARM NOT BACK IN MODE 1"
+        )
+        return response
+
+    def _toggle_gripper(self, request, response):
+        response.success = self._set_gripper(1 - self.gripper)
+        response.message = "closed" if self.gripper else "open"
+        return response
+
+    # --- replay ---------------------------------------------------------
+    def _send_trajectory(self, points, timeout: float) -> bool:
+        if not self.trajectory.wait_for_server(timeout_sec=5.0):
+            self.get_logger().error("trajectory action unavailable")
+            return False
+        goal = FollowJointTrajectory.Goal(
+            trajectory=JointTrajectory(joint_names=JOINTS, points=points)
+        )
+        future = self.trajectory.send_goal_async(goal)
+        end = time.monotonic() + 5.0
+        while not future.done() and time.monotonic() < end:
+            time.sleep(0.01)
+        if not future.done() or not future.result().accepted:
+            self.get_logger().error("trajectory rejected")
+            return False
+        self._goal = future.result()
+        return True
+
+    def _wait_goal(self, timeout: float) -> bool:
+        result = self._goal.get_result_async()
+        return (
+            self._wait(result.done, timeout) and result.result().result.error_code == 0
+        )
+
+    @staticmethod
+    def _point(positions, seconds: float) -> JointTrajectoryPoint:
+        return JointTrajectoryPoint(
+            positions=[float(p) for p in positions],
+            time_from_start=Duration(
+                sec=int(seconds), nanosec=int((seconds % 1.0) * 1e9)
+            ),
+        )
+
+    def _replay(self, request, response):
+        if self.episode is not None or self.busy:
+            response.ret, response.message = 1, "busy"
+            return response
+        index = episode_io.last_index(self.root) if request.data < 0 else request.data
+        try:
+            t, state, meta = episode_io.load(self.root, index)
+        except (FileNotFoundError, OSError):
+            response.ret, response.message = 1, f"no episode {index}"
+            return response
+        if meta.get("kind") != "demo":
+            response.ret, response.message = 1, f"episode {index} is not a demo"
+            return response
+        if self.teach_mode and self.robot_mode != MOVEIT_MODE:
+            self._back_to_moveit()
+        self.busy = True
+        try:
+            response.ret, response.message = self._run_replay(index, t, state, meta)
+        finally:
+            self.busy = False
+            self.episode = None
+        self.get_logger().info(response.message)
+        return response
+
+    def _run_replay(self, index, t, state, meta):
+        """Approach the first pose, then stream the demo while recording a clean episode."""
+        with self.lock:
+            current = [self.joints.get(j, 0.0) for j in JOINTS]
+        start = state[0, :6]
+        approach = max(
+            1.0, max(abs(a - b) for a, b in zip(start, current)) / APPROACH_SPEED
+        )
+        self._set_gripper(int(state[0, 6]))
+        if not (
+            self._send_trajectory([self._point(start, approach)], approach)
+            and self._wait_goal(approach + 10.0)
+        ):
+            return 1, "could not reach the demo start"
+
+        times = t / self.replay_speed
+        # The controller needs strictly increasing times
+        keep = [k for k in range(1, len(state)) if times[k] > times[k - 1]]
+        points = [self._point(state[k, :6], times[k]) for k in keep]
+        self._begin("replay", index)
+        self.episode["instruction"] = meta.get("instruction", "")
+        if not self._send_trajectory(points, times[-1]):
+            self.episode = None
+            return 1, "replay trajectory rejected"
+        # Gripper changes at their recorded times while the arm moves
+        began = self._now()
+        for k in range(1, len(state)):
+            if state[k, 6] != state[k - 1, 6]:
+                self._wait(lambda: False, began + times[k] - self._now())
+                self._set_gripper(int(state[k, 6]))
+        ok = self._wait_goal(times[-1] + 10.0)
+        path = self._finish()
+        return (
+            (0, f"replayed {index} -> {path}")
+            if ok and path
+            else (1, f"replay of {index} failed")
+        )
+
+
+def main(args=None):
+    rclpy.init(args=args)
+    node = DemoRecorder()
+    executor = MultiThreadedExecutor(4)
+    executor.add_node(node)
+    try:
+        executor.spin()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        node.destroy_node()
+        rclpy.try_shutdown()
+
+
+if __name__ == "__main__":
+    main()

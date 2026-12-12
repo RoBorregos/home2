@@ -99,7 +99,7 @@ mkdir -p build install log cache/gz cache/ultralytics logs
 
 COMPOSE="docker compose -f $COMPOSE_FILE"
 SETUP="source /opt/ros/jazzy/setup.bash && source /usr/local/bin/cyclonedds_setup.sh && if [ -f install/setup.bash ]; then source install/setup.bash; fi"
-PACKAGES="frida_interfaces frida_constants frida_gz_sim frida_task_sim task_manager manipulation_general xarm6_ikfast_plugin nav_main map_context ira_laser_tools"
+PACKAGES="frida_interfaces frida_constants frida_il frida_gz_sim frida_task_sim task_manager manipulation_general xarm6_ikfast_plugin nav_main map_context ira_laser_tools"
 IGNORE="realsense_gazebo_plugin xarm_gazebo mujoco_ros2_control mujoco_spawn vamp vamp_moveit_plugin omnidriver sllidar_ros2 p9n_node p9n_interface"
 
 ensure_container() {
