@@ -9,7 +9,7 @@ bottom of this file; the numbers each one uses come from
 from dataclasses import dataclass
 from typing import Optional
 
-from frida_constants.manipulation_constants import GRASP_LINK_FRAME, PICK_ACCELERATION
+from frida_constants.manipulation_constants import GRASP_LINK_FRAME
 from geometry_msgs.msg import PoseStamped
 
 from pick_and_place.pipelines.classification import (
@@ -22,7 +22,7 @@ from pick_and_place.pipelines.classification import (
     PICK_STRATEGY_RIM,
 )
 from pick_and_place.pipelines.errors import PickAttemptFailed, PickHardwareError
-from pick_and_place.pipelines.profiles import PickProfile, ProfileError
+from pick_and_place.pipelines.profiles import PickProfile
 from pick_and_place.robot.geometry import (
     approach_axis,
     offset_along_approach,
@@ -64,9 +64,7 @@ class PickOutcome:
     object_height: float = 0.0
     place_top_down: bool = False
     place_height: float = 0.0
-    place_height_tolerance: float = 0.0
     release_height: Optional[float] = None  # wrist above the pick table
-    empty_acceleration: float = 0.0
 
 
 class PickStrategy:
@@ -244,12 +242,6 @@ class ForceGuardedDescentPick(PickStrategy):
 class BowlPick(PickStrategy):
     """Straddle a bowl's rim, descend until contact, grip and lift straight up."""
 
-    def __init__(self, profile: PickProfile):
-        super().__init__(profile)
-        guard = profile.force_guard
-        if guard is None or not guard.max_descent:
-            raise ProfileError(f"{profile.name}: needs force_guard.max_descent")
-
     def attempt(self, arm, candidate: GraspCandidate) -> PickOutcome:
         profile = self.profile
         guard = profile.force_guard
@@ -265,11 +257,7 @@ class BowlPick(PickStrategy):
         pre_grasp = offset_z(candidate.pose, profile.pre_grasp_height)
         with arm.phase("approach_pre_grasp"):
             arm.clear_octomap()
-            with arm.acceleration_scaling(
-                profile.empty_acceleration or PICK_ACCELERATION
-            ):
-                reached = arm.move_to_pregrasp(pre_grasp, profile.pre_grasp_velocity)
-            if not reached:
+            if not arm.move_to_pregrasp(pre_grasp, profile.pre_grasp_velocity):
                 raise PickAttemptFailed("pre-grasp unreachable")
 
         with arm.phase("descend"):
@@ -297,9 +285,7 @@ class BowlPick(PickStrategy):
             pick_pose=candidate.pose,
             grasp_score=candidate.score,
             place_height=profile.place_height,
-            place_height_tolerance=profile.place_height_tolerance,
             release_height=release_height,
-            empty_acceleration=profile.empty_acceleration,
         )
 
     def _grip_and_lift(
@@ -307,18 +293,18 @@ class BowlPick(PickStrategy):
     ) -> Optional[float]:
         """Grip, lift and return the wrist height above the table to release at."""
         profile = self.profile
+        guard = profile.force_guard
         if profile.post_contact_retract:
-            arm.rise(profile.post_contact_retract, profile.descent_speed)
-        if descended < profile.force_guard.early_contact_descent:
+            arm.rise(profile.post_contact_retract, guard.descent_speed)
+        if descended < guard.early_contact_descent:
             return None
         with arm.phase("close_gripper"):
             arm.close_gripper(settle_s=profile.close_settle)
         # Read before the lift, while the bowl rests on the table.
         grip = arm.link_pose(GRASP_LINK_FRAME, "base_link")
-        if profile.lift_after_grasp:
-            with arm.phase("lift"):
-                arm.check_abort()
-                arm.rise(profile.post_grasp_height, profile.descent_speed)
+        with arm.phase("lift"):
+            arm.check_abort()
+            arm.rise(profile.post_grasp_height, guard.descent_speed)
         if grip is None or candidate.surface_z is None:
             return None
         return grip.pose.position.z - candidate.surface_z + profile.place_clearance
@@ -331,7 +317,7 @@ class BowlPick(PickStrategy):
     def _rise(self, arm, distance: float) -> None:
         arm.check_abort()
         if not arm.fixed_distance_descent(
-            distance, self.profile.descent_speed, descend=False
+            distance, self.profile.force_guard.descent_speed, descend=False
         ):
             # Stops the task: a planned move could hit the bowl.
             raise PickHardwareError("could not rise straight up from the bowl")

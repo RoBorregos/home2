@@ -728,8 +728,6 @@ class RobotArm:
     ) -> ContactResult:
         """Descend in -Z until joint effort reports contact.
 
-        With ``guard.max_descent`` it also stops at that depth, without contact.
-
         ``on_contact(descended_m)`` runs at contact, still in velocity mode.
 
         Contact is detected from a sudden effort *jump* against a trailing
@@ -743,11 +741,6 @@ class RobotArm:
         baseline = self._sample_effort_baseline(label, required=1, samples=2)
         if baseline is None:
             return ContactResult(contact=False, descended_m=0.0)
-        start_xyz = self.tcp_xyz()
-        if guard.max_descent and start_xyz is None:
-            self._log.error(f"[{label}] no robot_states, cannot limit the depth")
-            return ContactResult(contact=False, descended_m=0.0)
-        start_z = None if start_xyz is None else float(start_xyz[2])
 
         with self.cartesian_velocity_mode(label):
             # Re-sample after the mode switch: the transition itself offsets the
@@ -762,9 +755,7 @@ class RobotArm:
                 f"[{label}] descending at {start_speed:.1f} mm/s "
                 f"(jump_trip={guard.jump_trip}N, ceiling={guard.hard_ceiling}N)"
             )
-            contact, descended = self._monitor_for_contact(
-                guard, baseline, label, start_z
-            )
+            contact, descended = self._monitor_for_contact(guard, baseline, label)
             if contact and on_contact is not None:
                 self._send_cartesian_velocity(0.0, label)
                 on_contact(descended)
@@ -815,9 +806,7 @@ class RobotArm:
         self._log.info(f"[{label}] effort baseline: {[f'{e:.2f}' for e in baseline]}")
         return baseline
 
-    def _monitor_for_contact(
-        self, guard: ForceGuardProfile, baseline, label: str, start_z=None
-    ):
+    def _monitor_for_contact(self, guard: ForceGuardProfile, baseline, label: str):
         """Watch joint effort at 50 Hz. Returns (contact, metres descended).
 
         Ramps from ``fast_descent_speed`` down to ``descent_speed`` near ``fast_until``.
@@ -850,11 +839,6 @@ class RobotArm:
             elapsed = now - start_time
             descended += (now - last_time) * speed / 1000.0
             last_time = now
-            if guard.max_descent:
-                # A depth limit needs the real depth, not the commanded one.
-                xyz = self.tcp_xyz()
-                if xyz is not None and start_z is not None:
-                    descended = start_z - float(xyz[2])
 
             new_speed = target_speed(descended)
             if new_speed != speed:
@@ -872,12 +856,6 @@ class RobotArm:
             if self._estop:
                 self._log.warn(f"[{label}] e-stop during descent")
                 raise PickAborted("e-stop during force-guarded descent")
-
-            if guard.max_descent and descended >= guard.max_descent:
-                self._log.info(
-                    f"[{label}] reached the depth limit (~{descended * 1000:.1f}mm)"
-                )
-                return False, descended
 
             if self._latest_joint_state is None:
                 continue

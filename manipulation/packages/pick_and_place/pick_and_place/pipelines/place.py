@@ -44,6 +44,7 @@ GRASP_FRAME_YAW_FROM_EEF = -np.pi / 4
 SHELF_LADDER = (3, 0.02)
 TABLE_LADDER = (8, 0.05)
 PLACE_HEIGHT_LADDER = (10, 0.02)
+PLACE_HEIGHT_TOLERANCE = 0.03  # m, a grip height further off is a bad measurement
 
 # Fallback drop height when the pick reported no object height.
 DEFAULT_SHELF_DROP = 0.15
@@ -125,7 +126,7 @@ def execute(
                 # Keep the octomap on a shelf: it holds the compartment walls.
                 if attempt > 0 and not place_params.is_shelf:
                     arm.clear_octomap()
-                if _return_to_stare(arm, place_params.is_shelf, reached, pick_outcome):
+                if arm.move_to_named_position("table_stare", velocity=FAST_VELOCITY):
                     log.info("Returned to position successfully")
                     returned = True
                     break
@@ -141,14 +142,6 @@ def execute(
         arm.remove_all_collision_objects(attached=True)
         return False
     return reached
-
-
-def _return_to_stare(arm, is_shelf: bool, released: bool, pick_outcome) -> bool:
-    acceleration = pick_outcome.empty_acceleration
-    if is_shelf or not released or not acceleration:
-        return arm.move_to_named_position("table_stare", velocity=FAST_VELOCITY)
-    with arm.acceleration_scaling(acceleration):
-        return arm.move_to_named_position("table_stare", velocity=FAST_VELOCITY)
 
 
 # ======================================================================
@@ -556,7 +549,7 @@ def _release_height(arm, pick_outcome: PickOutcome) -> float:
     if height is None:
         arm.logger.warn(f"Grip height unknown, releasing at {default:.3f} m")
         return default
-    if abs(height - default) > pick_outcome.place_height_tolerance:
+    if abs(height - default) > PLACE_HEIGHT_TOLERANCE:
         arm.logger.warn(
             f"Grip height gives {height:.3f} m above this surface, "
             f"releasing at {default:.3f} m"
