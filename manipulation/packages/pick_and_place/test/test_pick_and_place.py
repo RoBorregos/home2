@@ -164,7 +164,6 @@ def test_cartesian_approach_backs_off_and_closes_in_along_the_grasp_axis():
     assert "move_to_pose" not in arm.calls
 
 
-@pytest.mark.parametrize("mode1_restored", [True, False])
 @pytest.mark.parametrize("rate", [None, 1000.0])
 def test_cartesian_approach_skips_a_drive_through_the_wrist_singularity(rate):
     """A wrist flip mid-drive is xArm C24, which aborts the whole task."""
@@ -177,6 +176,7 @@ def test_cartesian_approach_skips_a_drive_through_the_wrist_singularity(rate):
     assert "move_to_pregrasp" not in arm.calls
 
 
+@pytest.mark.parametrize("mode1_restored", [True, False])
 def test_cartesian_approach_fails_when_the_gripper_never_closed(mode1_restored):
     """The close runs on mode 1, so a failed restore must not read as a grasp."""
     closes = []
