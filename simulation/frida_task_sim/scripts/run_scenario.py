@@ -103,9 +103,13 @@ class Stack:
         patterns = ("gz sim", "/workspace/install/", "/opt/ros/jazzy/lib/")
         # The shell, `ros2 run` and a suite above this process must survive
         keep = {os.getpid(), *(p.pid for p in psutil.Process().parents())}
-        for process in psutil.process_iter(["pid", "cmdline"]):
+        # Only this sim's processes: a parallel sim (SIM_INSTANCE) runs on another ROS_DOMAIN_ID
+        domain = os.environ.get("ROS_DOMAIN_ID")
+        for process in psutil.process_iter(["pid", "cmdline", "environ"]):
             cmdline = " ".join(process.info["cmdline"] or [])
             if process.info["pid"] in keep or "run_scenario" in cmdline:
+                continue
+            if (process.info["environ"] or {}).get("ROS_DOMAIN_ID") != domain:
                 continue
             if any(pattern in cmdline for pattern in patterns):
                 os.kill(process.info["pid"], signal.SIGKILL)
