@@ -169,6 +169,7 @@ Sim-only pieces:
   `grasp_assist:=false`.
 - The gripper and finger collisions are boxes in the sim URDF only: Gazebo's
   mesh contacts let objects tunnel into the palm. MoveIt keeps the real meshes.
+- `door_sim.py` (door worlds) runs the door in MuJoCo (`door_physics.py`): leaf inertia, closer, damper, hinge and lever friction, a spring lever and a latch, with contacts against every robot link, whose torques reach the joint efforts; its numbers are live ROS params.
 - `sim_manipulation.launch.py` applies `SetParameter(use_sim_time=True)` to everything
   it launches. The manipulation launches no longer take a `use_sim_time` argument,
   and every node must read TF against `/clock` or the pick pipeline fails.

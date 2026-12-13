@@ -290,6 +290,11 @@ ensure_container
 if [ "$BUILD" == "true" ]; then
   build_ws
 fi
+# The door's physics (door_physics.py), also in Dockerfile.simulation
+if [ "$AREA" = door ] || [ "$AREA" = door_nav ]; then
+  in_container "python3 -c 'import mujoco' 2>/dev/null || pip3 install -q mujoco==3.3.7" \
+    || echo "could not install mujoco (offline?): door_sim needs it" >&2
+fi
 
 case $TASK in
   --manip|--nav|--all|--door|--door-nav) start_all ;;
@@ -301,7 +306,7 @@ case $TASK in
   --suite)
     kill_sim
     in_container "ros2 run frida_task_sim run_suite.py ${HARNESS_ARGS[*]:1}" ;;
-  --test) in_container "PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python3 -m pytest -q /workspace/src/simulation/frida_task_sim/test" ;;
+  --test) in_container "PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python3 -m pytest -q /workspace/src/simulation/frida_task_sim/test /workspace/src/simulation/frida_gz_sim/test" ;;
   --tm) in_container "ros2 run frida_gz_sim sim_pnp_task_manager.py" ;;
   --nav-tm) in_container "ros2 run frida_gz_sim sim_nav_task_manager.py" ;;
   --rviz) start_rviz ;;

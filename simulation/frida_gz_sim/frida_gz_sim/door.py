@@ -30,12 +30,10 @@ def pivot_y(width: float) -> float:
     return -(width + HINGE_INSET - PIVOT_INSET)
 
 
-def _box(name: str, pose: str, size: str, material: str, collide=True) -> str:
+def _box(name: str, pose: str, size: str, material: str) -> str:
+    """A visual-only box: door_sim.py's physics owns the door's contacts."""
     geometry = f"<geometry><box><size>{size}</size></box></geometry>"
-    collision = f'<collision name="{name}"><pose>{pose}</pose>{geometry}</collision>'
-    return (collision if collide else "") + (
-        f'<visual name="{name}"><pose>{pose}</pose>{geometry}<material>{material}</material></visual>'
-    )
+    return f'<visual name="{name}"><pose>{pose}</pose>{geometry}<material>{material}</material></visual>'
 
 
 def model_sdf(width: float = WIDTH, side: str = "right") -> str:
@@ -57,7 +55,7 @@ def model_sdf(width: float = WIDTH, side: str = "right") -> str:
       {_box("jamb_right", f"-0.06 {jamb_y:.4f} 1.05 0 0 0", f"0.12 {jamb:.4f} 2.1", FRAME_COLOUR)}
       {_box("header", "-0.06 0 2.05 0 0 0", f"0.12 {OPENING} 0.1", FRAME_COLOUR)}
     </link>
-    <!-- Leaf frame on the hinge axis at floor height; visual only, door_sim.py pushes it (contacts with a driven joint only kick) -->
+    <!-- Leaf frame on the hinge axis at floor height; the whole door is visual only: door_sim.py's physics owns its contacts -->
     <link name="leaf">
       <pose>0 {s * hinge_y(width):.4f} 0 0 0 0</pose>
       <inertial>
@@ -65,7 +63,7 @@ def model_sdf(width: float = WIDTH, side: str = "right") -> str:
         <mass>20</mass>
         <inertia><ixx>7.65</ixx><iyy>6.6</iyy><izz>1.05</izz><ixy>0</ixy><ixz>0</ixz><iyz>0</iyz></inertia>
       </inertial>
-      {_box("panel", panel, f"0.04 {width:.4f} 1.99", "<ambient>0.62 0.46 0.3 1</ambient><diffuse>0.68 0.5 0.32 1</diffuse>", False)}
+      {_box("panel", panel, f"0.04 {width:.4f} 1.99", "<ambient>0.62 0.46 0.3 1</ambient><diffuse>0.68 0.5 0.32 1</diffuse>")}
       <visual name="rose">
         <pose>0.005 {pivot:.4f} {PIVOT_HEIGHT} 0 1.5708 0</pose>
         <geometry><cylinder><radius>0.028</radius><length>0.01</length></cylinder></geometry>

@@ -2,7 +2,8 @@
 """Sim door task manager: drive to the door, open it with OPEN_DOOR, drive through it.
 
 Uses the real NavigationTasks and the manipulation action, and scores from ground truth:
-the door hinge angle, how near the base came to the leaf and the robot's Gazebo pose on the far side of the wall.
+the door hinge angle (peak and final), how near the base came to the leaf, the hardest unintended robot contact
+(door_sim's physics) and the robot's Gazebo pose on the far side of the wall.
 With nav false (run.sh --door, no nav2) it only opens the door from where the robot stands.
 """
 
@@ -46,11 +47,16 @@ class SimDoorTM(Node):
             self, ManipulationAction, MANIPULATION_ACTION_SERVER
         )
         self.move_joints = ActionClient(self, MoveJoints, MOVE_JOINTS_ACTION_SERVER)
-        self.hinge = 0.0
+        # N of unintended contact (an arm link, the camera or the base on the door, frame or wall) that fails the run
+        self.max_hit = self.declare_parameter("max_hit", 30.0).value
+        self.hinge = self.final = self.hit = 0.0
         self.create_subscription(
-            JointState,
-            "/sim/door/joint_states",
-            lambda msg: setattr(self, "hinge", max(self.hinge, msg.position[0])),
+            JointState, "/sim/door/joint_states", self._on_door, 10
+        )
+        self.create_subscription(
+            Float32,
+            "/sim/door/hit",
+            lambda msg: setattr(self, "hit", max(self.hit, msg.data)),
             10,
         )
         self.clearance = math.inf
@@ -60,6 +66,10 @@ class SimDoorTM(Node):
             lambda msg: setattr(self, "clearance", min(self.clearance, msg.data)),
             10,
         )
+
+    def _on_door(self, msg: JointState):
+        self.final = msg.position[0]
+        self.hinge = max(self.hinge, self.final)
 
     def wait_future(self, future, timeout: float):
         """Waits ``timeout`` s of sim time (a busy machine runs it slower than real time), with a wall backstop if the sim dies."""
@@ -136,6 +146,7 @@ class SimDoorTM(Node):
         angle = math.degrees(self.hinge)
         opened = angle >= OPEN_ANGLE
         clear = self.clearance > 0.0
+        gentle = self.hit < self.max_hit
         self.get_logger().info("===== SIM DOOR REPORT =====")
         self.get_logger().info(
             f"  door opened to {angle:.0f} deg: {'ok' if opened else 'no'}"
@@ -143,15 +154,18 @@ class SimDoorTM(Node):
         self.get_logger().info(
             f"  base kept {self.clearance * 1000:.0f} mm off the leaf: {'ok' if clear else 'no'}"
         )
+        self.get_logger().info(
+            f"  hardest unintended contact {self.hit:.0f} N: {'ok' if gentle else 'no'}"
+        )
         if self.nav:
             self.get_logger().info(
                 f"  robot through the door: {'ok' if through else 'no'} (pose {pose})"
             )
         # One line for run.sh --door-suite
         self.get_logger().info(
-            f"  RESULT {'success' if ok and opened and clear and through else 'failure'}"
-            f" angle {angle:.0f} open_door {took.get('open the door', 0.0):.0f}s"
-            f" clearance {self.clearance * 1000:.0f}mm"
+            f"  RESULT {'success' if ok and opened and clear and gentle and through else 'failure'}"
+            f" angle {angle:.0f} final {math.degrees(self.final):.0f} open_door {took.get('open the door', 0.0):.0f}s"
+            f" clearance {self.clearance * 1000:.0f}mm hit {self.hit:.0f}N"
         )
 
 
