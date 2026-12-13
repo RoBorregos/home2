@@ -301,3 +301,42 @@ def test_live_params_and_reset(urdf):
     arm.p.d.qpos[arm.p.m.jnt_qposadr[arm.p.hinge_id]] = 0.3
     arm.p.reset()
     assert arm.p.hinge == 0.0 and arm.p.latched and not arm.p.closed
+
+
+def test_grip_readouts_while_pulling(urdf):
+    arm = Arm(urdf)
+    arm.grasp()
+    start = arm.press()
+    speeds, grips = [], []
+    for k in range(1, 101):
+        arm.tick(arm.ik(*about(arm.hinge_point(), [0, 0, 1], k / 100 * 0.55, *start)))
+        speeds.append(arm.p.hinge_velocity())
+        grips.append(arm.p.grip())
+    along, across, twist, slip = np.mean(grips[-50:], axis=0)
+    # The pads pull the leaf open along its arc; nothing slides
+    assert along > 2.0 and twist < 5.0 and slip < 0.005
+    assert np.mean(speeds[-50:]) == pytest.approx(0.27, abs=0.05)
+    assert np.abs(arm.p.motor_torques()).max() <= 50.0
+
+
+def test_weak_grip_slides_on_the_bar(urdf):
+    arm = Arm(urdf, grip_force=5.0, closer_closed=20.0, closer_open=30.0)
+    arm.grasp()
+    start = arm.press()
+    slips = []
+    for k in range(1, 61):
+        arm.tick(arm.ik(*about(arm.hinge_point(), [0, 0, 1], k / 60 * 0.3, *start)))
+        slips.append(arm.p.grip()[3])
+    assert max(slips) > 0.01
+
+
+def test_geometry_is_a_model_argument(urdf):
+    geo = dp.Geometry(bar_length=0.15, pivot_height=1.05, pivot_inset=0.08)
+    p = dp.DoorPhysics(urdf, 0.8, "right", (0, 0, 0), None, mesh_roots(), geo)
+    bar = p.m.geom("bar")
+    assert bar.size[1] * 2 + 2 * bar.size[0] == pytest.approx(0.15)
+    assert p.m.body("lever").pos[2] == pytest.approx(1.05)
+    # pivot: width + hinge inset - inset from the hinge side's leaf edge, right door at -y
+    assert p.m.body("lever").pos[1] == pytest.approx(
+        -(0.8 + door_model.HINGE_INSET - 0.08)
+    )

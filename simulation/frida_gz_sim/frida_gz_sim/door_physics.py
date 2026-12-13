@@ -83,6 +83,18 @@ class DoorParams:
     arm_damping: float = 80.0  # N m s/rad
 
 
+@dataclasses.dataclass
+class Geometry:
+    """Door shape, fixed per model (the RL env builds several); the defaults are the Gazebo door's."""
+
+    leaf_thickness: float = LEAF_THICKNESS
+    bar_length: float = BAR_LENGTH
+    bar_radius: float = BAR_RADIUS
+    bar_x: float = BAR_X
+    pivot_height: float = door_model.PIVOT_HEIGHT
+    pivot_inset: float = door_model.PIVOT_INSET  # m from the latch edge to the pivot
+
+
 def _quat(rpy) -> np.ndarray:
     """URDF rpy as a MuJoCo (w, x, y, z) quaternion."""
     x, y, z, w = Rotation.from_euler("xyz", rpy).as_quat()
@@ -234,13 +246,15 @@ def _matrix(full) -> np.ndarray:
     return np.array([[ixx, ixy, ixz], [ixy, iyy, iyz], [ixz, iyz, izz]])
 
 
-def _door_mjcf(width: float, side: str, pose, params: DoorParams) -> str:
+def _door_mjcf(width: float, side: str, pose, params: DoorParams, geo: Geometry) -> str:
     """The frame, walls, leaf and lever of door.model_sdf's office_door, as MJCF, at ``pose`` (x, y, yaw)."""
     s = door_model.sign(side)
     jamb = door_model.OPENING / 2 - width / 2 - door_model.JAMB_GAP
     jamb_y = width / 2 + door_model.JAMB_GAP + jamb / 2
     leaf_y = -s * (width / 2 + door_model.HINGE_INSET)
-    pivot = s * door_model.pivot_y(width)
+    pivot = -s * (width + door_model.HINGE_INSET - geo.pivot_inset)
+    thick = geo.leaf_thickness
+    height = geo.pivot_height
     boxes = {
         "jamb_left": ((-0.06, -jamb_y, 1.05), (0.12, jamb, 2.1)),
         "jamb_right": ((-0.06, jamb_y, 1.05), (0.12, jamb, 2.1)),
@@ -259,27 +273,29 @@ def _door_mjcf(width: float, side: str, pose, params: DoorParams) -> str:
   <body name="leaf" pos="0 {s * door_model.hinge_y(width):.4f} 0">
     <joint name="hinge" type="hinge" axis="0 0 {s:.0f}" range="0 {HINGE_LIMIT}" limited="true"
            damping="{params.hinge_damping}" frictionloss="{params.hinge_friction}"/>
-    <inertial pos="{-LEAF_THICKNESS / 2} {leaf_y:.4f} {LEAF_HEIGHT / 2 + 0.01}" mass="{params.leaf_mass}"
-              diaginertia="{_vec(_leaf_inertia(width, params.leaf_mass))}"/>
-    <geom name="panel" class="env" type="box" pos="{-LEAF_THICKNESS / 2} {leaf_y:.4f} {LEAF_HEIGHT / 2 + 0.01}"
-          size="{LEAF_THICKNESS / 2} {width / 2:.4f} {LEAF_HEIGHT / 2}"/>
-    <geom name="rose" class="env" type="cylinder" pos="0.005 {pivot:.4f} {door_model.PIVOT_HEIGHT}"
+    <inertial pos="{-thick / 2} {leaf_y:.4f} {LEAF_HEIGHT / 2 + 0.01}" mass="{params.leaf_mass}"
+              diaginertia="{_vec(_leaf_inertia(width, params.leaf_mass, thick))}"/>
+    <geom name="panel" class="env" type="box" pos="{-thick / 2} {leaf_y:.4f} {LEAF_HEIGHT / 2 + 0.01}"
+          size="{thick / 2} {width / 2:.4f} {LEAF_HEIGHT / 2}"/>
+    <geom name="rose" class="env" type="cylinder" pos="0.005 {pivot:.4f} {height}"
           size="0.028 0.005" quat="0.7071068 0 0.7071068 0"/>
-    <body name="lever" pos="0 {pivot:.4f} {door_model.PIVOT_HEIGHT}">
+    <body name="lever" pos="0 {pivot:.4f} {height}">
       <joint name="lever_joint" type="hinge" axis="{s:.0f} 0 0" range="{LEVER_LIMIT} 0" limited="true"
              stiffness="{lever_k}" springref="{lever_ref}" damping="0.01" frictionloss="{params.lever_friction}"/>
       <inertial pos="0.05 {s * 0.05:.2f} 0" mass="0.3" diaginertia="0.0005 0.0005 0.0002"/>
       <geom name="shaft" class="env" type="cylinder" pos="0.035 0 0" size="0.008 0.025" quat="0.7071068 0 0.7071068 0"/>
-      <geom name="bar" class="env" type="capsule" pos="{BAR_X} {s * (BAR_LENGTH / 2 - 0.01):.3f} 0"
-            size="{BAR_RADIUS} {BAR_LENGTH / 2 - BAR_RADIUS}" quat="0.7071068 0.7071068 0 0"/>
+      <geom name="bar" class="env" type="capsule" pos="{geo.bar_x} {s * (geo.bar_length / 2 - 0.01):.3f} 0"
+            size="{geo.bar_radius} {geo.bar_length / 2 - geo.bar_radius}" quat="0.7071068 0.7071068 0 0"/>
     </body>
   </body>
 </body>"""
 
 
-def _leaf_inertia(width: float, mass: float) -> tuple:
+def _leaf_inertia(
+    width: float, mass: float, thickness: float = LEAF_THICKNESS
+) -> tuple:
     """Principal inertia of the leaf box about its centre."""
-    t, w, h = LEAF_THICKNESS, width, LEAF_HEIGHT
+    t, w, h = thickness, width, LEAF_HEIGHT
     return (
         mass * (w**2 + h**2) / 12,
         mass * (t**2 + h**2) / 12,
@@ -296,7 +312,13 @@ def _lever_spring(params: DoorParams) -> tuple[float, float]:
 
 
 def model_xml(
-    urdf: str, width: float, side: str, pose, params: DoorParams, mesh_roots=None
+    urdf: str,
+    width: float,
+    side: str,
+    pose,
+    params: DoorParams,
+    mesh_roots=None,
+    geometry: Geometry | None = None,
 ):
     """(MJCF text, mesh assets) of the door scene with the robot of ``urdf``."""
     robot = _Robot(urdf, mesh_roots)
@@ -326,7 +348,7 @@ def model_xml(
   <worldbody>
     <geom name="floor" class="env" type="plane" size="20 20 0.1"/>
     {base}
-    {_door_mjcf(width, side, pose, params)}
+    {_door_mjcf(width, side, pose, params, geometry or Geometry())}
   </worldbody>
   <actuator>{"".join(actuators)}</actuator>
   <!-- One drive moves both fingers: a load on the held bar goes into the gripper, not into one finger's actuator -->
@@ -346,10 +368,14 @@ class DoorPhysics:
         pose=(0.0, 0.0, 0.0),
         params: DoorParams | None = None,
         mesh_roots=None,
+        geometry: Geometry | None = None,
     ):
         self.params = params or DoorParams()
         self.width = width
-        xml, assets = model_xml(urdf, width, side, pose, self.params, mesh_roots)
+        self.geometry = geometry or Geometry()
+        xml, assets = model_xml(
+            urdf, width, side, pose, self.params, mesh_roots, self.geometry
+        )
         self.m = mujoco.MjModel.from_xml_string(xml, assets)
         self.d = mujoco.MjData(self.m)
         m = self.m
@@ -543,6 +569,61 @@ class DoorPhysics:
                     touching.add(a)
         return len(touching) == 2
 
+    def hinge_velocity(self) -> float:
+        return float(self.d.qvel[self.hinge_dof])
+
+    def motor_torques(self) -> np.ndarray:
+        """N m each arm servo drives, saturating at the xArm's joint limits (the external load is arm_torques)."""
+        return self.d.actuator_force[self.arm_act].copy()
+
+    def grip(self) -> tuple[float, float, float, float]:
+        """What the finger pads do to the bar: (N along the leaf's arc, N across it, twist N m about the grip, slip m/s)."""
+        d, f, hits = self.d, np.zeros(6), []
+        for i in range(d.ncon):
+            c = d.contact[i]
+            for pad, bar, sign in ((c.geom1, c.geom2, 1.0), (c.geom2, c.geom1, -1.0)):
+                if pad in self.finger_geoms and bar in self.handle_geoms:
+                    mujoco.mj_contactForce(self.m, d, i, f)
+                    frame = c.frame.reshape(3, 3)
+                    # f acts on geom2 in the contact frame, whose rows are its axes in the world
+                    force = sign * (frame.T @ f[:3])
+                    hits.append(
+                        (c.pos.copy(), force, self._slip(pad, bar, c.pos, frame[0]))
+                    )
+        if not hits:
+            return 0.0, 0.0, 0.0, 0.0
+        points, forces, slips = zip(*hits)
+        total, centre = np.sum(forces, axis=0), np.mean(points, axis=0)
+        twist = np.sum(
+            [np.cross(p - centre, force) for p, force in zip(points, forces)], axis=0
+        )
+        # The way the grip moves as the hinge opens
+        arc = np.cross(
+            d.xaxis[self.hinge_id], (centre - d.xanchor[self.hinge_id]) * [1, 1, 0]
+        )
+        arc /= max(np.linalg.norm(arc), 1e-9)
+        along = float(total @ arc)
+        return (
+            along,
+            float(np.linalg.norm(total - along * arc)),
+            float(np.linalg.norm(twist)),
+            max(slips),
+        )
+
+    def _slip(self, pad: int, bar: int, point, normal) -> float:
+        """m/s the pad slides on the bar at ``point``."""
+        bodies = self.m.geom_bodyid
+        v = self._velocity_at(bodies[pad], point) - self._velocity_at(
+            bodies[bar], point
+        )
+        return float(np.linalg.norm(v - v.dot(normal) * normal))
+
+    def _velocity_at(self, body: int, point) -> np.ndarray:
+        """World velocity of the point fixed to ``body``."""
+        v = np.zeros(6)
+        mujoco.mj_objectVelocity(self.m, self.d, mujoco.mjtObj.mjOBJ_BODY, body, v, 0)
+        return v[3:] + np.cross(v[:3], point - self.d.xipos[body])
+
     def base_clearance(self) -> float:
         """m from nav2's base footprint to the leaf (<= 0 touching), in the floor plane, as the old door_sim measured it."""
         d, leaf = self.d, self.leaf_body
@@ -554,7 +635,10 @@ class DoorPhysics:
         local = to_base.apply(middle - d.mocap_pos[0])[:, :2]
         low, high = np.array(BASE_BOX[0][:2]), np.array(BASE_BOX[1][:2])
         outside = np.maximum(np.maximum(low - local, local - high), 0.0)
-        return float(np.linalg.norm(outside, axis=1).min()) - LEAF_THICKNESS / 2
+        return (
+            float(np.linalg.norm(outside, axis=1).min())
+            - self.geometry.leaf_thickness / 2
+        )
 
     # ---- params and reset ----
 
