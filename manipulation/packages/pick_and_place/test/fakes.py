@@ -209,7 +209,7 @@ class FakeArm:
             self.close_gripper(settle_s=0.0)
         return reached
 
-    def force_guarded_descent(self, guard):
+    def force_guarded_descent(self, guard, on_contact=None):
         self.calls.append("force_guarded_descent")
         self.guards.append(guard)
         return self._next(

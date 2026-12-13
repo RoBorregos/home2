@@ -185,7 +185,7 @@ send it to `gpd` instead.
 |---|---|---|---|
 | `flat` | fork, knife, spoon, cutlery, plate, red_plate, toothpaste, sponge, dishwasher_tab | `ForceGuardedDescentPick` | Descends until joint effort jumps. A fixed descent onto a 3 mm object either stops short or drives into the table. |
 | `rim` | basket, laundry_basket | `FixedDistanceDescentPick` | Straddles the rim; fingers close around the wall. |
-| `bowl` | bowl | `BowlPick` | Straddles the rim and descends until contact. See [below](#bowl-pick-and-place). |
+| `bowl` | bowl | `ForceGuardedRimPick` | Straddles the rim and descends until contact. See [below](#bowl-pick-and-place). |
 | `peak` | clothes | `FixedDistanceDescentPick` | Descends onto the highest content in a cavity. |
 | `geometric` | any other name: cans, boxes, fruit | `CartesianApproachPick` | Backs off along the generator's approach axis, drives straight in under cartesian velocity, closes, then attaches the fitted shape and reports object heights to `place`. Falls back to `gpd` when it fails. |
 | `shelf` | any shelf pick | `CartesianApproachPick` | Frontal grasps from the cluster inside the compartment (`geometric_grasps.shelf_frontal_grasps`), straight in, then two straight MoveIt paths out. Falls back to `gpd`. See [`SHELF.md`](SHELF.md). |
