@@ -103,9 +103,13 @@ class Stack:
         patterns = ("gz sim", "/workspace/install/", "/opt/ros/jazzy/lib/")
         # The shell, `ros2 run` and a suite above this process must survive
         keep = {os.getpid(), *(p.pid for p in psutil.Process().parents())}
-        for process in psutil.process_iter(["pid", "cmdline"]):
+        # Only this sim's processes: a parallel sim (SIM_INSTANCE) runs on another ROS_DOMAIN_ID
+        domain = os.environ.get("ROS_DOMAIN_ID")
+        for process in psutil.process_iter(["pid", "cmdline", "environ"]):
             cmdline = " ".join(process.info["cmdline"] or [])
             if process.info["pid"] in keep or "run_scenario" in cmdline:
+                continue
+            if (process.info["environ"] or {}).get("ROS_DOMAIN_ID") != domain:
                 continue
             if any(pattern in cmdline for pattern in patterns):
                 os.kill(process.info["pid"], signal.SIGKILL)
@@ -162,14 +166,6 @@ def prepare(args) -> tuple[dict, str]:
     with open(os.path.join(run_dir, "grasp_objects.json"), "w") as f:
         json.dump(grasp, f)
     venue = venues.load(scenario["venue"])
-    cabinet = venue["furniture"][venue["ppc"]["cabinet"]]
-    shelf = {
-        "frame": "base_link",
-        "compartment_height": 0.26,
-        "arenas": {"1": cabinet["levels"]},
-    }
-    with open(os.path.join(run_dir, "shelf_levels.json"), "w") as f:
-        json.dump(shelf, f)
     # slam_toolbox starts localizing from the spawn pose
     gz_share = get_package_share_directory("frida_gz_sim")
     with open(os.path.join(gz_share, "config", "mapper_params_sim.yaml")) as f:
@@ -276,8 +272,6 @@ def run(args) -> int:
     )
     env = dict(
         os.environ,
-        FRIDA_SHELF_LEVELS_FILE=f"{run_dir}/shelf_levels.json",
-        FRIDA_ARENA="1",
         PYTHONUNBUFFERED="1",
     )
     stack = Stack(os.path.join(run_dir, "stack_logs"), env)

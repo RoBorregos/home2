@@ -58,6 +58,8 @@ class XArmVelocitySim(Node):
         super().__init__("xarm_velocity_sim")
         group = ReentrantCallbackGroup()
         self.mode = 1
+        # RL episodes: the pipeline times on sim time too, so the "wall" clock below is the sim clock (rtf 1)
+        self.sim_time_only = self.declare_parameter("sim_time_only", False).value
         # Sim seconds per wall second, so commanded speeds hold in wall time
         self.rtf = 1.0
         self._last_tick = None
@@ -98,9 +100,12 @@ class XArmVelocitySim(Node):
         self.create_service(
             MoveVelocity, XARM_MOVEVELOCITY_SERVICE, self._ok, callback_group=group
         )
-        # Wall clock: robot_states must keep flowing whatever the real-time factor
+        # Wall clock: robot_states must keep flowing whatever the real-time factor (sim clock for RL)
         self.create_timer(
-            1.0 / RATE, self._step, callback_group=group, clock=rclpy.clock.Clock()
+            1.0 / RATE,
+            self._step,
+            callback_group=group,
+            clock=None if self.sim_time_only else rclpy.clock.Clock(),
         )
         self.get_logger().info("xArm velocity-mode emulator ready")
 
@@ -135,7 +140,7 @@ class XArmVelocitySim(Node):
             if self._servo_end is None:
                 self._servo_ref = None
             self._line_end = None
-            self._servo_end = time.monotonic() + float(request.duration)
+            self._servo_end = self._now() + float(request.duration)
             self._servo()
         elif self._moving():
             self._servo_end = None
@@ -157,7 +162,15 @@ class XArmVelocitySim(Node):
         except tf2_ros.TransformException:
             return None
 
+    def _now(self) -> float:
+        """Wall seconds, or sim seconds under sim_time_only."""
+        if self.sim_time_only:
+            return self.get_clock().now().nanoseconds / 1e9
+        return time.monotonic()
+
     def _update_rtf(self):
+        if self.sim_time_only:
+            return
         tick = (time.monotonic(), self.get_clock().now().nanoseconds / 1e9)
         if self._last_tick is not None and tick[0] > self._last_tick[0]:
             rtf = (tick[1] - self._last_tick[1]) / (tick[0] - self._last_tick[0])
@@ -168,7 +181,7 @@ class XArmVelocitySim(Node):
     def _step(self):
         self._update_rtf()
         if self._servo_end is not None:
-            if time.monotonic() > self._servo_end:
+            if self._now() > self._servo_end:
                 self.velocity = np.zeros(3)
                 self.angular = np.zeros(3)
                 self._hold()
@@ -177,7 +190,7 @@ class XArmVelocitySim(Node):
         if (
             self._moving()
             and self._line_end is not None
-            and time.monotonic() > self._line_end
+            and self._now() > self._line_end
         ):
             self._line_end = None
             self._start_line()
@@ -271,7 +284,7 @@ class XArmVelocitySim(Node):
             trajectory.points.append(step)
         self.traj_pub.publish(trajectory)
         # A short line (a joint limit, an IK branch change) is planned again from where it ends
-        self._line_end = time.monotonic() + duration / max(self.rtf, 0.05)
+        self._line_end = self._now() + duration / max(self.rtf, 0.05)
 
     def _frame(self, child: str):
         try:
@@ -307,7 +320,7 @@ class XArmVelocitySim(Node):
         if peak > MAX_JOINT_RATE:
             rates *= MAX_JOINT_RATE / peak
         # Ahead of a reference moving at the commanded rates: from the lagging measured joints the arm ran 4x slow
-        now, measured = time.monotonic(), np.array([self.joints[j] for j in JOINTS])
+        now, measured = self._now(), np.array([self.joints[j] for j in JOINTS])
         if self._servo_ref is None:
             ref = measured
         else:

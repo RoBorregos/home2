@@ -94,6 +94,8 @@ class ManipulationCore(Node):
         self.declare_parameter("door_swing_mode", door_pipeline.SWING_MODE)
         # Hinge side seen from the robot facing the door; "auto": opposite the handle it sees
         self.declare_parameter("door_hinge_side", door_pipeline.door_swing.AUTO_SIDE)
+        # Sim launched for RL (sim_time_only:=true): every pipeline wait runs on sim time
+        self.declare_parameter("sim_time_only", False)
         self.add_on_set_parameters_callback(self._validate_parameters)
 
         self.arm = RobotArm(self)

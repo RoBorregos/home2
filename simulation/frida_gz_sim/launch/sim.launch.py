@@ -2,8 +2,10 @@
 """Gazebo world + FRIDA + ros2_control + sensor bridge."""
 
 import os
+import re
 import tempfile
 
+import launch.logging
 import yaml
 from ament_index_python.packages import get_package_share_directory
 from frida_gz_sim import door as door_model
@@ -19,6 +21,8 @@ from launch.actions import (
 from launch.event_handlers import OnProcessExit
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
+
+RENDER_TIMEOUT = 180  # s to wait for the first camera frame, like the spawners' controller-manager timeout
 
 
 def _door_models(width: float, side: str) -> str:
@@ -68,12 +72,34 @@ def _nav_bridge(share: str, odom_drift: bool) -> str:
     return out.name
 
 
+def _world_file(world: str, rtf: float) -> tuple[str, str]:
+    """The world file (a temp copy at another real-time factor, 0 = as fast as the CPU allows) and its world name."""
+    with open(world) as f:
+        text = f.read()
+    name = re.search(r'<world name="([^"]+)"', text).group(1)
+    if rtf != 1.0:
+        out = tempfile.NamedTemporaryFile("w", suffix=".sdf", delete=False)
+        out.write(
+            re.sub(
+                r"<real_time_factor>[^<]*</real_time_factor>",
+                f"<real_time_factor>{rtf}</real_time_factor>",
+                text,
+            )
+        )
+        out.close()
+        world = out.name
+    return world, name
+
+
 def launch_setup(context, *args, **kwargs):
     share = get_package_share_directory("frida_gz_sim")
     gui = LaunchConfiguration("gui").perform(context).lower() == "true"
     world = LaunchConfiguration("world").perform(context)
     if not os.path.isabs(world):
         world = os.path.join(share, "worlds", world)
+    world, world_name = _world_file(
+        world, float(LaunchConfiguration("rtf").perform(context))
+    )
     width = int(LaunchConfiguration("image_width").perform(context))
     height = int(LaunchConfiguration("image_height").perform(context))
     rate = int(LaunchConfiguration("camera_rate").perform(context))
@@ -102,6 +128,11 @@ def launch_setup(context, *args, **kwargs):
         lidar_rate=lidar_rate,
     )
     sim_time = {"use_sim_time": True}
+    # RL episodes: the base watchdog and the cloud throttle run on sim time as well
+    rl = {
+        "sim_time_only": LaunchConfiguration("sim_time_only").perform(context).lower()
+        == "true"
+    }
 
     env = {"GZ_SIM_RESOURCE_PATH": _resource_path(doors)}
     gazebo = ExecuteProcess(
@@ -166,7 +197,7 @@ def launch_setup(context, *args, **kwargs):
         package="frida_gz_sim",
         executable="cmd_vel_relay.py",
         output="screen",
-        parameters=[sim_time],
+        parameters=[sim_time, rl],
     )
 
     def spawner(name):
@@ -184,22 +215,35 @@ def launch_setup(context, *args, **kwargs):
             parameters=[sim_time],
         )
 
+    # gz stops stepping while it sets up rendering for the robot's camera, which ate the
+    # spawners' 5 s switch timeout: start them once the camera has rendered a frame
+    rendered = ExecuteProcess(
+        cmd=["timeout", f"{RENDER_TIMEOUT}"]
+        + ["gz", "topic", "-e", "-n", "1", "-t", "/zed_rgbd/camera_info"],
+        output="log",
+    )
+
+    def start_controllers(event, _context):
+        # Never rendered: say so, and start them anyway in case they still come up
+        if event.returncode != 0:
+            launch.logging.get_logger("sim.launch").error(
+                f"no /zed_rgbd/camera_info after {RENDER_TIMEOUT} s: the camera is not rendering"
+            )
+        return [
+            spawner("joint_state_broadcaster"),
+            spawner("xarm6_traj_controller"),
+            spawner("xarm_gripper_traj_controller"),
+        ]
+
     controllers = RegisterEventHandler(
-        OnProcessExit(
-            target_action=spawn,
-            on_exit=[
-                spawner("joint_state_broadcaster"),
-                spawner("xarm6_traj_controller"),
-                spawner("xarm_gripper_traj_controller"),
-            ],
-        )
+        OnProcessExit(target_action=rendered, on_exit=start_controllers)
     )
 
     cloud_fix = Node(
         package="frida_gz_sim",
         executable="cloud_frame_fix.py",
         output="screen",
-        parameters=[sim_time],
+        parameters=[sim_time, rl],
     )
 
     xarm_bridge = Node(
@@ -214,6 +258,22 @@ def launch_setup(context, *args, **kwargs):
         executable="joint_effort_sim.py",
         output="screen",
         parameters=[sim_time],
+    )
+
+    episode_reset = Node(
+        package="frida_gz_sim",
+        executable="episode_reset.py",
+        output="screen",
+        parameters=[
+            sim_time,
+            {
+                "world": world_name,
+                "objects_file": objects_file,
+                "mobile_base": mobile_base,
+                # The door goes back shut and latched with the robot
+                "extra_resets": ["/sim/door/reset"] if door else [""],
+            },
+        ],
     )
 
     grasp_attach = Node(
@@ -237,7 +297,7 @@ def launch_setup(context, *args, **kwargs):
         parameters=[
             sim_time,
             {
-                "world": os.path.splitext(os.path.basename(world))[0],
+                "world": world_name,
                 "width": door_width,
                 "hinge_side": door_side,
             },
@@ -251,9 +311,17 @@ def launch_setup(context, *args, **kwargs):
             *(gazebo_gui if gui else []),
             robot_state_publisher,
             spawn,
+            rendered,
         ]
         + bridges
-        + [clock_relay, controllers, joint_effort, cloud_fix, xarm_bridge]
+        + [
+            clock_relay,
+            controllers,
+            joint_effort,
+            cloud_fix,
+            xarm_bridge,
+            episode_reset,
+        ]
         + ([grasp_attach] if grasp_assist else [])
         + ([cmd_vel_relay] if mobile_base else [])
         + ([door_sim] if door else [])
@@ -265,6 +333,10 @@ def generate_launch_description():
     return LaunchDescription(
         [
             DeclareLaunchArgument("gui", default_value="false"),
+            # Physics real-time factor: above 1 runs faster than real time, 0 as fast as the CPU allows
+            DeclareLaunchArgument("rtf", default_value="1.0"),
+            # RL episodes: every sim node and the pick pipeline time on sim time only (pass it to sim_manipulation too)
+            DeclareLaunchArgument("sim_time_only", default_value="false"),
             DeclareLaunchArgument("world", default_value="pnp_table.sdf"),
             DeclareLaunchArgument("image_width", default_value="640"),
             DeclareLaunchArgument("image_height", default_value="360"),

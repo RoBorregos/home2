@@ -9,10 +9,10 @@ when commands stop arriving - gz holds the last velocity forever. The error para
 """
 
 import random
-import time
 
 import rclpy
 from geometry_msgs.msg import Twist, TwistStamped
+from rclpy.clock import Clock, ClockType
 from rclpy.node import Node
 
 
@@ -35,7 +35,14 @@ class CmdVelRelay(Node):
             )
         else:
             self.create_subscription(Twist, input_topic, self._relay, 10)
-        self.last_command = 0.0
+        # Steady clock, or sim time for RL episodes (sim_time_only)
+        sim_time_only = self.declare_parameter("sim_time_only", False).value
+        self.clock = (
+            self.get_clock()
+            if sim_time_only
+            else Clock(clock_type=ClockType.STEADY_TIME)
+        )
+        self.last_command = self.clock.now()
         self.stopped = True
         self.create_timer(self.timeout / 2.0, self._watchdog)
         self.get_logger().info(
@@ -47,7 +54,7 @@ class CmdVelRelay(Node):
         return float(self.get_parameter(name).value)
 
     def _relay(self, twist: Twist):
-        self.last_command = time.monotonic()
+        self.last_command = self.clock.now()
         self.stopped = False
         moving = any((twist.linear.x, twist.linear.y, twist.angular.z))
         out = Twist()
@@ -64,7 +71,8 @@ class CmdVelRelay(Node):
         self.pub.publish(out)
 
     def _watchdog(self):
-        if self.stopped or time.monotonic() - self.last_command < self.timeout:
+        elapsed = (self.clock.now() - self.last_command).nanoseconds / 1e9
+        if self.stopped or elapsed < self.timeout:
             return
         self.stopped = True
         self.pub.publish(Twist())
