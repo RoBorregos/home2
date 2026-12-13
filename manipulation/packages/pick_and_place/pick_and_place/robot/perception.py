@@ -9,12 +9,12 @@ from typing import List, Optional, Tuple
 import numpy as np
 from frida_constants.manipulation_constants import (
     DETECT_SHELF_SERVICE,
-    EXTRACT_PLANE_SERVICE,
     GENERATE_GRASPS_SERVICE,
     GRASP_DETECTION_SERVICE,
     HEATMAP_PLACE_SERVICE,
     PICK_PERCEPTION_SERVICE,
     PLACE_PERCEPTION_SERVICE,
+    REMOVE_PLANE_SERVICE,
 )
 from frida_constants.vision_constants import DETECTION_HANDLER_TOPIC_SRV
 from frida_motion_planning.utils.ros_utils import wait_for_future
@@ -76,8 +76,8 @@ class Perception:
         self.detect_shelf_client = node.create_client(
             DetectShelf, DETECT_SHELF_SERVICE, callback_group=group
         )
-        self.extract_plane_client = node.create_client(
-            RemovePlane, EXTRACT_PLANE_SERVICE, callback_group=group
+        self.remove_plane_client = node.create_client(
+            RemovePlane, REMOVE_PLANE_SERVICE, callback_group=group
         )
 
     @property
@@ -168,7 +168,7 @@ class Perception:
         """Median base_link z of the table plane around ``near``, or None."""
         request = RemovePlane.Request()
         request.close_point = near
-        response = self._call(self.extract_plane_client, request, timeout)
+        response = self._call(self.remove_plane_client, request, timeout)
         if response is None or response.health_response != 0:
             self._log.warn("Could not measure the table under the object")
             return None
