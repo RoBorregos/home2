@@ -1,5 +1,8 @@
 var NAVTREEINDEX48 =
 {
+"namespacetest__hri__manager.html#a04b9abda6607c92b76c852da0475a53e":[41,0,159,4],
+"namespacetest__hri__manager.html#a0a4ad6a435e0e4622ceb4b62a1a59c43":[41,0,159,16],
+"namespacetest__hri__manager.html#a0badb875d731e79a361252aae7631ac1":[41,0,159,33],
 "namespacetest__hri__manager.html#a0f6e2e534ce6c660fc7e187d7fc8a1e8":[41,0,159,26],
 "namespacetest__hri__manager.html#a10ad79e1fb8596318d88a288b07d9741":[41,0,159,9],
 "namespacetest__hri__manager.html#a1d345e1c23e0096c46baaa89be53f927":[41,0,159,2],
@@ -242,12 +245,9 @@ var NAVTREEINDEX48 =
 "namespacetest__semantic__nav.html#afb4d099e0d9c3832ffdf4f559899304d":[41,0,168,30],
 "namespacetest__semantic__nav.html#affc0ed519252945c340dbade1af723c7":[41,0,168,14],
 "namespacetest__shelf__geometry.html":[41,0,169],
-"namespacetest__shelf__geometry.html#a0365f085ac8bb612b2b9e322ea6c18d6":[41,0,169,13],
+"namespacetest__shelf__geometry.html#a0365f085ac8bb612b2b9e322ea6c18d6":[41,0,169,19],
 "namespacetest__shelf__geometry.html#a0d56f8b5c2bd359bfba104c009a5c6f5":[41,0,169,0],
-"namespacetest__shelf__geometry.html#a0d60ac3218b37977ca724d48ca2b7613":[41,0,169,6],
-"namespacetest__shelf__geometry.html#a1488fbca76b5bb1ceafd8f63d3ad422a":[41,0,169,23],
-"namespacetest__shelf__geometry.html#a1b0f488a76799d6b12c939a3354f396d":[41,0,169,7],
-"namespacetest__shelf__geometry.html#a1fdc48d2b66091e9eb95c34038c679d4":[41,0,169,22],
-"namespacetest__shelf__geometry.html#a289d98b990e031601db5e0a6c72fd879":[41,0,169,12],
-"namespacetest__shelf__geometry.html#a2b4afd399abc0a643d0dd88bc7cc0054":[41,0,169,3]
+"namespacetest__shelf__geometry.html#a0d60ac3218b37977ca724d48ca2b7613":[41,0,169,9],
+"namespacetest__shelf__geometry.html#a0f3a9ff25c21428a28dd347efcdac6b2":[41,0,169,6],
+"namespacetest__shelf__geometry.html#a1119b49d8b0fe48c660f2fc215cd6d0e":[41,0,169,24]
 };

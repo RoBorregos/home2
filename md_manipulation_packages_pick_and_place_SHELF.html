@@ -113,10 +113,10 @@ Detection (&lt;tt&gt;perception_3d&lt;/tt&gt;)</h1>
 <p><code>DetectShelf</code> is hosted by <code><a class="el" href="namespacegrasp__generator.html">grasp_generator</a></code>, which owns the depth image, intrinsics and TF. It only detects: the boxes come back in the answer and only the core writes them to the scene.</p>
 <ol type="1">
 <li>Frames captured at each survey pose accumulate in <code>base_link</code>.</li>
-<li>Crop, 1 cm voxels, normals. Up-facing horizontal points give one Z peak per board; peaks narrower than 60 % of the shelf or with gaps are objects. Down-facing peaks give the thickness and a board above the camera; vertical planes at the extremes are the walls.</li>
-<li>Boards and walls become boxes (<code>frida_shelf_*</code>), grown 2 cm into the free space except the board tops.</li>
+<li>Crop, 1 cm voxels, normals. Up-facing horizontal points give one Z peak per board; peaks narrower than 60 % of the shelf or with gaps are objects. Down-facing peaks give the thickness and a board above the camera; vertical planes at the extremes are the walls. Only vertical points inside the shelf's volume count (not below the lowest board, not in front of the boards), and a side wall seen in a single compartment (15 cm) is enough.</li>
+<li>Boards and walls become boxes (<code>frida_shelf_*</code>), grown 2 cm into the free space except the board tops. Walls run from the floor up to the highest wall point seen (an open-top shelf's walls rise past its top board). A wall that was not seen is still boxed at the boards' edge (<code>assume_walls</code>): a missing box let MoveIt plan through a real wall.</li>
 </ol>
-<p>On-site tunables are <code><a class="el" href="namespacegrasp__generator.html">grasp_generator</a></code> parameters under <code>shelf.</code>: the search box (<code>x_min</code>, <code>x_max</code>, <code>y_half</code>, <code>z_min</code>, <code>z_max</code>), <code>min_width_fraction</code>, <code>min_level_spacing</code>, <code>min_level_points</code>.</p>
+<p>On-site tunables are <code><a class="el" href="namespacegrasp__generator.html">grasp_generator</a></code> parameters under <code>shelf.</code>: the search box (<code>x_min</code>, <code>x_max</code>, <code>y_half</code>, <code>z_min</code>, <code>z_max</code>), <code>min_width_fraction</code>, <code>min_level_spacing</code>, <code>min_level_points</code>, <code>side_wall_min_height</code>, <code>assume_walls</code>, <code>walls_to_floor</code>.</p>
 <table class="markdownTable">
 <tr class="markdownTableHead">
 <th class="markdownTableHeadNone">Survey pose   </th><th class="markdownTableHeadNone">Joints (deg)   </th><th class="markdownTableHeadNone">Camera in base_link   </th><th class="markdownTableHeadNone">Sees    </th></tr>

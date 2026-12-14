@@ -159,6 +159,8 @@ $(document).ready(function(){initNavTree('namespacemembers_t.html',''); initResi
 <li>test_any_shelf_pick_uses_the_shelf_strategy()&#160;:&#160;<a class="el" href="namespacetest__pick__and__place.html#aba4b510b2cb76daa4677055294524142">test_pick_and_place</a></li>
 <li>test_area_for_point_inside_and_outside()&#160;:&#160;<a class="el" href="namespacetest__semantic__nav.html#a2c4c73c46efd5e638283d68bdd760931">test_semantic_nav</a></li>
 <li>TEST_ASK_AND_CONFIRM&#160;:&#160;<a class="el" href="namespacetest__hri__manager.html#a4430ca670401cd0238602938659e8f3b">test_hri_manager</a></li>
+<li>test_assumed_walls_are_as_tall_as_the_shelf()&#160;:&#160;<a class="el" href="namespacetest__shelf__geometry.html#afbfe7a2664b729e835ee730863f2ac57">test_shelf_geometry</a></li>
+<li>test_assumed_walls_grow_outward_not_inward()&#160;:&#160;<a class="el" href="namespacetest__shelf__geometry.html#af829c155084b9c95688328f10f410409">test_shelf_geometry</a></li>
 <li>TEST_ASYNC_LLM&#160;:&#160;<a class="el" href="namespacetest__hri__manager.html#a413f9c068afedd81078d3f34c44b4ab2">test_hri_manager</a>, <a class="el" href="namespacetest__start__button.html#affb178c97d52b530378148864749669c">test_start_button</a></li>
 <li>test_back_wall_seen_only_as_a_strip()&#160;:&#160;<a class="el" href="namespacetest__shelf__geometry.html#a1b0f488a76799d6b12c939a3354f396d">test_shelf_geometry</a></li>
 <li>test_blocked_pose_moves_to_free_cell_still_facing_the_furniture()&#160;:&#160;<a class="el" href="namespacetest__semantic__nav.html#ac5c1e9c0b5c95b2dd8023bfa07e4a430">test_semantic_nav</a></li>
@@ -177,6 +179,7 @@ $(document).ready(function(){initNavTree('namespacemembers_t.html',''); initResi
 <li>test_clock_jumping_back_restarts_instead_of_stalling()&#160;:&#160;<a class="el" href="namespacetest__semantic__nav.html#a108c4a297cc610d021247f873cc3f63a">test_semantic_nav</a></li>
 <li>test_closed_door_with_empty_bins()&#160;:&#160;<a class="el" href="namespacetest__door__window.html#acd6cf4f82809d257188d638329df0d8c">test_door_window</a></li>
 <li>test_closest_viewpoint_wins_when_two_are_in_range()&#160;:&#160;<a class="el" href="namespacetest__semantic__nav.html#a621cd119137d1fa67f467b3314b29832">test_semantic_nav</a></li>
+<li>test_clutter_in_front_is_not_a_side_wall()&#160;:&#160;<a class="el" href="namespacetest__shelf__geometry.html#aea551b1d53a028454317455cf0cdee02">test_shelf_geometry</a></li>
 <li>test_collision_boxes_enclose_the_structure()&#160;:&#160;<a class="el" href="namespacetest__shelf__geometry.html#a5b9885ae6dc7b63ee55ad0e9e3d730c6">test_shelf_geometry</a></li>
 <li>TEST_COMMAND_INTERPRETER&#160;:&#160;<a class="el" href="namespacetest__hri__manager.html#a6126879bbfe70d91a45d5c99e98ac3f9">test_hri_manager</a></li>
 <li>TEST_COMMAND_INTERPRETER_BAML&#160;:&#160;<a class="el" href="namespacetest__hri__manager.html#acba16bc04fcf4b594f5c4335ff8f9239">test_hri_manager</a></li>
@@ -209,6 +212,7 @@ $(document).ready(function(){initNavTree('namespacemembers_t.html',''); initResi
 <li>test_every_task_type_has_a_pipeline()&#160;:&#160;<a class="el" href="namespacetest__pick__and__place.html#a81d530f92c4061acd54e91c93bf5b8ba">test_pick_and_place</a></li>
 <li>TEST_EXTRACT_DATA_LIVE&#160;:&#160;<a class="el" href="namespacetest__hri__manager.html#aa3f01a4a247ce7579553b12556015169">test_hri_manager</a></li>
 <li>test_face_on_and_off_switch_mode_once_each()&#160;:&#160;<a class="el" href="namespacetest__pick__and__place.html#a636185c988cf51c84b14d5dbdaf80a2f">test_pick_and_place</a></li>
+<li>test_faces_on_two_levels_are_not_one_tall_plane()&#160;:&#160;<a class="el" href="namespacetest__shelf__geometry.html#a4447b9b6be21147549d882ce349f2952">test_shelf_geometry</a></li>
 <li>test_facing_a_level_for_a_place_starts_from_front_stare()&#160;:&#160;<a class="el" href="namespacetest__pick__and__place.html#a64b3024f193ca6fbff98f5df13b777da">test_pick_and_place</a></li>
 <li>test_facing_a_level_puts_the_camera_past_the_board_front()&#160;:&#160;<a class="el" href="namespacetest__pick__and__place.html#a41c6ea0fc4af63a6208a9fda354e4a1a">test_pick_and_place</a></li>
 <li>test_fake_arm_covers_the_real_arm()&#160;:&#160;<a class="el" href="namespacetest__pick__and__place.html#a418fff8f81e744474b065edd11945850">test_pick_and_place</a></li>
@@ -258,7 +262,10 @@ $(document).ready(function(){initNavTree('namespacemembers_t.html',''); initResi
 <li>test_no_valid_beams()&#160;:&#160;<a class="el" href="namespacetest__door__window.html#adb6837e53e02809c77ea997d88346fd2">test_door_window</a></li>
 <li>test_not_confused_with_other_object()&#160;:&#160;<a class="el" href="namespacetest__grasp__confirmation.html#a7b0a9b877c3deaf75b99d28726992713">test_grasp_confirmation</a></li>
 <li>TEST_OBJECT_LOCATION&#160;:&#160;<a class="el" href="namespacetest__hri__manager.html#afab82146d21339556bbeec1207843778">test_hri_manager</a>, <a class="el" href="namespacetest__start__button.html#a2a27485c0bb05130ef7b47bab273b816">test_start_button</a></li>
+<li>test_object_side_inside_the_boards_is_not_a_wall()&#160;:&#160;<a class="el" href="namespacetest__shelf__geometry.html#a2b3b4807ba5c73ec5b5d2106b55a7179">test_shelf_geometry</a></li>
 <li>test_objects_are_not_levels()&#160;:&#160;<a class="el" href="namespacetest__shelf__geometry.html#a79696f2c0cfb42acf813c4f156f65d04">test_shelf_geometry</a></li>
+<li>test_objects_at_the_same_depth_are_not_an_unseen_back_wall()&#160;:&#160;<a class="el" href="namespacetest__shelf__geometry.html#a1119b49d8b0fe48c660f2fc215cd6d0e">test_shelf_geometry</a></li>
+<li>test_objects_at_the_same_depth_do_not_move_the_back_wall()&#160;:&#160;<a class="el" href="namespacetest__shelf__geometry.html#a8a6283277ed187947a35c9e0fb47b2b8">test_shelf_geometry</a></li>
 <li>test_only_known_pick_methods_are_accepted()&#160;:&#160;<a class="el" href="namespacetest__pick__and__place.html#a308c6e58501bde444361e547df28eeb6">test_pick_and_place</a></li>
 <li>test_only_objects_raises()&#160;:&#160;<a class="el" href="namespacetest__shelf__geometry.html#ad1af1923a8e7d323c4fea6cdcfe55562">test_shelf_geometry</a></li>
 <li>test_open_top_shelf_also_tries_steeper_approaches()&#160;:&#160;<a class="el" href="namespacetest__pick__and__place.html#a656ed7cd55dc226aecaa2ff35879dd99">test_pick_and_place</a></li>
@@ -274,6 +281,7 @@ $(document).ready(function(){initNavTree('namespacemembers_t.html',''); initResi
 <li>test_problem()&#160;:&#160;<a class="el" href="namespaceproblem__tar__to__pkl__json.html#ad316be76687b4bbfb11d59e893cfedf0">problem_tar_to_pkl_json</a>, <a class="el" href="namespacerobometrics__to__pkl__json.html#a82cfb68c65ca2aabcc4ce8a636a38b18">robometrics_to_pkl_json</a></li>
 <li>test_query&#160;:&#160;<a class="el" href="namespacemoondream__lib.html#a3e80178be0f550fe0c9f3ba9acae5445">moondream_lib</a></li>
 <li>test_relocated_viewpoint_is_scanned_where_the_robot_actually_stands()&#160;:&#160;<a class="el" href="namespacetest__semantic__nav.html#a0a30c345c3207684889a8cfcd696f439">test_semantic_nav</a></li>
+<li>test_room_wall_far_behind_is_not_the_back_wall()&#160;:&#160;<a class="el" href="namespacetest__shelf__geometry.html#abb5102a27db778cfbcf81088d60fcc60">test_shelf_geometry</a></li>
 <li>test_route_empty_and_large_group_fallback()&#160;:&#160;<a class="el" href="namespacetest__semantic__nav.html#ac18571aab7969acc5cc3561629e6008e">test_semantic_nav</a></li>
 <li>test_route_finishes_an_area_before_the_next()&#160;:&#160;<a class="el" href="namespacetest__semantic__nav.html#a6dcc093726257c9611701174ee02f2d6">test_semantic_nav</a></li>
 <li>test_route_visits_every_point_shortest_first()&#160;:&#160;<a class="el" href="namespacetest__semantic__nav.html#a1b23828b2dd250d19e7708d5ab01f05f">test_semantic_nav</a></li>
@@ -298,6 +306,7 @@ $(document).ready(function(){initNavTree('namespacemembers_t.html',''); initResi
 <li>test_shelf_tasks_use_the_shelf_acceleration()&#160;:&#160;<a class="el" href="namespacetest__pick__and__place.html#aeaa3e928219bb1c8cc98d18539be982f">test_pick_and_place</a></li>
 <li>test_snapshot_from_another_map_is_rejected()&#160;:&#160;<a class="el" href="namespacetest__semantic__nav.html#a8a5d26463981e3c06e68141cc1e02198">test_semantic_nav</a></li>
 <li>test_snapshot_roundtrip_adds_time_off()&#160;:&#160;<a class="el" href="namespacetest__semantic__nav.html#a38a4d213e50e23af17c81c5672d0b29b">test_semantic_nav</a></li>
+<li>test_sparse_floor_edge_does_not_stretch_the_shelf()&#160;:&#160;<a class="el" href="namespacetest__shelf__geometry.html#a7ae422f0c18f28a821830b8f2fe844e4">test_shelf_geometry</a></li>
 <li>test_staleness_order_puts_never_scanned_first_and_fresh_last()&#160;:&#160;<a class="el" href="namespacetest__semantic__nav.html#a4c1533ef753470ddc245dbd5506108b7">test_semantic_nav</a></li>
 <li>test_stopping_for_the_dwell_marks_the_viewpoint_once()&#160;:&#160;<a class="el" href="namespacetest__semantic__nav.html#a2f1db6093643390f15221a9603f2df83">test_semantic_nav</a></li>
 <li>TEST_STREAMING&#160;:&#160;<a class="el" href="namespacetest__hri__manager.html#a6f21b71aab324a85f5de81194460a195">test_hri_manager</a>, <a class="el" href="namespacetest__start__button.html#abb3468630dc31eb3d7172f2fb8790633">test_start_button</a></li>
@@ -307,6 +316,7 @@ $(document).ready(function(){initNavTree('namespacemembers_t.html',''); initResi
 <li>test_table_pick_does_not_restore_the_shelf()&#160;:&#160;<a class="el" href="namespacetest__pick__and__place.html#a1cb57a8f59109d0344072525f3c1d1ec">test_pick_and_place</a></li>
 <li>test_table_place_never_touches_the_shelf_scene()&#160;:&#160;<a class="el" href="namespacetest__pick__and__place.html#a8efa31a5afa9cb61a2545015756ec0c5">test_pick_and_place</a></li>
 <li>TEST_TAKE_ORDER&#160;:&#160;<a class="el" href="namespacetest__hri__manager.html#a9e861d4b310d661b375be460581a088f">test_hri_manager</a></li>
+<li>test_tall_object_face_near_the_back_is_not_the_back_wall()&#160;:&#160;<a class="el" href="namespacetest__shelf__geometry.html#aef9a3c5cb3026a764ca63a67a4d140c2">test_shelf_geometry</a></li>
 <li>TEST_TASK&#160;:&#160;<a class="el" href="namespacetest__start__button.html#ae9f14cf3ef1e3141e15e57c42bc58ec1">test_start_button</a></li>
 <li>test_the_lock_is_released_after_an_early_return()&#160;:&#160;<a class="el" href="namespacetest__pick__and__place.html#a7f51c3511d1e5c7ca6b81b1321837f9b">test_pick_and_place</a></li>
 <li>test_the_lock_is_released_however_a_task_ends()&#160;:&#160;<a class="el" href="namespacetest__pick__and__place.html#a283efea3ad31fd139b5437c1eff3ad71">test_pick_and_place</a></li>
@@ -322,6 +332,10 @@ $(document).ready(function(){initNavTree('namespacemembers_t.html',''); initResi
 <li>test_unknown_key_in_profile_is_rejected()&#160;:&#160;<a class="el" href="namespacetest__pick__and__place.html#ac5a3b8b39165d32fd1ebb3a366a78f80">test_pick_and_place</a></li>
 <li>TEST_VISUAL_INFO&#160;:&#160;<a class="el" href="namespacetest__vision__manager.html#ac38c21bcd295cf4c174a1e9b53b7ec9c">test_vision_manager</a></li>
 <li>test_walls_and_extents()&#160;:&#160;<a class="el" href="namespacetest__shelf__geometry.html#ab036592d18faa253c258786b6de6a5f1">test_shelf_geometry</a></li>
+<li>test_walls_not_seen_are_still_boxed()&#160;:&#160;<a class="el" href="namespacetest__shelf__geometry.html#a733a8d2da36d3d7f4260cf0cfbf5c271">test_shelf_geometry</a></li>
+<li>test_walls_not_seen_can_be_left_open()&#160;:&#160;<a class="el" href="namespacetest__shelf__geometry.html#af0ca69f0c73a52df706a817de07032c0">test_shelf_geometry</a></li>
+<li>test_walls_reach_the_floor()&#160;:&#160;<a class="el" href="namespacetest__shelf__geometry.html#aec29251514b91576097eb4af3d0bf799">test_shelf_geometry</a></li>
+<li>test_walls_rise_past_the_top_board_of_an_open_shelf()&#160;:&#160;<a class="el" href="namespacetest__shelf__geometry.html#ac808c042f9567ea8a6d90c8ed994be57">test_shelf_geometry</a></li>
 <li>test_window_median()&#160;:&#160;<a class="el" href="namespacetest__door__window.html#a2c6fd7cb639b31d44c27d03ca2323984">test_door_window</a></li>
 <li>test_without_walls_extents_come_from_boards()&#160;:&#160;<a class="el" href="namespacetest__shelf__geometry.html#a850084446f40d37c38752c69e7756183">test_shelf_geometry</a></li>
 <li>TEST_WORD_CONFIDENCES&#160;:&#160;<a class="el" href="namespacetest__hri__manager.html#a7b7c0ae72e11593bfca6a7c3665c6351">test_hri_manager</a></li>

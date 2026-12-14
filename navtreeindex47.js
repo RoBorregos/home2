@@ -1,5 +1,8 @@
 var NAVTREEINDEX47 =
 {
+"namespacestoring__groceries__manager.html#a2fd3c5a7b46f6bb755f0abf70ca3120e":[41,0,142,9],
+"namespacestoring__groceries__manager.html#a5c5fb5ca9955697c9096cbed47fe0bd4":[41,0,142,4],
+"namespacestoring__groceries__manager.html#a6c6879c42f9db08122407e746f9f1743":[41,0,142,10],
 "namespacestoring__groceries__manager.html#a8b63e1cdbdbefa642e6a43a0aa606632":[41,0,142,6],
 "namespacestoring__groceries__manager.html#ad877050e492d039476b41e8c97e3f49e":[41,0,142,8],
 "namespacestoring__groceries__manager.html#aefba43d88a80d9a35a4c5de13f58c9d7":[41,0,142,7],
@@ -246,8 +249,5 @@ var NAVTREEINDEX47 =
 "namespacetest__grasp__confirmation.html#aab955bb486e19926aaa2e498fe709af8":[41,0,158,3],
 "namespacetest__grasp__confirmation.html#ae6db20bc2ddc0c55e676f55ea5bc9562":[41,0,158,7],
 "namespacetest__hri__manager.html":[41,0,159],
-"namespacetest__hri__manager.html#a0111244d1518203a96ff4932fbb6d4ef":[41,0,159,20],
-"namespacetest__hri__manager.html#a04b9abda6607c92b76c852da0475a53e":[41,0,159,4],
-"namespacetest__hri__manager.html#a0a4ad6a435e0e4622ceb4b62a1a59c43":[41,0,159,16],
-"namespacetest__hri__manager.html#a0badb875d731e79a361252aae7631ac1":[41,0,159,33]
+"namespacetest__hri__manager.html#a0111244d1518203a96ff4932fbb6d4ef":[41,0,159,20]
 };
