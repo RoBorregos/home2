@@ -43,6 +43,8 @@ GRASP_FRAME_YAW_FROM_EEF = -np.pi / 4
 # compartment ceiling is close.
 SHELF_LADDER = (3, 0.02)
 TABLE_LADDER = (8, 0.05)
+PLACE_HEIGHT_LADDER = (10, 0.02)
+PLACE_HEIGHT_TOLERANCE = 0.03  # m, a grip height further off is a bad measurement
 
 # Fallback drop height when the pick reported no object height.
 DEFAULT_SHELF_DROP = 0.15
@@ -103,7 +105,13 @@ def execute(
         shelf_quat = _shelf_place_quat(arm, pick_outcome)
 
     reached = _reach_place_pose(
-        arm, place_pose, place_params.is_shelf, bounds, shelf_quat, straight_in
+        arm,
+        place_pose,
+        place_params.is_shelf,
+        bounds,
+        shelf_quat,
+        straight_in,
+        PLACE_HEIGHT_LADDER if pick_outcome.place_height else TABLE_LADDER,
     )
 
     if reached:
@@ -184,6 +192,7 @@ def _reach_place_pose(
     bounds: Optional[tuple] = None,
     shelf_quat=AIM_STRAIGHT_FRONT_QUAT,
     straight_in: bool = False,
+    table_ladder=TABLE_LADDER,
 ) -> bool:
     """Try a ladder of increasing heights until one is reachable.
 
@@ -191,7 +200,7 @@ def _reach_place_pose(
     the wrist wound and the following table_stare then aborted.
     """
     log = arm.logger
-    count, step = SHELF_LADDER if is_shelf else TABLE_LADDER
+    count, step = SHELF_LADDER if is_shelf else table_ladder
     target_link = EEF_LINK_NAME if is_shelf else GRASP_LINK_FRAME
 
     def reach(pose, straight=False):
@@ -306,7 +315,8 @@ def _choose_place_pose(
 
     if pose is None:
         return None
-    return _apply_drop_height(arm, pose, place_params, pick_outcome)
+    on_table = place_params.forced_pose.header.frame_id == ""
+    return _apply_drop_height(arm, pose, place_params, pick_outcome, on_table)
 
 
 def _forced_pose(arm, place_params, pick_outcome: PickOutcome) -> Optional[PoseStamped]:
@@ -532,8 +542,25 @@ def _clamp_to_reach(log, point, shelf_z: float) -> None:
         )
 
 
+def _release_height(arm, pick_outcome: PickOutcome) -> float:
+    """Wrist height above the surface to release at."""
+    default = pick_outcome.place_height
+    height = pick_outcome.release_height
+    if height is None:
+        arm.logger.warn(f"Grip height unknown, releasing at {default:.3f} m")
+        return default
+    if abs(height - default) > PLACE_HEIGHT_TOLERANCE:
+        arm.logger.warn(
+            f"Grip height gives {height:.3f} m above this surface, "
+            f"releasing at {default:.3f} m"
+        )
+        return default
+    arm.logger.info(f"Releasing at {height:.3f} m above the surface, from the grip")
+    return height
+
+
 def _apply_drop_height(
-    arm, pose: PoseStamped, place_params, pick_outcome: PickOutcome
+    arm, pose: PoseStamped, place_params, pick_outcome: PickOutcome, on_table=True
 ) -> PoseStamped:
     """Lift the place point by how high the object was grasped, and orient it."""
     log = arm.logger
@@ -554,6 +581,14 @@ def _apply_drop_height(
         orientation_source = pick_pose
         if pick_outcome.place_top_down and not place_params.is_shelf:
             orientation_source = set_quaternion(PoseStamped(), TOP_DOWN_QUAT)
+
+    if pick_outcome.place_height:
+        # A forced pose is a point, not a table: release at the default height above it.
+        drop = (
+            _release_height(arm, pick_outcome)
+            if on_table
+            else pick_outcome.place_height
+        )
 
     # On a shelf the compartment ceiling, not the object, sets the clearance.
     pose.pose.position.z += 0.1 if place_params.is_shelf else drop
