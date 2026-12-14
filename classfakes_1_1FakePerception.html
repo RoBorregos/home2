@@ -102,10 +102,12 @@ $(document).ready(function(){initNavTree('classfakes_1_1FakePerception.html','')
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="pub-methods" name="pub-methods"></a>
 Public Member Functions</h2></td></tr>
-<tr class="memitem:a561cb7322c821f938c8bea3f0cb30368"><td class="memItemLeft" align="right" valign="top">def&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classfakes_1_1FakePerception.html#a561cb7322c821f938c8bea3f0cb30368">__init__</a> (self, Optional[PointStamped] located_point=None, cluster=None, Optional[List[tuple]] grasps=None, Optional[Any] generated_grasps=None, Optional[PointStamped] heatmap_point=None, Optional[Any] surface_cloud=None, Optional[Any] shelf_result=None, Optional[List[Any]] <a class="el" href="classfakes_1_1FakePerception.html#adb2fcbd439ce6eac9357592118ff45b4">detections</a>=None)</td></tr>
-<tr class="separator:a561cb7322c821f938c8bea3f0cb30368"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a00fc148dd3f0d5ccfed522bb46d22c0b"><td class="memItemLeft" align="right" valign="top">def&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classfakes_1_1FakePerception.html#a00fc148dd3f0d5ccfed522bb46d22c0b">__init__</a> (self, Optional[PointStamped] located_point=None, cluster=None, Optional[List[tuple]] grasps=None, Optional[Any] generated_grasps=None, Optional[PointStamped] heatmap_point=None, Optional[Any] surface_cloud=None, Optional[Any] shelf_result=None, Optional[List[Any]] <a class="el" href="classfakes_1_1FakePerception.html#adb2fcbd439ce6eac9357592118ff45b4">detections</a>=None, Optional[float] <a class="el" href="classfakes_1_1FakePerception.html#ad655934320d354cff8dba11f1e8bb51f">surface_z</a>=None)</td></tr>
+<tr class="separator:a00fc148dd3f0d5ccfed522bb46d22c0b"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:afc30f9f183b1f3817589acfebfc0fa27"><td class="memItemLeft" align="right" valign="top">def&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classfakes_1_1FakePerception.html#afc30f9f183b1f3817589acfebfc0fa27">logger</a> (self)</td></tr>
 <tr class="separator:afc30f9f183b1f3817589acfebfc0fa27"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:ad655934320d354cff8dba11f1e8bb51f"><td class="memItemLeft" align="right" valign="top">def&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classfakes_1_1FakePerception.html#ad655934320d354cff8dba11f1e8bb51f">surface_z</a> (self, near, timeout=2.0)</td></tr>
+<tr class="separator:ad655934320d354cff8dba11f1e8bb51f"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a770f164a726066c8a14f65ba243a1e1c"><td class="memItemLeft" align="right" valign="top">def&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classfakes_1_1FakePerception.html#a770f164a726066c8a14f65ba243a1e1c">locate_object</a> (self, object_name, timeout=2.0)</td></tr>
 <tr class="separator:a770f164a726066c8a14f65ba243a1e1c"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a196cb0efde87cb83f0826dcb33f6c4ac"><td class="memItemLeft" align="right" valign="top">def&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classfakes_1_1FakePerception.html#a196cb0efde87cb83f0826dcb33f6c4ac">cluster_at</a> (self, point, add_collision_objects=True, timeout=60.0, band=None)</td></tr>
@@ -147,11 +149,13 @@ Protected Attributes</h2></td></tr>
 <tr class="separator:ae28edab3c5a9dea2709730388dbced62"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a37de1550f945cd27a37ed23e6907ab3c"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classfakes_1_1FakePerception.html#a37de1550f945cd27a37ed23e6907ab3c">_generated_grasps</a></td></tr>
 <tr class="separator:a37de1550f945cd27a37ed23e6907ab3c"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a118aeaac21c7eda6827219ae8c7adeb6"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classfakes_1_1FakePerception.html#a118aeaac21c7eda6827219ae8c7adeb6">_surface_z</a></td></tr>
+<tr class="separator:a118aeaac21c7eda6827219ae8c7adeb6"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table>
 <a name="details" id="details"></a><h2 class="groupheader">Detailed Description</h2>
 <div class="textblock"><pre class="fragment">Scripted perception replies.</pre> </div><h2 class="groupheader">Constructor &amp; Destructor Documentation</h2>
-<a id="a561cb7322c821f938c8bea3f0cb30368" name="a561cb7322c821f938c8bea3f0cb30368"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a561cb7322c821f938c8bea3f0cb30368">&#9670;&#160;</a></span>__init__()</h2>
+<a id="a00fc148dd3f0d5ccfed522bb46d22c0b" name="a00fc148dd3f0d5ccfed522bb46d22c0b"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a00fc148dd3f0d5ccfed522bb46d22c0b">&#9670;&#160;</a></span>__init__()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -208,7 +212,13 @@ Protected Attributes</h2></td></tr>
           <td class="paramkey"></td>
           <td></td>
           <td class="paramtype">Optional[List[Any]] &#160;</td>
-          <td class="paramname"><em>detections</em> = <code>None</code>&#160;</td>
+          <td class="paramname"><em>detections</em> = <code>None</code>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">Optional[float] &#160;</td>
+          <td class="paramname"><em>surface_z</em> = <code>None</code>&#160;</td>
         </tr>
         <tr>
           <td></td>
@@ -503,6 +513,40 @@ Protected Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="ad655934320d354cff8dba11f1e8bb51f" name="ad655934320d354cff8dba11f1e8bb51f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ad655934320d354cff8dba11f1e8bb51f">&#9670;&#160;</a></span>surface_z()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">def fakes.FakePerception.surface_z </td>
+          <td>(</td>
+          <td class="paramtype">&#160;</td>
+          <td class="paramname"><em>self</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">&#160;</td>
+          <td class="paramname"><em>near</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">&#160;</td>
+          <td class="paramname"><em>timeout</em> = <code>2.0</code>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <h2 class="groupheader">Member Data Documentation</h2>
 <a id="a8780145dcfbfba8adb40407c6e59bbd0" name="a8780145dcfbfba8adb40407c6e59bbd0"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a8780145dcfbfba8adb40407c6e59bbd0">&#9670;&#160;</a></span>_cluster</h2>
@@ -647,6 +691,28 @@ Protected Attributes</h2></td></tr>
       <table class="memname">
         <tr>
           <td class="memname">fakes.FakePerception._shelf_result</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">protected</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a118aeaac21c7eda6827219ae8c7adeb6" name="a118aeaac21c7eda6827219ae8c7adeb6"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a118aeaac21c7eda6827219ae8c7adeb6">&#9670;&#160;</a></span>_surface_z</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">fakes.FakePerception._surface_z</td>
         </tr>
       </table>
   </td>

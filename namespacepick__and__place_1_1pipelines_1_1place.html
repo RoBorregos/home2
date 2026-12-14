@@ -105,8 +105,8 @@ Functions</h2></td></tr>
 <tr class="separator:a0fa52babaea9f7bac9384289192427c4"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a47cffc12a216fb09e96b13b9097a3d6d"><td class="memItemLeft" align="right" valign="top">def&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacepick__and__place_1_1pipelines_1_1place.html#a47cffc12a216fb09e96b13b9097a3d6d">_shelf_place_quat</a> (arm, <a class="el" href="classpick__and__place_1_1pipelines_1_1strategies_1_1PickOutcome.html">PickOutcome</a> pick_outcome)</td></tr>
 <tr class="separator:a47cffc12a216fb09e96b13b9097a3d6d"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:ab12431584b078d496c3fda89b618b21b"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacepick__and__place_1_1pipelines_1_1place.html#ab12431584b078d496c3fda89b618b21b">_reach_place_pose</a> (arm, PoseStamped place_pose, bool is_shelf, Optional[tuple] bounds=None, shelf_quat=AIM_STRAIGHT_FRONT_QUAT, bool straight_in=False)</td></tr>
-<tr class="separator:ab12431584b078d496c3fda89b618b21b"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a864f341d4f18ba512207775a7ddce457"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacepick__and__place_1_1pipelines_1_1place.html#a864f341d4f18ba512207775a7ddce457">_reach_place_pose</a> (arm, PoseStamped place_pose, bool is_shelf, Optional[tuple] bounds=None, shelf_quat=AIM_STRAIGHT_FRONT_QUAT, bool straight_in=False, table_ladder=<a class="el" href="namespacepick__and__place_1_1pipelines_1_1place.html#af68859412e3d1f12779289b0519107d2">TABLE_LADDER</a>)</td></tr>
+<tr class="separator:a864f341d4f18ba512207775a7ddce457"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a90a26d6cf9edeef483eaac54b6f6bf20"><td class="memItemLeft" align="right" valign="top">def&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacepick__and__place_1_1pipelines_1_1place.html#a90a26d6cf9edeef483eaac54b6f6bf20">_place_pose_pair</a> (PoseStamped place_pose, int index, float step, bool is_shelf, Optional[tuple] bounds=None, shelf_quat=AIM_STRAIGHT_FRONT_QUAT)</td></tr>
 <tr class="separator:a90a26d6cf9edeef483eaac54b6f6bf20"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a2bf071daa8a4b884975722ce8d939989"><td class="memItemLeft" align="right" valign="top">PoseStamped&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacepick__and__place_1_1pipelines_1_1place.html#a2bf071daa8a4b884975722ce8d939989">_offset_along_local_z</a> (PoseStamped pose, float distance)</td></tr>
@@ -129,8 +129,10 @@ Functions</h2></td></tr>
 <tr class="separator:a83f370dff22d2f347e4f45a2720603db"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ad44ac9e8cf642707a9a5eafa8fdb1d5b"><td class="memItemLeft" align="right" valign="top">None&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacepick__and__place_1_1pipelines_1_1place.html#ad44ac9e8cf642707a9a5eafa8fdb1d5b">_clamp_to_reach</a> (log, point, float shelf_z)</td></tr>
 <tr class="separator:ad44ac9e8cf642707a9a5eafa8fdb1d5b"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:a9e57b2aa3db47a6fdf302074b5d2d256"><td class="memItemLeft" align="right" valign="top">PoseStamped&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacepick__and__place_1_1pipelines_1_1place.html#a9e57b2aa3db47a6fdf302074b5d2d256">_apply_drop_height</a> (arm, PoseStamped pose, place_params, <a class="el" href="classpick__and__place_1_1pipelines_1_1strategies_1_1PickOutcome.html">PickOutcome</a> pick_outcome)</td></tr>
-<tr class="separator:a9e57b2aa3db47a6fdf302074b5d2d256"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a71637ae6c2e341422961d90a4a3526cf"><td class="memItemLeft" align="right" valign="top">float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacepick__and__place_1_1pipelines_1_1place.html#a71637ae6c2e341422961d90a4a3526cf">_release_height</a> (arm, <a class="el" href="classpick__and__place_1_1pipelines_1_1strategies_1_1PickOutcome.html">PickOutcome</a> pick_outcome)</td></tr>
+<tr class="separator:a71637ae6c2e341422961d90a4a3526cf"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:afbb6f996d818b6de5a53f99102e0e4bb"><td class="memItemLeft" align="right" valign="top">PoseStamped&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacepick__and__place_1_1pipelines_1_1place.html#afbb6f996d818b6de5a53f99102e0e4bb">_apply_drop_height</a> (arm, PoseStamped pose, place_params, <a class="el" href="classpick__and__place_1_1pipelines_1_1strategies_1_1PickOutcome.html">PickOutcome</a> pick_outcome, on_table=True)</td></tr>
+<tr class="separator:afbb6f996d818b6de5a53f99102e0e4bb"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a5203f32ed9e2f6e10ed73d668ef8bdda"><td class="memItemLeft" align="right" valign="top">Optional[PoseStamped]&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacepick__and__place_1_1pipelines_1_1place.html#a5203f32ed9e2f6e10ed73d668ef8bdda">_trash_pose</a> (perception)</td></tr>
 <tr class="separator:a5203f32ed9e2f6e10ed73d668ef8bdda"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a8a1333f06f266d0317013e405aa06ee9"><td class="memItemLeft" align="right" valign="top">Optional[List[float]]&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacepick__and__place_1_1pipelines_1_1place.html#a8a1333f06f266d0317013e405aa06ee9">_centroid</a> (cluster)</td></tr>
@@ -148,6 +150,10 @@ Variables</h2></td></tr>
 <tr class="separator:a076f5eed121d7746e0e21c9ce5e66d79"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:af68859412e3d1f12779289b0519107d2"><td class="memItemLeft" align="right" valign="top">tuple&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacepick__and__place_1_1pipelines_1_1place.html#af68859412e3d1f12779289b0519107d2">TABLE_LADDER</a> = (8, 0.05)</td></tr>
 <tr class="separator:af68859412e3d1f12779289b0519107d2"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:af339ae488651d951a71a8e65a8240cc7"><td class="memItemLeft" align="right" valign="top">tuple&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacepick__and__place_1_1pipelines_1_1place.html#af339ae488651d951a71a8e65a8240cc7">PLACE_HEIGHT_LADDER</a> = (10, 0.02)</td></tr>
+<tr class="separator:af339ae488651d951a71a8e65a8240cc7"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a95da991226e535ee5588f35efaf8b03d"><td class="memItemLeft" align="right" valign="top">float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacepick__and__place_1_1pipelines_1_1place.html#a95da991226e535ee5588f35efaf8b03d">PLACE_HEIGHT_TOLERANCE</a> = 0.03</td></tr>
+<tr class="separator:a95da991226e535ee5588f35efaf8b03d"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a3e3948f1df9c322d0c92b309038e2577"><td class="memItemLeft" align="right" valign="top">float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacepick__and__place_1_1pipelines_1_1place.html#a3e3948f1df9c322d0c92b309038e2577">DEFAULT_SHELF_DROP</a> = 0.15</td></tr>
 <tr class="separator:a3e3948f1df9c322d0c92b309038e2577"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:abe687333580f9e597d3a179951f9f6ea"><td class="memItemLeft" align="right" valign="top">float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacepick__and__place_1_1pipelines_1_1place.html#abe687333580f9e597d3a179951f9f6ea">DEFAULT_TABLE_DROP</a> = 0.10</td></tr>
@@ -170,8 +176,8 @@ Variables</h2></td></tr>
 
 choose where to put it -&gt; build a ladder of candidate poses
 -&gt; reach one -&gt; release -&gt; return</pre> </div><h2 class="groupheader">Function Documentation</h2>
-<a id="a9e57b2aa3db47a6fdf302074b5d2d256" name="a9e57b2aa3db47a6fdf302074b5d2d256"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a9e57b2aa3db47a6fdf302074b5d2d256">&#9670;&#160;</a></span>_apply_drop_height()</h2>
+<a id="afbb6f996d818b6de5a53f99102e0e4bb" name="afbb6f996d818b6de5a53f99102e0e4bb"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#afbb6f996d818b6de5a53f99102e0e4bb">&#9670;&#160;</a></span>_apply_drop_height()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -200,9 +206,14 @@ choose where to put it -&gt; build a ladder of candidate poses
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype"><a class="el" href="classpick__and__place_1_1pipelines_1_1strategies_1_1PickOutcome.html">PickOutcome</a>
-&#160;</td>
-          <td class="paramname"><em>pick_outcome</em>&#160;</td>
+          <td class="paramtype"><a class="el" href="classpick__and__place_1_1pipelines_1_1strategies_1_1PickOutcome.html">PickOutcome</a>&#160;</td>
+          <td class="paramname"><em>pick_outcome</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">&#160;</td>
+          <td class="paramname"><em>on_table</em> = <code>True</code>&#160;</td>
         </tr>
         <tr>
           <td></td>
@@ -646,8 +657,8 @@ here would also wipe the collision scene mid-place.
 <pre class="fragment">Segment the table or shelf surface the object will land on.</pre> 
 </div>
 </div>
-<a id="ab12431584b078d496c3fda89b618b21b" name="ab12431584b078d496c3fda89b618b21b"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#ab12431584b078d496c3fda89b618b21b">&#9670;&#160;</a></span>_reach_place_pose()</h2>
+<a id="a864f341d4f18ba512207775a7ddce457" name="a864f341d4f18ba512207775a7ddce457"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a864f341d4f18ba512207775a7ddce457">&#9670;&#160;</a></span>_reach_place_pose()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -689,7 +700,13 @@ here would also wipe the collision scene mid-place.
           <td class="paramkey"></td>
           <td></td>
           <td class="paramtype">bool &#160;</td>
-          <td class="paramname"><em>straight_in</em> = <code>False</code>&#160;</td>
+          <td class="paramname"><em>straight_in</em> = <code>False</code>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">&#160;</td>
+          <td class="paramname"><em>table_ladder</em> = <code><a class="el" href="namespacepick__and__place_1_1pipelines_1_1place.html#af68859412e3d1f12779289b0519107d2">TABLE_LADDER</a></code>&#160;</td>
         </tr>
         <tr>
           <td></td>
@@ -708,6 +725,42 @@ here would also wipe the collision scene mid-place.
 No retract afterwards (mirroring the shelf pick): the cartesian retract left
 the wrist wound and the following table_stare then aborted.
 </pre> 
+</div>
+</div>
+<a id="a71637ae6c2e341422961d90a4a3526cf" name="a71637ae6c2e341422961d90a4a3526cf"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a71637ae6c2e341422961d90a4a3526cf">&#9670;&#160;</a></span>_release_height()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"> float pick_and_place.pipelines.place._release_height </td>
+          <td>(</td>
+          <td class="paramtype">&#160;</td>
+          <td class="paramname"><em>arm</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="classpick__and__place_1_1pipelines_1_1strategies_1_1PickOutcome.html">PickOutcome</a>&#160;</td>
+          <td class="paramname"><em>pick_outcome</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">protected</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<pre class="fragment">Wrist height above the surface to release at.</pre> 
 </div>
 </div>
 <a id="a0fa52babaea9f7bac9384289192427c4" name="a0fa52babaea9f7bac9384289192427c4"></a>
@@ -1005,6 +1058,34 @@ turned a frontally picked bottle upside down. Kept as is after a top-down pick.
       <table class="memname">
         <tr>
           <td class="memname">float pick_and_place.pipelines.place.HEATMAP_TIMEOUT = 60.0</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="af339ae488651d951a71a8e65a8240cc7" name="af339ae488651d951a71a8e65a8240cc7"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#af339ae488651d951a71a8e65a8240cc7">&#9670;&#160;</a></span>PLACE_HEIGHT_LADDER</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">tuple pick_and_place.pipelines.place.PLACE_HEIGHT_LADDER = (10, 0.02)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a95da991226e535ee5588f35efaf8b03d" name="a95da991226e535ee5588f35efaf8b03d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a95da991226e535ee5588f35efaf8b03d">&#9670;&#160;</a></span>PLACE_HEIGHT_TOLERANCE</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">float pick_and_place.pipelines.place.PLACE_HEIGHT_TOLERANCE = 0.03</td>
         </tr>
       </table>
 </div><div class="memdoc">

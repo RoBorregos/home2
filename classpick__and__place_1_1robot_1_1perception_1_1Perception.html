@@ -119,6 +119,8 @@ Public Member Functions</h2></td></tr>
 <tr class="separator:ad215562a7db49355f3efffd92ebf06a5"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a4c6087782cbf231d4d66270af275afa1"><td class="memItemLeft" align="right" valign="top">Optional[object]&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classpick__and__place_1_1robot_1_1perception_1_1Perception.html#a4c6087782cbf231d4d66270af275afa1">generate_grasps</a> (self, str object_name, float timeout=<a class="el" href="namespacepick__and__place_1_1robot_1_1perception.html#a69b7db2af4f2587ecb38076c77d97a93">GENERATE_GRASPS_TIMEOUT</a>+3.0)</td></tr>
 <tr class="separator:a4c6087782cbf231d4d66270af275afa1"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a171c8abf535e3f878fa8454c9f6d6201"><td class="memItemLeft" align="right" valign="top">Optional[float]&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classpick__and__place_1_1robot_1_1perception_1_1Perception.html#a171c8abf535e3f878fa8454c9f6d6201">surface_z</a> (self, PointStamped near, float timeout=<a class="el" href="namespacepick__and__place_1_1robot_1_1perception.html#a093632315526c0cdbabc293822396e41">SURFACE_TIMEOUT</a>)</td></tr>
+<tr class="separator:a171c8abf535e3f878fa8454c9f6d6201"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="pub-static-methods" name="pub-static-methods"></a>
 Static Public Member Functions</h2></td></tr>
@@ -141,6 +143,8 @@ Public Attributes</h2></td></tr>
 <tr class="separator:a808795b3ea271953fb282077dcbda0b0"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a651fea4dcdd3bf170792c66b54bbd6af"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classpick__and__place_1_1robot_1_1perception_1_1Perception.html#a651fea4dcdd3bf170792c66b54bbd6af">detect_shelf_client</a></td></tr>
 <tr class="separator:a651fea4dcdd3bf170792c66b54bbd6af"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:af91c07898417858ec4705f505c2a0e8e"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classpick__and__place_1_1robot_1_1perception_1_1Perception.html#af91c07898417858ec4705f505c2a0e8e">remove_plane_client</a></td></tr>
+<tr class="separator:af91c07898417858ec4705f505c2a0e8e"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="pro-methods" name="pro-methods"></a>
 Protected Member Functions</h2></td></tr>
@@ -525,6 +529,40 @@ the caller logs the reason.
 
 </div>
 </div>
+<a id="a171c8abf535e3f878fa8454c9f6d6201" name="a171c8abf535e3f878fa8454c9f6d6201"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a171c8abf535e3f878fa8454c9f6d6201">&#9670;&#160;</a></span>surface_z()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"> Optional[float] pick_and_place.robot.perception.Perception.surface_z </td>
+          <td>(</td>
+          <td class="paramtype">&#160;</td>
+          <td class="paramname"><em>self</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">PointStamped&#160;</td>
+          <td class="paramname"><em>near</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float &#160;</td>
+          <td class="paramname"><em>timeout</em> = <code><a class="el" href="namespacepick__and__place_1_1robot_1_1perception.html#a093632315526c0cdbabc293822396e41">SURFACE_TIMEOUT</a></code>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<pre class="fragment">Median base_link z of the table plane around ``near``, or None.</pre> 
+</div>
+</div>
 <h2 class="groupheader">Member Data Documentation</h2>
 <a id="a08fc80f3263dc323a6654909f02864a2" name="a08fc80f3263dc323a6654909f02864a2"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a08fc80f3263dc323a6654909f02864a2">&#9670;&#160;</a></span>_log</h2>
@@ -662,6 +700,20 @@ the caller logs the reason.
       <table class="memname">
         <tr>
           <td class="memname">pick_and_place.robot.perception.Perception.place_perception_client</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="af91c07898417858ec4705f505c2a0e8e" name="af91c07898417858ec4705f505c2a0e8e"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#af91c07898417858ec4705f505c2a0e8e">&#9670;&#160;</a></span>remove_plane_client</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">pick_and_place.robot.perception.Perception.remove_plane_client</td>
         </tr>
       </table>
 </div><div class="memdoc">

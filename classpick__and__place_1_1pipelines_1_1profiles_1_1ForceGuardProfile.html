@@ -109,8 +109,6 @@ Static Public Attributes</h2></td></tr>
 <tr class="separator:aa657f350bd95d2962f4f2e04a6f76f8f"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:aee363fb10e0ea9f6461acee9920449f7"><td class="memItemLeft" align="right" valign="top">float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classpick__and__place_1_1pipelines_1_1profiles_1_1ForceGuardProfile.html#aee363fb10e0ea9f6461acee9920449f7">timeout</a></td></tr>
 <tr class="separator:aee363fb10e0ea9f6461acee9920449f7"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:a7c9eeefa4686194fdbbfe0bf05d25ca3"><td class="memItemLeft" align="right" valign="top">float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classpick__and__place_1_1pipelines_1_1profiles_1_1ForceGuardProfile.html#a7c9eeefa4686194fdbbfe0bf05d25ca3">grace_period</a></td></tr>
-<tr class="separator:a7c9eeefa4686194fdbbfe0bf05d25ca3"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a8fc9034c17ad49537786c8d47864657d"><td class="memItemLeft" align="right" valign="top">float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classpick__and__place_1_1pipelines_1_1profiles_1_1ForceGuardProfile.html#a8fc9034c17ad49537786c8d47864657d">contact_settle</a></td></tr>
 <tr class="separator:a8fc9034c17ad49537786c8d47864657d"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ab89d26ea8abf27ab77893768c1145744"><td class="memItemLeft" align="right" valign="top">float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classpick__and__place_1_1pipelines_1_1profiles_1_1ForceGuardProfile.html#ab89d26ea8abf27ab77893768c1145744">min_contact_descent</a></td></tr>
@@ -131,6 +129,8 @@ Static Public Attributes</h2></td></tr>
 <tr class="separator:a4011b22b7c381acf65e513b8a5851b1f"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a833813792e66892666cfe6c430046879"><td class="memItemLeft" align="right" valign="top">float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classpick__and__place_1_1pipelines_1_1profiles_1_1ForceGuardProfile.html#a833813792e66892666cfe6c430046879">ramp_distance</a> = 0.0</td></tr>
 <tr class="separator:a833813792e66892666cfe6c430046879"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:afa889bb1c996e3f77bd4e673a4564533"><td class="memItemLeft" align="right" valign="top">float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classpick__and__place_1_1pipelines_1_1profiles_1_1ForceGuardProfile.html#afa889bb1c996e3f77bd4e673a4564533">early_contact_descent</a> = 0.0</td></tr>
+<tr class="separator:afa889bb1c996e3f77bd4e673a4564533"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table>
 <a name="details" id="details"></a><h2 class="groupheader">Detailed Description</h2>
 <div class="textblock"><pre class="fragment">Contact-detection tuning for the effort-guarded descent.
@@ -212,6 +212,28 @@ joint exceeds ``hard_ceiling`` outright.
 
 </div>
 </div>
+<a id="afa889bb1c996e3f77bd4e673a4564533" name="afa889bb1c996e3f77bd4e673a4564533"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#afa889bb1c996e3f77bd4e673a4564533">&#9670;&#160;</a></span>early_contact_descent</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">float pick_and_place.pipelines.profiles.ForceGuardProfile.early_contact_descent = 0.0</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">static</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="a6901ecabcde461175a39e7fdc881742e" name="a6901ecabcde461175a39e7fdc881742e"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a6901ecabcde461175a39e7fdc881742e">&#9670;&#160;</a></span>fast_descent_speed</h2>
 
@@ -245,28 +267,6 @@ joint exceeds ``hard_ceiling`` outright.
       <table class="memname">
         <tr>
           <td class="memname">float pick_and_place.pipelines.profiles.ForceGuardProfile.fast_until = 0.0</td>
-        </tr>
-      </table>
-  </td>
-  <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel">static</span></span>  </td>
-  </tr>
-</table>
-</div><div class="memdoc">
-
-</div>
-</div>
-<a id="a7c9eeefa4686194fdbbfe0bf05d25ca3" name="a7c9eeefa4686194fdbbfe0bf05d25ca3"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a7c9eeefa4686194fdbbfe0bf05d25ca3">&#9670;&#160;</a></span>grace_period</h2>
-
-<div class="memitem">
-<div class="memproto">
-<table class="mlabels">
-  <tr>
-  <td class="mlabels-left">
-      <table class="memname">
-        <tr>
-          <td class="memname">float pick_and_place.pipelines.profiles.ForceGuardProfile.grace_period</td>
         </tr>
       </table>
   </td>

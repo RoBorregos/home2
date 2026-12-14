@@ -92,6 +92,7 @@ $(document).ready(function(){initNavTree('classpick__and__place_1_1pipelines_1_1
 <div class="header">
   <div class="summary">
 <a href="#pub-methods">Public Member Functions</a> &#124;
+<a href="#pro-methods">Protected Member Functions</a> &#124;
 <a href="classpick__and__place_1_1pipelines_1_1strategies_1_1ForceGuardedDescentPick-members.html">List of all members</a>  </div>
   <div class="headertitle"><div class="title">pick_and_place.pipelines.strategies.ForceGuardedDescentPick Class Reference</div></div>
 </div><!--header-->
@@ -103,6 +104,7 @@ Inheritance diagram for pick_and_place.pipelines.strategies.ForceGuardedDescentP
   <img src="classpick__and__place_1_1pipelines_1_1strategies_1_1ForceGuardedDescentPick.png" usemap="#pick_5Fand_5Fplace.pipelines.strategies.ForceGuardedDescentPick_map" alt=""/>
   <map id="pick_5Fand_5Fplace.pipelines.strategies.ForceGuardedDescentPick_map" name="pick_5Fand_5Fplace.pipelines.strategies.ForceGuardedDescentPick_map">
 <area href="classpick__and__place_1_1pipelines_1_1strategies_1_1PickStrategy.html" alt="pick_and_place.pipelines.strategies.PickStrategy" shape="rect" coords="0,0,370,24"/>
+<area href="classpick__and__place_1_1pipelines_1_1strategies_1_1ForceGuardedRimPick.html" alt="pick_and_place.pipelines.strategies.ForceGuardedRimPick" shape="rect" coords="0,112,370,136"/>
   </map>
 </div></div>
 <table class="memberdecls">
@@ -117,6 +119,11 @@ Public Member Functions</h2></td></tr>
 <tr class="separator:a0267745448bacc7a27e859cff2862c4b inherit pub_methods_classpick__and__place_1_1pipelines_1_1strategies_1_1PickStrategy"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:af2530715c117d1f1ad810ece9ce8ee3e inherit pub_methods_classpick__and__place_1_1pipelines_1_1strategies_1_1PickStrategy"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classpick__and__place_1_1pipelines_1_1strategies_1_1PickOutcome.html">PickOutcome</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classpick__and__place_1_1pipelines_1_1strategies_1_1PickStrategy.html#af2530715c117d1f1ad810ece9ce8ee3e">attempt</a> (self, arm, <a class="el" href="classpick__and__place_1_1pipelines_1_1strategies_1_1GraspCandidate.html">GraspCandidate</a> candidate)</td></tr>
 <tr class="separator:af2530715c117d1f1ad810ece9ce8ee3e inherit pub_methods_classpick__and__place_1_1pipelines_1_1strategies_1_1PickStrategy"><td class="memSeparator" colspan="2">&#160;</td></tr>
+</table><table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="pro-methods" name="pro-methods"></a>
+Protected Member Functions</h2></td></tr>
+<tr class="memitem:ab61623f8ee19863e1461aaf51685be16"><td class="memItemLeft" align="right" valign="top">def&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classpick__and__place_1_1pipelines_1_1strategies_1_1ForceGuardedDescentPick.html#ab61623f8ee19863e1461aaf51685be16">_descend</a> (self, arm, <a class="el" href="classpick__and__place_1_1pipelines_1_1strategies_1_1GraspCandidate.html">GraspCandidate</a> candidate, on_contact=None)</td></tr>
+<tr class="separator:ab61623f8ee19863e1461aaf51685be16"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="inherited" name="inherited"></a>
 Additional Inherited Members</h2></td></tr>
@@ -134,6 +141,54 @@ either stops short or drives into the table.
 The pre-grasp seeds IK from the current joints, to avoid a flipped-wrist
 solution that would hit the table on descent.
 </pre> </div><h2 class="groupheader">Member Function Documentation</h2>
+<a id="ab61623f8ee19863e1461aaf51685be16" name="ab61623f8ee19863e1461aaf51685be16"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab61623f8ee19863e1461aaf51685be16">&#9670;&#160;</a></span>_descend()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">def pick_and_place.pipelines.strategies.ForceGuardedDescentPick._descend </td>
+          <td>(</td>
+          <td class="paramtype">&#160;</td>
+          <td class="paramname"><em>self</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">&#160;</td>
+          <td class="paramname"><em>arm</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="classpick__and__place_1_1pipelines_1_1strategies_1_1GraspCandidate.html">GraspCandidate</a>&#160;</td>
+          <td class="paramname"><em>candidate</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">&#160;</td>
+          <td class="paramname"><em>on_contact</em> = <code>None</code>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">protected</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<pre class="fragment">Open, go above the target and descend. Returns (pre_grasp, ContactResult).</pre> 
+</div>
+</div>
 <a id="ab420feeb3dc443ac1f2b8f3a1c233ac4" name="ab420feeb3dc443ac1f2b8f3a1c233ac4"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ab420feeb3dc443ac1f2b8f3a1c233ac4">&#9670;&#160;</a></span>attempt()</h2>
 
@@ -171,6 +226,8 @@ Returns a PickOutcome on success. Raises PickAttemptFailed to move on to
 the next candidate, or PickAborted / PickHardwareError to stop the task.
 </pre> 
 <p>Reimplemented from <a class="el" href="classpick__and__place_1_1pipelines_1_1strategies_1_1PickStrategy.html#af2530715c117d1f1ad810ece9ce8ee3e">pick_and_place.pipelines.strategies.PickStrategy</a>.</p>
+
+<p>Reimplemented in <a class="el" href="classpick__and__place_1_1pipelines_1_1strategies_1_1ForceGuardedRimPick.html#a4e9062a99202e2fb0f5e3f6c6f0a40bd">pick_and_place.pipelines.strategies.ForceGuardedRimPick</a>.</p>
 
 </div>
 </div>

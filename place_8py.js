@@ -1,6 +1,6 @@
 var place_8py =
 [
-    [ "_apply_drop_height", "place_8py.html#a9e57b2aa3db47a6fdf302074b5d2d256", null ],
+    [ "_apply_drop_height", "place_8py.html#afbb6f996d818b6de5a53f99102e0e4bb", null ],
     [ "_centroid", "place_8py.html#a8a1333f06f266d0317013e405aa06ee9", null ],
     [ "_choose_place_pose", "place_8py.html#af495165843f3095dec2ae23c4a44ebcb", null ],
     [ "_clamp_to_reach", "place_8py.html#ad44ac9e8cf642707a9a5eafa8fdb1d5b", null ],
@@ -11,7 +11,8 @@ var place_8py =
     [ "_offset_along_local_z", "place_8py.html#a2bf071daa8a4b884975722ce8d939989", null ],
     [ "_place_pose_pair", "place_8py.html#a90a26d6cf9edeef483eaac54b6f6bf20", null ],
     [ "_place_surface_cloud", "place_8py.html#a83f370dff22d2f347e4f45a2720603db", null ],
-    [ "_reach_place_pose", "place_8py.html#ab12431584b078d496c3fda89b618b21b", null ],
+    [ "_reach_place_pose", "place_8py.html#a864f341d4f18ba512207775a7ddce457", null ],
+    [ "_release_height", "place_8py.html#a71637ae6c2e341422961d90a4a3526cf", null ],
     [ "_shelf_place_bounds", "place_8py.html#a0fa52babaea9f7bac9384289192427c4", null ],
     [ "_shelf_place_quat", "place_8py.html#a47cffc12a216fb09e96b13b9097a3d6d", null ],
     [ "_special_request", "place_8py.html#ac978944968b72af3ad79189a3a4d320a", null ],
@@ -22,6 +23,8 @@ var place_8py =
     [ "DEFAULT_TABLE_DROP", "place_8py.html#abe687333580f9e597d3a179951f9f6ea", null ],
     [ "GRASP_FRAME_YAW_FROM_EEF", "place_8py.html#a7c0fc98456b87341d1abd3db5f2320c0", null ],
     [ "HEATMAP_TIMEOUT", "place_8py.html#adccf52ff884fdfd0af3183bb3f4a46df", null ],
+    [ "PLACE_HEIGHT_LADDER", "place_8py.html#af339ae488651d951a71a8e65a8240cc7", null ],
+    [ "PLACE_HEIGHT_TOLERANCE", "place_8py.html#a95da991226e535ee5588f35efaf8b03d", null ],
     [ "PLACE_TOLERANCE_ORIENTATION", "place_8py.html#a12cdfb5f33a841e5d49a4a33e4b55a88", null ],
     [ "PLACE_TOLERANCE_POSITION", "place_8py.html#abda330fee6e6f893ed1a9e0e7774d48d", null ],
     [ "RELEASE_SETTLE", "place_8py.html#a86eb21aa52ca4ee01bdf315978b59230", null ],

@@ -4,6 +4,7 @@ var namespacepick__and__place_1_1pipelines_1_1strategies =
     [ "DirectGraspPick", "classpick__and__place_1_1pipelines_1_1strategies_1_1DirectGraspPick.html", "classpick__and__place_1_1pipelines_1_1strategies_1_1DirectGraspPick" ],
     [ "FixedDistanceDescentPick", "classpick__and__place_1_1pipelines_1_1strategies_1_1FixedDistanceDescentPick.html", "classpick__and__place_1_1pipelines_1_1strategies_1_1FixedDistanceDescentPick" ],
     [ "ForceGuardedDescentPick", "classpick__and__place_1_1pipelines_1_1strategies_1_1ForceGuardedDescentPick.html", "classpick__and__place_1_1pipelines_1_1strategies_1_1ForceGuardedDescentPick" ],
+    [ "ForceGuardedRimPick", "classpick__and__place_1_1pipelines_1_1strategies_1_1ForceGuardedRimPick.html", "classpick__and__place_1_1pipelines_1_1strategies_1_1ForceGuardedRimPick" ],
     [ "GraspCandidate", "classpick__and__place_1_1pipelines_1_1strategies_1_1GraspCandidate.html", "classpick__and__place_1_1pipelines_1_1strategies_1_1GraspCandidate" ],
     [ "PickOutcome", "classpick__and__place_1_1pipelines_1_1strategies_1_1PickOutcome.html", null ],
     [ "PickStrategy", "classpick__and__place_1_1pipelines_1_1strategies_1_1PickStrategy.html", "classpick__and__place_1_1pipelines_1_1strategies_1_1PickStrategy" ],

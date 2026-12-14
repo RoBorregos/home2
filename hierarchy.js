@@ -198,7 +198,9 @@ var hierarchy =
       [ "pick_and_place.pipelines.strategies.CartesianApproachPick", "classpick__and__place_1_1pipelines_1_1strategies_1_1CartesianApproachPick.html", null ],
       [ "pick_and_place.pipelines.strategies.DirectGraspPick", "classpick__and__place_1_1pipelines_1_1strategies_1_1DirectGraspPick.html", null ],
       [ "pick_and_place.pipelines.strategies.FixedDistanceDescentPick", "classpick__and__place_1_1pipelines_1_1strategies_1_1FixedDistanceDescentPick.html", null ],
-      [ "pick_and_place.pipelines.strategies.ForceGuardedDescentPick", "classpick__and__place_1_1pipelines_1_1strategies_1_1ForceGuardedDescentPick.html", null ]
+      [ "pick_and_place.pipelines.strategies.ForceGuardedDescentPick", "classpick__and__place_1_1pipelines_1_1strategies_1_1ForceGuardedDescentPick.html", [
+        [ "pick_and_place.pipelines.strategies.ForceGuardedRimPick", "classpick__and__place_1_1pipelines_1_1strategies_1_1ForceGuardedRimPick.html", null ]
+      ] ]
     ] ],
     [ "task_manager.gpsr.merger.PlanAction", "classtask__manager_1_1gpsr_1_1merger_1_1PlanAction.html", null ],
     [ "vamp::binding::Helper< Robot, Input >::PlannerHelper< Planner, Settings >", "structvamp_1_1binding_1_1Helper_1_1PlannerHelper.html", null ],

@@ -94,7 +94,7 @@ $(document).ready(function(){initNavTree('md_manipulation_packages_pick_and_plac
 </div><!--header-->
 <div class="contents">
 <div class="textblock"><p>The robot measures the shelf in front of it with the eye-in-hand ZED2 (no per-arena heights), then picks from and places on its levels. A shelf pick or place without a scan from where the robot stands fails.</p>
-<h1><a class="anchor" id="autotoc_md19"></a>
+<h1><a class="anchor" id="autotoc_md20"></a>
 The flow and its files</h1>
 <p><img src="../../../docs/ai/diagrams/shelf_architecture.png" alt="Shelf pick and place: the main files and how they call each other" class="inline"/></p>
 <table class="markdownTable">
@@ -108,7 +108,7 @@ The flow and its files</h1>
 <td class="markdownTableBodyNone"><code>PLACE</code>, <code>place_params.shelf_level = N</code>   </td><td class="markdownTableBodyNone">Faces level N and places inside the scanned board   </td><td class="markdownTableBodyNone"></td></tr>
 </table>
 <p>Manual test: <code><a class="el" href="keyboard__input_8py.html">keyboard_input.py</a></code> -12 (scan), -11 (pick), -4 (place on a level).</p>
-<h1><a class="anchor" id="autotoc_md20"></a>
+<h1><a class="anchor" id="autotoc_md21"></a>
 Detection (&lt;tt&gt;perception_3d&lt;/tt&gt;)</h1>
 <p><code>DetectShelf</code> is hosted by <code><a class="el" href="namespacegrasp__generator.html">grasp_generator</a></code>, which owns the depth image, intrinsics and TF. It only detects: the boxes come back in the answer and only the core writes them to the scene.</p>
 <ol type="1">
@@ -125,7 +125,7 @@ Detection (&lt;tt&gt;perception_3d&lt;/tt&gt;)</h1>
 <tr class="markdownTableRowEven">
 <td class="markdownTableBodyNone"><code>shelf_survey_low</code>   </td><td class="markdownTableBodyNone">-90, -105, 0, 0, 15, 45   </td><td class="markdownTableBodyNone">(0.21, 0.06, 0.95), 48 deg down   </td><td class="markdownTableBodyNone">the low compartments   </td></tr>
 </table>
-<h1><a class="anchor" id="autotoc_md21"></a>
+<h1><a class="anchor" id="autotoc_md22"></a>
 Pick: the &lt;tt&gt;shelf&lt;/tt&gt; strategy</h1>
 <p><code><a class="el" href="classification_8py.html">classification.py</a></code> sends every shelf pick to the <code>shelf</code> profile:</p>
 <ul>
@@ -134,18 +134,18 @@ Pick: the &lt;tt&gt;shelf&lt;/tt&gt; strategy</h1>
 <li><b>Approach.</b> Pre-grasp, then straight in by xArm cartesian velocity (mode 5): <b>no collision check against the shelf boxes</b>. Then GPD if no frontal grasp works.</li>
 <li><b>Exit.</b> Two straight MoveIt paths, collision checked: 2 cm up, 15 cm back. When cut, the return to <code>table_stare</code> is planned around the boxes.</li>
 </ul>
-<h1><a class="anchor" id="autotoc_md22"></a>
+<h1><a class="anchor" id="autotoc_md23"></a>
 Place</h1>
 <ul>
 <li>The held object's centre stays inside the scanned board (8 cm from the front, away from the back and sides), and keeps the "up" it had when picked.</li>
 <li>When a rung fails, the next is 2 cm higher; nothing is released short of it.</li>
 </ul>
-<h1><a class="anchor" id="autotoc_md23"></a>
+<h1><a class="anchor" id="autotoc_md24"></a>
 Tuning</h1>
 <p>Every shelf number is in <code>config/pick_profiles.yaml</code> → <code>shelf.shelf</code>: the frontal grasp, the exit, facing a level, the place margins and how far the base may move (3 cm / 3 deg) before the scan is dropped. <code>manipulation_core</code> parameters:</p>
 <div class="fragment"><div class="line">ros2 param set /manipulation_core shelf_acceleration 0.3    # default 0.5</div>
 <div class="line">ros2 param set /manipulation_core shelf_place_straight true # default false</div>
-</div><!-- fragment --><h1><a class="anchor" id="autotoc_md24"></a>
+</div><!-- fragment --><h1><a class="anchor" id="autotoc_md25"></a>
 Known limits</h1>
 <ul>
 <li>An object under ~12 cm (an apple) gets no frontal grasp and GPD rarely reaches it.</li>

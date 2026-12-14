@@ -41,480 +41,482 @@ var NAVTREE =
       [ "How a pick runs", "md_manipulation_packages_pick_and_place_README.html#autotoc_md11", [
         [ "Where the flow goes", "md_manipulation_packages_pick_and_place_README.html#autotoc_md12", null ]
       ] ],
-      [ "Pick strategies", "md_manipulation_packages_pick_and_place_README.html#autotoc_md13", null ],
-      [ "Configuration", "md_manipulation_packages_pick_and_place_README.html#autotoc_md14", null ],
-      [ "Adding or tuning a pick behavior", "md_manipulation_packages_pick_and_place_README.html#autotoc_md15", null ],
-      [ "Running", "md_manipulation_packages_pick_and_place_README.html#autotoc_md16", null ],
-      [ "Testing", "md_manipulation_packages_pick_and_place_README.html#autotoc_md17", null ]
+      [ "Pick strategies", "md_manipulation_packages_pick_and_place_README.html#autotoc_md13", [
+        [ "Bowl pick and place", "md_manipulation_packages_pick_and_place_README.html#autotoc_md14", null ]
+      ] ],
+      [ "Configuration", "md_manipulation_packages_pick_and_place_README.html#autotoc_md15", null ],
+      [ "Adding or tuning a pick behavior", "md_manipulation_packages_pick_and_place_README.html#autotoc_md16", null ],
+      [ "Running", "md_manipulation_packages_pick_and_place_README.html#autotoc_md17", null ],
+      [ "Testing", "md_manipulation_packages_pick_and_place_README.html#autotoc_md18", null ]
     ] ],
     [ "Shelf pick and place", "md_manipulation_packages_pick_and_place_SHELF.html", [
-      [ "The flow and its files", "md_manipulation_packages_pick_and_place_SHELF.html#autotoc_md19", null ],
-      [ "Detection (<tt>perception_3d</tt>)", "md_manipulation_packages_pick_and_place_SHELF.html#autotoc_md20", null ],
-      [ "Pick: the <tt>shelf</tt> strategy", "md_manipulation_packages_pick_and_place_SHELF.html#autotoc_md21", null ],
-      [ "Place", "md_manipulation_packages_pick_and_place_SHELF.html#autotoc_md22", null ],
-      [ "Tuning", "md_manipulation_packages_pick_and_place_SHELF.html#autotoc_md23", null ],
-      [ "Known limits", "md_manipulation_packages_pick_and_place_SHELF.html#autotoc_md24", null ]
+      [ "The flow and its files", "md_manipulation_packages_pick_and_place_SHELF.html#autotoc_md20", null ],
+      [ "Detection (<tt>perception_3d</tt>)", "md_manipulation_packages_pick_and_place_SHELF.html#autotoc_md21", null ],
+      [ "Pick: the <tt>shelf</tt> strategy", "md_manipulation_packages_pick_and_place_SHELF.html#autotoc_md22", null ],
+      [ "Place", "md_manipulation_packages_pick_and_place_SHELF.html#autotoc_md23", null ],
+      [ "Tuning", "md_manipulation_packages_pick_and_place_SHELF.html#autotoc_md24", null ],
+      [ "Known limits", "md_manipulation_packages_pick_and_place_SHELF.html#autotoc_md25", null ]
     ] ],
     [ "🧛 Vector-Accelerated Motion Planning (VAMP)", "md_manipulation_packages_vamp_README.html", [
-      [ "Installation", "md_manipulation_packages_vamp_README.html#autotoc_md26", [
-        [ "Installation from Source", "md_manipulation_packages_vamp_README.html#autotoc_md27", null ],
-        [ "Python", "md_manipulation_packages_vamp_README.html#autotoc_md28", [
-          [ "Incremental Rebuilds", "md_manipulation_packages_vamp_README.html#autotoc_md29", null ]
+      [ "Installation", "md_manipulation_packages_vamp_README.html#autotoc_md27", [
+        [ "Installation from Source", "md_manipulation_packages_vamp_README.html#autotoc_md28", null ],
+        [ "Python", "md_manipulation_packages_vamp_README.html#autotoc_md29", [
+          [ "Incremental Rebuilds", "md_manipulation_packages_vamp_README.html#autotoc_md30", null ]
         ] ],
-        [ "C++", "md_manipulation_packages_vamp_README.html#autotoc_md30", [
-          [ "Architecture-Specific Build Options", "md_manipulation_packages_vamp_README.html#autotoc_md31", null ]
+        [ "C++", "md_manipulation_packages_vamp_README.html#autotoc_md31", [
+          [ "Architecture-Specific Build Options", "md_manipulation_packages_vamp_README.html#autotoc_md32", null ]
         ] ],
-        [ "Docker", "md_manipulation_packages_vamp_README.html#autotoc_md32", null ],
-        [ "Conda/Mamba", "md_manipulation_packages_vamp_README.html#autotoc_md33", null ],
-        [ "Supported Platforms", "md_manipulation_packages_vamp_README.html#autotoc_md34", null ],
-        [ "Using Clang instead of GCC", "md_manipulation_packages_vamp_README.html#autotoc_md35", null ]
+        [ "Docker", "md_manipulation_packages_vamp_README.html#autotoc_md33", null ],
+        [ "Conda/Mamba", "md_manipulation_packages_vamp_README.html#autotoc_md34", null ],
+        [ "Supported Platforms", "md_manipulation_packages_vamp_README.html#autotoc_md35", null ],
+        [ "Using Clang instead of GCC", "md_manipulation_packages_vamp_README.html#autotoc_md36", null ]
       ] ],
-      [ "Supported Robots", "md_manipulation_packages_vamp_README.html#autotoc_md36", null ],
-      [ "Custom Robots", "md_manipulation_packages_vamp_README.html#autotoc_md37", null ],
-      [ "Robot-Specific Functions", "md_manipulation_packages_vamp_README.html#autotoc_md38", null ],
-      [ "Supported RNG", "md_manipulation_packages_vamp_README.html#autotoc_md39", null ],
-      [ "Supported Planners", "md_manipulation_packages_vamp_README.html#autotoc_md40", [
-        [ "Planner Configuration and Hyperparameters", "md_manipulation_packages_vamp_README.html#autotoc_md41", null ]
+      [ "Supported Robots", "md_manipulation_packages_vamp_README.html#autotoc_md37", null ],
+      [ "Custom Robots", "md_manipulation_packages_vamp_README.html#autotoc_md38", null ],
+      [ "Robot-Specific Functions", "md_manipulation_packages_vamp_README.html#autotoc_md39", null ],
+      [ "Supported RNG", "md_manipulation_packages_vamp_README.html#autotoc_md40", null ],
+      [ "Supported Planners", "md_manipulation_packages_vamp_README.html#autotoc_md41", [
+        [ "Planner Configuration and Hyperparameters", "md_manipulation_packages_vamp_README.html#autotoc_md42", null ]
       ] ],
-      [ "Environment Representation", "md_manipulation_packages_vamp_README.html#autotoc_md42", null ],
-      [ "Code Overview", "md_manipulation_packages_vamp_README.html#autotoc_md43", null ],
-      [ "Planned Features", "md_manipulation_packages_vamp_README.html#autotoc_md44", null ],
-      [ "References", "md_manipulation_packages_vamp_README.html#autotoc_md45", null ]
+      [ "Environment Representation", "md_manipulation_packages_vamp_README.html#autotoc_md43", null ],
+      [ "Code Overview", "md_manipulation_packages_vamp_README.html#autotoc_md44", null ],
+      [ "Planned Features", "md_manipulation_packages_vamp_README.html#autotoc_md45", null ],
+      [ "References", "md_manipulation_packages_vamp_README.html#autotoc_md46", null ]
     ] ],
     [ "VAMP Robot and Problem Resources", "md_manipulation_packages_vamp_resources_README.html", [
-      [ "Robots", "md_manipulation_packages_vamp_resources_README.html#autotoc_md47", null ],
-      [ "Attachments", "md_manipulation_packages_vamp_resources_README.html#autotoc_md48", null ],
-      [ "Datasets", "md_manipulation_packages_vamp_resources_README.html#autotoc_md49", [
-        [ "MotionBenchMaker problems", "md_manipulation_packages_vamp_resources_README.html#autotoc_md50", null ],
-        [ "<a href=\"https://github.com/fishbotics/robometrics\" >Robometrics</a>", "md_manipulation_packages_vamp_resources_README.html#autotoc_md51", null ]
+      [ "Robots", "md_manipulation_packages_vamp_resources_README.html#autotoc_md48", null ],
+      [ "Attachments", "md_manipulation_packages_vamp_resources_README.html#autotoc_md49", null ],
+      [ "Datasets", "md_manipulation_packages_vamp_resources_README.html#autotoc_md50", [
+        [ "MotionBenchMaker problems", "md_manipulation_packages_vamp_resources_README.html#autotoc_md51", null ],
+        [ "<a href=\"https://github.com/fishbotics/robometrics\" >Robometrics</a>", "md_manipulation_packages_vamp_resources_README.html#autotoc_md52", null ]
       ] ],
-      [ "Reference Timings", "md_manipulation_packages_vamp_resources_README.html#autotoc_md52", [
-        [ "<tt>problems.tar.gz</tt>: MotionBenchMaker Reference Timings", "md_manipulation_packages_vamp_resources_README.html#autotoc_md53", [
-          [ "<a href=\"https://www.amd.com/en/products/cpu/amd-ryzen-9-7950x\" >AMD Ryzen 9 7950X</a>", "md_manipulation_packages_vamp_resources_README.html#autotoc_md54", [
-            [ "UR5", "md_manipulation_packages_vamp_resources_README.html#autotoc_md55", null ],
-            [ "Panda", "md_manipulation_packages_vamp_resources_README.html#autotoc_md56", null ],
-            [ "Fetch", "md_manipulation_packages_vamp_resources_README.html#autotoc_md57", null ]
+      [ "Reference Timings", "md_manipulation_packages_vamp_resources_README.html#autotoc_md53", [
+        [ "<tt>problems.tar.gz</tt>: MotionBenchMaker Reference Timings", "md_manipulation_packages_vamp_resources_README.html#autotoc_md54", [
+          [ "<a href=\"https://www.amd.com/en/products/cpu/amd-ryzen-9-7950x\" >AMD Ryzen 9 7950X</a>", "md_manipulation_packages_vamp_resources_README.html#autotoc_md55", [
+            [ "UR5", "md_manipulation_packages_vamp_resources_README.html#autotoc_md56", null ],
+            [ "Panda", "md_manipulation_packages_vamp_resources_README.html#autotoc_md57", null ],
+            [ "Fetch", "md_manipulation_packages_vamp_resources_README.html#autotoc_md58", null ]
           ] ],
-          [ "<a href=\"http://www.orangepi.org/html/hardWare/computerAndMicrocontrollers/details/Orange-Pi-5B.html\" >Orange Pi 5B</a>", "md_manipulation_packages_vamp_resources_README.html#autotoc_md58", [
-            [ "UR5", "md_manipulation_packages_vamp_resources_README.html#autotoc_md59", null ],
-            [ "Panda", "md_manipulation_packages_vamp_resources_README.html#autotoc_md60", null ],
-            [ "Fetch", "md_manipulation_packages_vamp_resources_README.html#autotoc_md61", null ]
+          [ "<a href=\"http://www.orangepi.org/html/hardWare/computerAndMicrocontrollers/details/Orange-Pi-5B.html\" >Orange Pi 5B</a>", "md_manipulation_packages_vamp_resources_README.html#autotoc_md59", [
+            [ "UR5", "md_manipulation_packages_vamp_resources_README.html#autotoc_md60", null ],
+            [ "Panda", "md_manipulation_packages_vamp_resources_README.html#autotoc_md61", null ],
+            [ "Fetch", "md_manipulation_packages_vamp_resources_README.html#autotoc_md62", null ]
           ] ]
         ] ],
-        [ "Robometrics", "md_manipulation_packages_vamp_resources_README.html#autotoc_md62", [
-          [ "Demo Reference Timings", "md_manipulation_packages_vamp_resources_README.html#autotoc_md63", null ],
-          [ "Motion Policy Networks Reference Timings", "md_manipulation_packages_vamp_resources_README.html#autotoc_md64", null ],
-          [ "MotionBenchMaker Reference Timings", "md_manipulation_packages_vamp_resources_README.html#autotoc_md65", null ]
+        [ "Robometrics", "md_manipulation_packages_vamp_resources_README.html#autotoc_md63", [
+          [ "Demo Reference Timings", "md_manipulation_packages_vamp_resources_README.html#autotoc_md64", null ],
+          [ "Motion Policy Networks Reference Timings", "md_manipulation_packages_vamp_resources_README.html#autotoc_md65", null ],
+          [ "MotionBenchMaker Reference Timings", "md_manipulation_packages_vamp_resources_README.html#autotoc_md66", null ]
         ] ]
       ] ]
     ] ],
     [ "Using VAMP inside of C++ projects", "md_manipulation_packages_vamp_scripts_cpp_README.html", [
-      [ "C++ Demo", "md_manipulation_packages_vamp_scripts_cpp_README.html#autotoc_md67", null ],
-      [ "OMPL Integration Demo", "md_manipulation_packages_vamp_scripts_cpp_README.html#autotoc_md68", null ]
+      [ "C++ Demo", "md_manipulation_packages_vamp_scripts_cpp_README.html#autotoc_md68", null ],
+      [ "OMPL Integration Demo", "md_manipulation_packages_vamp_scripts_cpp_README.html#autotoc_md69", null ]
     ] ],
     [ "Provided Scripts", "md_manipulation_packages_vamp_scripts_README.html", [
-      [ "<tt>evaluate_mbm.py</tt> and <tt>visualize_mbm.py</tt>", "md_manipulation_packages_vamp_scripts_README.html#autotoc_md70", null ],
-      [ "<tt>sphere_cage_example.py</tt>", "md_manipulation_packages_vamp_scripts_README.html#autotoc_md71", null ],
-      [ "<tt>attachments.py</tt>", "md_manipulation_packages_vamp_scripts_README.html#autotoc_md72", null ],
-      [ "<tt>flying_sphere.py</tt>", "md_manipulation_packages_vamp_scripts_README.html#autotoc_md73", null ],
-      [ "Other Scripts", "md_manipulation_packages_vamp_scripts_README.html#autotoc_md74", [
-        [ "<tt>visualize_ompl.py</tt>", "md_manipulation_packages_vamp_scripts_README.html#autotoc_md75", null ]
+      [ "<tt>evaluate_mbm.py</tt> and <tt>visualize_mbm.py</tt>", "md_manipulation_packages_vamp_scripts_README.html#autotoc_md71", null ],
+      [ "<tt>sphere_cage_example.py</tt>", "md_manipulation_packages_vamp_scripts_README.html#autotoc_md72", null ],
+      [ "<tt>attachments.py</tt>", "md_manipulation_packages_vamp_scripts_README.html#autotoc_md73", null ],
+      [ "<tt>flying_sphere.py</tt>", "md_manipulation_packages_vamp_scripts_README.html#autotoc_md74", null ],
+      [ "Other Scripts", "md_manipulation_packages_vamp_scripts_README.html#autotoc_md75", [
+        [ "<tt>visualize_ompl.py</tt>", "md_manipulation_packages_vamp_scripts_README.html#autotoc_md76", null ]
       ] ]
     ] ],
     [ "VAMP Motion Planning Integration for FRIDA", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html", [
-      [ "Setup / first run", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md78", null ],
-      [ "Architecture", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md80", null ],
-      [ "Setup from Scratch (New Developer)", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md82", [
-        [ "Prerequisites", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md83", null ],
-        [ "Step 1 — Generate the collision model (HOST, one-time)", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md84", null ],
-        [ "Step 2 — Build and enter the container", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md85", null ],
-        [ "Step 3 — Launch and plan", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md86", null ]
+      [ "Setup / first run", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md79", null ],
+      [ "Architecture", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md81", null ],
+      [ "Setup from Scratch (New Developer)", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md83", [
+        [ "Prerequisites", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md84", null ],
+        [ "Step 1 — Generate the collision model (HOST, one-time)", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md85", null ],
+        [ "Step 2 — Build and enter the container", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md86", null ],
+        [ "Step 3 — Launch and plan", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md87", null ]
       ] ],
-      [ "Regenerating <tt>frida_real.hh</tt> (Robot Geometry Changed)", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md88", [
-        [ "Step 1 — Re-spherize with FOAM (HOST)", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md89", null ],
-        [ "Step 2 — Regenerate the C++ header with Cricket", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md90", null ],
-        [ "Step 3 — Rebuild VAMP", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md91", null ]
+      [ "Regenerating <tt>frida_real.hh</tt> (Robot Geometry Changed)", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md89", [
+        [ "Step 1 — Re-spherize with FOAM (HOST)", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md90", null ],
+        [ "Step 2 — Regenerate the C++ header with Cricket", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md91", null ],
+        [ "Step 3 — Rebuild VAMP", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md92", null ]
       ] ],
-      [ "Configurable Parameters", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md93", null ],
-      [ "Adding a New Robot to VAMP", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md95", [
-        [ "Step 1 — Spherize the robot with FOAM", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md96", null ],
-        [ "Step 2 — Generate the C++ header with Cricket", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md97", null ],
-        [ "Step 3 — Register the robot in VAMP", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md98", null ],
-        [ "Step 4 — Update vamp_server.py", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md99", null ]
+      [ "Configurable Parameters", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md94", null ],
+      [ "Adding a New Robot to VAMP", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md96", [
+        [ "Step 1 — Spherize the robot with FOAM", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md97", null ],
+        [ "Step 2 — Generate the C++ header with Cricket", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md98", null ],
+        [ "Step 3 — Register the robot in VAMP", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md99", null ],
+        [ "Step 4 — Update vamp_server.py", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md100", null ]
       ] ],
-      [ "Troubleshooting", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md101", [
-        [ "<tt>frida_real not found</tt> on import", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md102", null ],
-        [ "<tt>Start INVALID (self-collision/joint-limits)</tt>", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md103", null ],
-        [ "<tt>VAMP timeout after 10.0 s</tt>", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md104", null ],
-        [ "<tt>VAMP plan failed FCL post-validation against current PlanningScene</tt>", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md105", null ],
-        [ "<tt>Exec format error: vamp_server.py</tt>", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md106", null ],
-        [ "MoveIt shows \"Failed\" but server shows \"SUCCESS\"", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md107", null ],
-        [ "<tt>Segmentation fault</tt> on second planning request", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md108", null ]
+      [ "Troubleshooting", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md102", [
+        [ "<tt>frida_real not found</tt> on import", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md103", null ],
+        [ "<tt>Start INVALID (self-collision/joint-limits)</tt>", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md104", null ],
+        [ "<tt>VAMP timeout after 10.0 s</tt>", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md105", null ],
+        [ "<tt>VAMP plan failed FCL post-validation against current PlanningScene</tt>", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md106", null ],
+        [ "<tt>Exec format error: vamp_server.py</tt>", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md107", null ],
+        [ "MoveIt shows \"Failed\" but server shows \"SUCCESS\"", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md108", null ],
+        [ "<tt>Segmentation fault</tt> on second planning request", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md109", null ]
       ] ],
-      [ "Design Decisions", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md110", null ],
-      [ "Safety architecture — debugging the layered fallback", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md112", [
-        [ "Expected logs by scenario", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md113", null ],
-        [ "Diagnosing sphere-model coverage", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md114", null ],
-        [ "Tunable knobs vs. fixing the model", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md115", null ]
+      [ "Design Decisions", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md111", null ],
+      [ "Safety architecture — debugging the layered fallback", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md113", [
+        [ "Expected logs by scenario", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md114", null ],
+        [ "Diagnosing sphere-model coverage", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md115", null ],
+        [ "Tunable knobs vs. fixing the model", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md116", null ]
       ] ],
-      [ "CI build note", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md117", null ]
+      [ "CI build note", "md_manipulation_packages_vamp_moveit_plugin_ReadMe.html#autotoc_md118", null ]
     ] ],
     [ "Manipulation", "md_manipulation_README.html", [
-      [ "1. System context", "md_manipulation_README.html#autotoc_md120", null ],
-      [ "2. The packages", "md_manipulation_README.html#autotoc_md122", [
-        [ "Ours (<tt>manipulation/packages/</tt>)", "md_manipulation_README.html#autotoc_md123", null ],
-        [ "Submodules — pull before building", "md_manipulation_README.html#autotoc_md124", null ],
-        [ "Shared, outside <tt>manipulation/</tt>", "md_manipulation_README.html#autotoc_md125", null ]
+      [ "1. System context", "md_manipulation_README.html#autotoc_md121", null ],
+      [ "2. The packages", "md_manipulation_README.html#autotoc_md123", [
+        [ "Ours (<tt>manipulation/packages/</tt>)", "md_manipulation_README.html#autotoc_md124", null ],
+        [ "Submodules — pull before building", "md_manipulation_README.html#autotoc_md125", null ],
+        [ "Shared, outside <tt>manipulation/</tt>", "md_manipulation_README.html#autotoc_md126", null ]
       ] ],
-      [ "3. Architecture", "md_manipulation_README.html#autotoc_md127", [
-        [ "Two ways to reach the arm", "md_manipulation_README.html#autotoc_md128", null ]
+      [ "3. Architecture", "md_manipulation_README.html#autotoc_md128", [
+        [ "Two ways to reach the arm", "md_manipulation_README.html#autotoc_md129", null ]
       ] ],
-      [ "4. What actually runs", "md_manipulation_README.html#autotoc_md130", null ],
-      [ "</blockquote>", "md_manipulation_README.html#autotoc_md131", null ],
-      [ "5. A pick, end to end", "md_manipulation_README.html#autotoc_md132", [
-        [ "The seven pick strategies", "md_manipulation_README.html#autotoc_md133", null ]
+      [ "4. What actually runs", "md_manipulation_README.html#autotoc_md131", null ],
+      [ "</blockquote>", "md_manipulation_README.html#autotoc_md132", null ],
+      [ "5. A pick, end to end", "md_manipulation_README.html#autotoc_md133", [
+        [ "The seven pick strategies", "md_manipulation_README.html#autotoc_md134", null ]
       ] ],
-      [ "6. Key interfaces", "md_manipulation_README.html#autotoc_md135", null ],
-      [ "7. Face / person following", "md_manipulation_README.html#autotoc_md137", null ],
-      [ "8. Where to change what", "md_manipulation_README.html#autotoc_md139", null ],
-      [ "9. Running it", "md_manipulation_README.html#autotoc_md141", [
-        [ "Build", "md_manipulation_README.html#autotoc_md142", null ],
-        [ "Launch", "md_manipulation_README.html#autotoc_md143", null ],
-        [ "Drive it by hand", "md_manipulation_README.html#autotoc_md144", null ],
-        [ "Tests", "md_manipulation_README.html#autotoc_md145", null ]
+      [ "6. Key interfaces", "md_manipulation_README.html#autotoc_md136", null ],
+      [ "7. Face / person following", "md_manipulation_README.html#autotoc_md138", null ],
+      [ "8. Where to change what", "md_manipulation_README.html#autotoc_md140", null ],
+      [ "9. Running it", "md_manipulation_README.html#autotoc_md142", [
+        [ "Build", "md_manipulation_README.html#autotoc_md143", null ],
+        [ "Launch", "md_manipulation_README.html#autotoc_md144", null ],
+        [ "Drive it by hand", "md_manipulation_README.html#autotoc_md145", null ],
+        [ "Tests", "md_manipulation_README.html#autotoc_md146", null ]
       ] ],
-      [ "10. Docker setup", "md_manipulation_README.html#autotoc_md147", null ]
+      [ "10. Docker setup", "md_manipulation_README.html#autotoc_md148", null ]
     ] ],
     [ "README", "md_navigation_packages_ira_laser_tools_README.html", null ],
     [ "Rosbag folder", "md_navigation_packages_map_context_config_rosbag_README.html", [
-      [ "Setup", "md_navigation_packages_map_context_config_rosbag_README.html#autotoc_md149", null ],
-      [ "Running", "md_navigation_packages_map_context_config_rosbag_README.html#autotoc_md150", null ]
+      [ "Setup", "md_navigation_packages_map_context_config_rosbag_README.html#autotoc_md150", null ],
+      [ "Running", "md_navigation_packages_map_context_config_rosbag_README.html#autotoc_md151", null ]
     ] ],
     [ "Navigation", "md_navigation_README.html", [
-      [ "Tree structure", "md_navigation_README.html#autotoc_md152", null ],
-      [ "Concepts", "md_navigation_README.html#autotoc_md153", null ],
-      [ "Setup with Docker", "md_navigation_README.html#autotoc_md154", [
-        [ "Requirements", "md_navigation_README.html#autotoc_md155", null ],
-        [ "Building and entering the container", "md_navigation_README.html#autotoc_md156", null ],
-        [ "Selecting the map", "md_navigation_README.html#autotoc_md157", null ]
+      [ "Tree structure", "md_navigation_README.html#autotoc_md153", null ],
+      [ "Concepts", "md_navigation_README.html#autotoc_md154", null ],
+      [ "Setup with Docker", "md_navigation_README.html#autotoc_md155", [
+        [ "Requirements", "md_navigation_README.html#autotoc_md156", null ],
+        [ "Building and entering the container", "md_navigation_README.html#autotoc_md157", null ],
+        [ "Selecting the map", "md_navigation_README.html#autotoc_md158", null ]
       ] ],
-      [ "Running navigation", "md_navigation_README.html#autotoc_md158", [
-        [ "Building a map (mapping workflow)", "md_navigation_README.html#autotoc_md159", null ],
-        [ "Tagging areas (the tagger)", "md_navigation_README.html#autotoc_md160", null ],
-        [ "Docking to a table / shelf", "md_navigation_README.html#autotoc_md161", null ]
+      [ "Running navigation", "md_navigation_README.html#autotoc_md159", [
+        [ "Building a map (mapping workflow)", "md_navigation_README.html#autotoc_md160", null ],
+        [ "Tagging areas (the tagger)", "md_navigation_README.html#autotoc_md161", null ],
+        [ "Docking to a table / shelf", "md_navigation_README.html#autotoc_md162", null ]
       ] ],
-      [ "Navigation services", "md_navigation_README.html#autotoc_md162", [
-        [ "Example service calls", "md_navigation_README.html#autotoc_md163", null ]
+      [ "Navigation services", "md_navigation_README.html#autotoc_md163", [
+        [ "Example service calls", "md_navigation_README.html#autotoc_md164", null ]
       ] ],
-      [ "Semantic navigation (patrol routes and area lookup)", "md_navigation_README.html#autotoc_md164", [
-        [ "Topics", "md_navigation_README.html#autotoc_md165", null ],
-        [ "Unit tests", "md_navigation_README.html#autotoc_md166", null ]
+      [ "Semantic navigation (patrol routes and area lookup)", "md_navigation_README.html#autotoc_md165", [
+        [ "Topics", "md_navigation_README.html#autotoc_md166", null ],
+        [ "Unit tests", "md_navigation_README.html#autotoc_md167", null ]
       ] ],
-      [ "Testing", "md_navigation_README.html#autotoc_md167", null ],
-      [ "Nav_ui — live monitor & control panel", "md_navigation_README.html#autotoc_md168", null ],
-      [ "Robot bases", "md_navigation_README.html#autotoc_md169", null ],
-      [ "External repositories", "md_navigation_README.html#autotoc_md170", null ]
+      [ "Testing", "md_navigation_README.html#autotoc_md168", null ],
+      [ "Nav_ui — live monitor & control panel", "md_navigation_README.html#autotoc_md169", null ],
+      [ "Robot bases", "md_navigation_README.html#autotoc_md170", null ],
+      [ "External repositories", "md_navigation_README.html#autotoc_md171", null ]
     ] ],
     [ "embedding_gallery benchmark", "md_vision_benchmarks_embedding_gallery_README.html", [
-      [ "Before you start", "md_vision_benchmarks_embedding_gallery_README.html#autotoc_md172", null ],
-      [ "What the tasks measure", "md_vision_benchmarks_embedding_gallery_README.html#autotoc_md173", null ],
-      [ "Running", "md_vision_benchmarks_embedding_gallery_README.html#autotoc_md174", null ],
-      [ "Layout", "md_vision_benchmarks_embedding_gallery_README.html#autotoc_md175", null ],
-      [ "Configuration", "md_vision_benchmarks_embedding_gallery_README.html#autotoc_md176", null ],
-      [ "Data", "md_vision_benchmarks_embedding_gallery_README.html#autotoc_md177", null ],
-      [ "Results", "md_vision_benchmarks_embedding_gallery_README.html#autotoc_md178", null ]
+      [ "Before you start", "md_vision_benchmarks_embedding_gallery_README.html#autotoc_md173", null ],
+      [ "What the tasks measure", "md_vision_benchmarks_embedding_gallery_README.html#autotoc_md174", null ],
+      [ "Running", "md_vision_benchmarks_embedding_gallery_README.html#autotoc_md175", null ],
+      [ "Layout", "md_vision_benchmarks_embedding_gallery_README.html#autotoc_md176", null ],
+      [ "Configuration", "md_vision_benchmarks_embedding_gallery_README.html#autotoc_md177", null ],
+      [ "Data", "md_vision_benchmarks_embedding_gallery_README.html#autotoc_md178", null ],
+      [ "Results", "md_vision_benchmarks_embedding_gallery_README.html#autotoc_md179", null ]
     ] ],
     [ "Embedding gallery (few-shot object recognition)", "md_vision_packages_object_detector_2d_scripts_embedding_gallery_README.html", [
-      [ "How it works", "md_vision_packages_object_detector_2d_scripts_embedding_gallery_README.html#autotoc_md180", null ],
-      [ "Results", "md_vision_packages_object_detector_2d_scripts_embedding_gallery_README.html#autotoc_md181", null ],
-      [ "Acceptance gate", "md_vision_packages_object_detector_2d_scripts_embedding_gallery_README.html#autotoc_md182", null ],
-      [ "Production workflow: adding an object", "md_vision_packages_object_detector_2d_scripts_embedding_gallery_README.html#autotoc_md183", null ],
-      [ "Portability", "md_vision_packages_object_detector_2d_scripts_embedding_gallery_README.html#autotoc_md184", null ]
+      [ "How it works", "md_vision_packages_object_detector_2d_scripts_embedding_gallery_README.html#autotoc_md181", null ],
+      [ "Results", "md_vision_packages_object_detector_2d_scripts_embedding_gallery_README.html#autotoc_md182", null ],
+      [ "Acceptance gate", "md_vision_packages_object_detector_2d_scripts_embedding_gallery_README.html#autotoc_md183", null ],
+      [ "Production workflow: adding an object", "md_vision_packages_object_detector_2d_scripts_embedding_gallery_README.html#autotoc_md184", null ],
+      [ "Portability", "md_vision_packages_object_detector_2d_scripts_embedding_gallery_README.html#autotoc_md185", null ]
     ] ],
     [ "Vision", "md_vision_README.html", [
-      [ "Tree structure", "md_vision_README.html#autotoc_md186", null ],
-      [ "Concepts", "md_vision_README.html#autotoc_md187", null ],
-      [ "Vision pipeline", "md_vision_README.html#autotoc_md188", null ],
-      [ "Packages", "md_vision_README.html#autotoc_md189", [
-        [ "<tt>object_detector_2d</tt>", "md_vision_README.html#autotoc_md190", [
-          [ "Adding an object to the gallery (few-shot)", "md_vision_README.html#autotoc_md191", null ]
+      [ "Tree structure", "md_vision_README.html#autotoc_md187", null ],
+      [ "Concepts", "md_vision_README.html#autotoc_md188", null ],
+      [ "Vision pipeline", "md_vision_README.html#autotoc_md189", null ],
+      [ "Packages", "md_vision_README.html#autotoc_md190", [
+        [ "<tt>object_detector_2d</tt>", "md_vision_README.html#autotoc_md191", [
+          [ "Adding an object to the gallery (few-shot)", "md_vision_README.html#autotoc_md192", null ]
         ] ],
-        [ "<tt>vision_general</tt>", "md_vision_README.html#autotoc_md192", [
-          [ "<tt>VisionRuntime</tt>", "md_vision_README.html#autotoc_md193", null ]
+        [ "<tt>vision_general</tt>", "md_vision_README.html#autotoc_md193", [
+          [ "<tt>VisionRuntime</tt>", "md_vision_README.html#autotoc_md194", null ]
         ] ],
-        [ "<tt>vlm_run</tt>", "md_vision_README.html#autotoc_md194", null ]
+        [ "<tt>vlm_run</tt>", "md_vision_README.html#autotoc_md195", null ]
       ] ],
-      [ "Running vision", "md_vision_README.html#autotoc_md195", [
-        [ "Building inside the container", "md_vision_README.html#autotoc_md196", null ],
-        [ "Camera", "md_vision_README.html#autotoc_md197", null ],
-        [ "Example calls", "md_vision_README.html#autotoc_md198", null ]
+      [ "Running vision", "md_vision_README.html#autotoc_md196", [
+        [ "Building inside the container", "md_vision_README.html#autotoc_md197", null ],
+        [ "Camera", "md_vision_README.html#autotoc_md198", null ],
+        [ "Example calls", "md_vision_README.html#autotoc_md199", null ]
       ] ],
-      [ "Debugging", "md_vision_README.html#autotoc_md199", null ],
-      [ "Object detection pipeline training", "md_vision_README.html#autotoc_md200", null ],
-      [ "Known issues", "md_vision_README.html#autotoc_md201", null ]
+      [ "Debugging", "md_vision_README.html#autotoc_md200", null ],
+      [ "Object detection pipeline training", "md_vision_README.html#autotoc_md201", null ],
+      [ "Known issues", "md_vision_README.html#autotoc_md202", null ]
     ] ],
     [ "README", "md_robot_description_frida_description_README.html", null ],
     [ "Place Params Special Request", "md_frida_interfaces_manipulation_msg_PlaceParamsSpecialRequest.html", [
-      [ "Example of a special request", "md_frida_interfaces_manipulation_msg_PlaceParamsSpecialRequest.html#autotoc_md203", null ]
+      [ "Example of a special request", "md_frida_interfaces_manipulation_msg_PlaceParamsSpecialRequest.html#autotoc_md204", null ]
     ] ],
     [ "FRIDA Architecture", "md_docs_ai_architecture.html", [
-      [ "Core Areas", "md_docs_ai_architecture.html#autotoc_md205", null ],
-      [ "Execution Model", "md_docs_ai_architecture.html#autotoc_md206", [
-        [ "The <tt>run.sh</tt> Script", "md_docs_ai_architecture.html#autotoc_md207", null ]
+      [ "Core Areas", "md_docs_ai_architecture.html#autotoc_md206", null ],
+      [ "Execution Model", "md_docs_ai_architecture.html#autotoc_md207", [
+        [ "The <tt>run.sh</tt> Script", "md_docs_ai_architecture.html#autotoc_md208", null ]
       ] ],
-      [ "Communication", "md_docs_ai_architecture.html#autotoc_md208", null ]
+      [ "Communication", "md_docs_ai_architecture.html#autotoc_md209", null ]
     ] ],
     [ "Coding Standards & Conventions", "md_docs_ai_coding_standards.html", [
-      [ "ROS 2 Node Structure (Python)", "md_docs_ai_coding_standards.html#autotoc_md210", [
-        [ "Example Node Pattern", "md_docs_ai_coding_standards.html#autotoc_md211", null ]
+      [ "ROS 2 Node Structure (Python)", "md_docs_ai_coding_standards.html#autotoc_md211", [
+        [ "Example Node Pattern", "md_docs_ai_coding_standards.html#autotoc_md212", null ]
       ] ],
-      [ "Interface Usage", "md_docs_ai_coding_standards.html#autotoc_md212", null ],
-      [ "Tooling & Quality Control", "md_docs_ai_coding_standards.html#autotoc_md213", [
-        [ "Formatting", "md_docs_ai_coding_standards.html#autotoc_md214", null ],
-        [ "Type Hints", "md_docs_ai_coding_standards.html#autotoc_md215", null ],
-        [ "Documentation", "md_docs_ai_coding_standards.html#autotoc_md216", null ]
+      [ "Interface Usage", "md_docs_ai_coding_standards.html#autotoc_md213", null ],
+      [ "Tooling & Quality Control", "md_docs_ai_coding_standards.html#autotoc_md214", [
+        [ "Formatting", "md_docs_ai_coding_standards.html#autotoc_md215", null ],
+        [ "Type Hints", "md_docs_ai_coding_standards.html#autotoc_md216", null ],
+        [ "Documentation", "md_docs_ai_coding_standards.html#autotoc_md217", null ]
       ] ]
     ] ],
     [ "HRIC vision architecture — models → nodes → interfaces → subtask manager → FSM", "md_docs_ai_hric_vision_architecture.html", [
-      [ "1. What runs for HRIC (launch set)", "md_docs_ai_hric_vision_architecture.html#autotoc_md218", null ],
-      [ "2. Camera/data plumbing", "md_docs_ai_hric_vision_architecture.html#autotoc_md219", null ],
-      [ "3. FSM state → subtask call → interface → node → model", "md_docs_ai_hric_vision_architecture.html#autotoc_md220", null ],
-      [ "4. Full connection diagram", "md_docs_ai_hric_vision_architecture.html#autotoc_md221", null ],
-      [ "5. Needed vs. loaded — findings", "md_docs_ai_hric_vision_architecture.html#autotoc_md222", null ],
-      [ "6. Active-task launch audit (2026-07-02)", "md_docs_ai_hric_vision_architecture.html#autotoc_md223", null ],
-      [ "7. Follow-person pipeline rework (2026-07-03)", "md_docs_ai_hric_vision_architecture.html#autotoc_md224", null ]
+      [ "1. What runs for HRIC (launch set)", "md_docs_ai_hric_vision_architecture.html#autotoc_md219", null ],
+      [ "2. Camera/data plumbing", "md_docs_ai_hric_vision_architecture.html#autotoc_md220", null ],
+      [ "3. FSM state → subtask call → interface → node → model", "md_docs_ai_hric_vision_architecture.html#autotoc_md221", null ],
+      [ "4. Full connection diagram", "md_docs_ai_hric_vision_architecture.html#autotoc_md222", null ],
+      [ "5. Needed vs. loaded — findings", "md_docs_ai_hric_vision_architecture.html#autotoc_md223", null ],
+      [ "6. Active-task launch audit (2026-07-02)", "md_docs_ai_hric_vision_architecture.html#autotoc_md224", null ],
+      [ "7. Follow-person pipeline rework (2026-07-03)", "md_docs_ai_hric_vision_architecture.html#autotoc_md225", null ]
     ] ],
     [ "FRIDA — Navigation Stack & Task-Manager Architecture", "md_docs_ai_navigation_architecture.html", [
-      [ "</blockquote>", "md_docs_ai_navigation_architecture.html#autotoc_md226", null ],
-      [ "0. TL;DR (read this first)", "md_docs_ai_navigation_architecture.html#autotoc_md227", null ],
-      [ "1. The layered control model", "md_docs_ai_navigation_architecture.html#autotoc_md229", null ],
-      [ "2. ⭐ The Task-Manager ↔ Navigation contract (the connection)", "md_docs_ai_navigation_architecture.html#autotoc_md231", null ],
-      [ "3. <tt>nav_central</tt> — the navigation orchestrator", "md_docs_ai_navigation_architecture.html#autotoc_md233", [
-        [ "3.1 Server API it exposes (the \"north\" interface to the rest of the robot)", "md_docs_ai_navigation_architecture.html#autotoc_md234", null ],
-        [ "3.2 Clients it calls (the \"south\" interface to the stack it manages)", "md_docs_ai_navigation_architecture.html#autotoc_md235", null ],
-        [ "3.3 Self-healing / monitoring", "md_docs_ai_navigation_architecture.html#autotoc_md236", null ]
+      [ "</blockquote>", "md_docs_ai_navigation_architecture.html#autotoc_md227", null ],
+      [ "0. TL;DR (read this first)", "md_docs_ai_navigation_architecture.html#autotoc_md228", null ],
+      [ "1. The layered control model", "md_docs_ai_navigation_architecture.html#autotoc_md230", null ],
+      [ "2. ⭐ The Task-Manager ↔ Navigation contract (the connection)", "md_docs_ai_navigation_architecture.html#autotoc_md232", null ],
+      [ "3. <tt>nav_central</tt> — the navigation orchestrator", "md_docs_ai_navigation_architecture.html#autotoc_md234", [
+        [ "3.1 Server API it exposes (the \"north\" interface to the rest of the robot)", "md_docs_ai_navigation_architecture.html#autotoc_md235", null ],
+        [ "3.2 Clients it calls (the \"south\" interface to the stack it manages)", "md_docs_ai_navigation_architecture.html#autotoc_md236", null ],
+        [ "3.3 Self-healing / monitoring", "md_docs_ai_navigation_architecture.html#autotoc_md237", null ]
       ] ],
-      [ "4. Dual base / dual backend (one node, two robots)", "md_docs_ai_navigation_architecture.html#autotoc_md238", null ],
-      [ "</blockquote>", "md_docs_ai_navigation_architecture.html#autotoc_md239", null ],
-      [ "5. Navigation packages & key files", "md_docs_ai_navigation_architecture.html#autotoc_md240", [
-        [ "5.1 <tt>nav_main</tt> (the core package)", "md_docs_ai_navigation_architecture.html#autotoc_md241", null ],
-        [ "5.2 Driver / support packages", "md_docs_ai_navigation_architecture.html#autotoc_md242", null ],
-        [ "5.3 TF tree (omnibase)", "md_docs_ai_navigation_architecture.html#autotoc_md243", null ]
+      [ "4. Dual base / dual backend (one node, two robots)", "md_docs_ai_navigation_architecture.html#autotoc_md239", null ],
+      [ "</blockquote>", "md_docs_ai_navigation_architecture.html#autotoc_md240", null ],
+      [ "5. Navigation packages & key files", "md_docs_ai_navigation_architecture.html#autotoc_md241", [
+        [ "5.1 <tt>nav_main</tt> (the core package)", "md_docs_ai_navigation_architecture.html#autotoc_md242", null ],
+        [ "5.2 Driver / support packages", "md_docs_ai_navigation_architecture.html#autotoc_md243", null ],
+        [ "5.3 TF tree (omnibase)", "md_docs_ai_navigation_architecture.html#autotoc_md244", null ]
       ] ],
-      [ "6. How it is built, launched & deployed", "md_docs_ai_navigation_architecture.html#autotoc_md245", [
-        [ "6.1 <tt>run.sh</tt>", "md_docs_ai_navigation_architecture.html#autotoc_md246", null ],
-        [ "6.2 Navigation container specifics (<tt>docker/navigation/</tt>)", "md_docs_ai_navigation_architecture.html#autotoc_md247", null ],
-        [ "6.3 DDS / inter-process comms", "md_docs_ai_navigation_architecture.html#autotoc_md248", null ]
+      [ "6. How it is built, launched & deployed", "md_docs_ai_navigation_architecture.html#autotoc_md246", [
+        [ "6.1 <tt>run.sh</tt>", "md_docs_ai_navigation_architecture.html#autotoc_md247", null ],
+        [ "6.2 Navigation container specifics (<tt>docker/navigation/</tt>)", "md_docs_ai_navigation_architecture.html#autotoc_md248", null ],
+        [ "6.3 DDS / inter-process comms", "md_docs_ai_navigation_architecture.html#autotoc_md249", null ]
       ] ],
-      [ "7. Custom interface reference (<tt>frida_interfaces/</tt>)", "md_docs_ai_navigation_architecture.html#autotoc_md250", [
-        [ "<tt>frida_interfaces/navigation/</tt>", "md_docs_ai_navigation_architecture.html#autotoc_md251", null ],
-        [ "<tt>frida_interfaces/task_manager/</tt> (srv only)", "md_docs_ai_navigation_architecture.html#autotoc_md252", null ]
+      [ "7. Custom interface reference (<tt>frida_interfaces/</tt>)", "md_docs_ai_navigation_architecture.html#autotoc_md251", [
+        [ "<tt>frida_interfaces/navigation/</tt>", "md_docs_ai_navigation_architecture.html#autotoc_md252", null ],
+        [ "<tt>frida_interfaces/task_manager/</tt> (srv only)", "md_docs_ai_navigation_architecture.html#autotoc_md253", null ]
       ] ],
-      [ "</blockquote>", "md_docs_ai_navigation_architecture.html#autotoc_md253", null ],
-      [ "8. Where to start for common changes", "md_docs_ai_navigation_architecture.html#autotoc_md254", null ],
-      [ "9. Conventions & gotchas", "md_docs_ai_navigation_architecture.html#autotoc_md255", null ],
-      [ "Addendum (2026-07-03): point-based navigation services", "md_docs_ai_navigation_architecture.html#autotoc_md257", null ],
-      [ "Addendum (2026-07-03): washing-machine insert-and-pick (doing_laundry)", "md_docs_ai_navigation_architecture.html#autotoc_md258", null ],
-      [ "Addendum (2026-07-03): wall_aligner — precision washing-machine align/close", "md_docs_ai_navigation_architecture.html#autotoc_md259", null ],
-      [ "Addendum (2026-07-03): live-obstacle toggle for carried loads", "md_docs_ai_navigation_architecture.html#autotoc_md260", null ]
+      [ "</blockquote>", "md_docs_ai_navigation_architecture.html#autotoc_md254", null ],
+      [ "8. Where to start for common changes", "md_docs_ai_navigation_architecture.html#autotoc_md255", null ],
+      [ "9. Conventions & gotchas", "md_docs_ai_navigation_architecture.html#autotoc_md256", null ],
+      [ "Addendum (2026-07-03): point-based navigation services", "md_docs_ai_navigation_architecture.html#autotoc_md258", null ],
+      [ "Addendum (2026-07-03): washing-machine insert-and-pick (doing_laundry)", "md_docs_ai_navigation_architecture.html#autotoc_md259", null ],
+      [ "Addendum (2026-07-03): wall_aligner — precision washing-machine align/close", "md_docs_ai_navigation_architecture.html#autotoc_md260", null ],
+      [ "Addendum (2026-07-03): live-obstacle toggle for carried loads", "md_docs_ai_navigation_architecture.html#autotoc_md261", null ]
     ] ],
     [ "Working on the Orins", "md_docs_ai_orin.html", [
-      [ "Working on the Orin", "md_docs_ai_orin.html#autotoc_md262", [
-        [ "Golden rules", "md_docs_ai_orin.html#autotoc_md263", null ],
-        [ "Connecting", "md_docs_ai_orin.html#autotoc_md264", null ],
-        [ "Which checkout: <tt>~/home2</tt> vs <tt>~/dev/<area></tt>", "md_docs_ai_orin.html#autotoc_md265", null ],
-        [ "Syncing code to the Orin", "md_docs_ai_orin.html#autotoc_md266", null ],
-        [ "Testing", "md_docs_ai_orin.html#autotoc_md267", null ],
-        [ "Changes made on the Orin (hotfixes)", "md_docs_ai_orin.html#autotoc_md268", null ]
+      [ "Working on the Orin", "md_docs_ai_orin.html#autotoc_md263", [
+        [ "Golden rules", "md_docs_ai_orin.html#autotoc_md264", null ],
+        [ "Connecting", "md_docs_ai_orin.html#autotoc_md265", null ],
+        [ "Which checkout: <tt>~/home2</tt> vs <tt>~/dev/<area></tt>", "md_docs_ai_orin.html#autotoc_md266", null ],
+        [ "Syncing code to the Orin", "md_docs_ai_orin.html#autotoc_md267", null ],
+        [ "Testing", "md_docs_ai_orin.html#autotoc_md268", null ],
+        [ "Changes made on the Orin (hotfixes)", "md_docs_ai_orin.html#autotoc_md269", null ]
       ] ]
     ] ],
     [ "Restaurant task — architecture & conventions (RoboCup@Home 2026, sec. 5.5)", "md_docs_ai_restaurant_task.html", [
-      [ "Task flow (one cycle per calling customer)", "md_docs_ai_restaurant_task.html#autotoc_md270", null ],
-      [ "Contracts used (all through subtask managers)", "md_docs_ai_restaurant_task.html#autotoc_md271", null ],
-      [ "Key invariants (things that will break silently if undone)", "md_docs_ai_restaurant_task.html#autotoc_md272", null ],
-      [ "False-customer filtering (public raising phones in the recording zone)", "md_docs_ai_restaurant_task.html#autotoc_md273", null ],
-      [ "Venue tuning params (task manager node, set with <tt>ros2 param set</tt>)", "md_docs_ai_restaurant_task.html#autotoc_md274", null ],
-      [ "Run images", "md_docs_ai_restaurant_task.html#autotoc_md275", null ],
-      [ "Known TODOs / verify on the robot", "md_docs_ai_restaurant_task.html#autotoc_md276", null ]
+      [ "Task flow (one cycle per calling customer)", "md_docs_ai_restaurant_task.html#autotoc_md271", null ],
+      [ "Contracts used (all through subtask managers)", "md_docs_ai_restaurant_task.html#autotoc_md272", null ],
+      [ "Key invariants (things that will break silently if undone)", "md_docs_ai_restaurant_task.html#autotoc_md273", null ],
+      [ "False-customer filtering (public raising phones in the recording zone)", "md_docs_ai_restaurant_task.html#autotoc_md274", null ],
+      [ "Venue tuning params (task manager node, set with <tt>ros2 param set</tt>)", "md_docs_ai_restaurant_task.html#autotoc_md275", null ],
+      [ "Run images", "md_docs_ai_restaurant_task.html#autotoc_md276", null ],
+      [ "Known TODOs / verify on the robot", "md_docs_ai_restaurant_task.html#autotoc_md277", null ]
     ] ],
     [ "Tech Stack", "md_docs_ai_tech_stack.html", [
-      [ "Core Framework", "md_docs_ai_tech_stack.html#autotoc_md278", null ],
-      [ "Programming Languages", "md_docs_ai_tech_stack.html#autotoc_md279", null ],
-      [ "Middleware & Communication", "md_docs_ai_tech_stack.html#autotoc_md280", null ],
-      [ "Infrastructure", "md_docs_ai_tech_stack.html#autotoc_md281", null ],
-      [ "Targeted Platforms", "md_docs_ai_tech_stack.html#autotoc_md282", null ]
+      [ "Core Framework", "md_docs_ai_tech_stack.html#autotoc_md279", null ],
+      [ "Programming Languages", "md_docs_ai_tech_stack.html#autotoc_md280", null ],
+      [ "Middleware & Communication", "md_docs_ai_tech_stack.html#autotoc_md281", null ],
+      [ "Infrastructure", "md_docs_ai_tech_stack.html#autotoc_md282", null ],
+      [ "Targeted Platforms", "md_docs_ai_tech_stack.html#autotoc_md283", null ]
     ] ],
     [ "Vision optimization plan — Orin-first architecture", "md_docs_ai_vision_optimization_plan.html", [
-      [ "0. Current state (findings that motivate the plan)", "md_docs_ai_vision_optimization_plan.html#autotoc_md284", null ],
-      [ "1. Centralized model store + deterministic provisioning", "md_docs_ai_vision_optimization_plan.html#autotoc_md286", null ],
-      [ "2. Runtime consolidation (VRAM + CPU on the Orin)", "md_docs_ai_vision_optimization_plan.html#autotoc_md287", null ],
-      [ "3. Subtask manager v2 (<tt>vision_tasks.py</tt>)", "md_docs_ai_vision_optimization_plan.html#autotoc_md288", null ],
-      [ "4. Debug topics — compressed, lazy, namespaced", "md_docs_ai_vision_optimization_plan.html#autotoc_md289", null ],
-      [ "5. Display per subtask step", "md_docs_ai_vision_optimization_plan.html#autotoc_md290", null ],
-      [ "6. Phased rollout (competition-safe ordering)", "md_docs_ai_vision_optimization_plan.html#autotoc_md291", null ]
+      [ "0. Current state (findings that motivate the plan)", "md_docs_ai_vision_optimization_plan.html#autotoc_md285", null ],
+      [ "1. Centralized model store + deterministic provisioning", "md_docs_ai_vision_optimization_plan.html#autotoc_md287", null ],
+      [ "2. Runtime consolidation (VRAM + CPU on the Orin)", "md_docs_ai_vision_optimization_plan.html#autotoc_md288", null ],
+      [ "3. Subtask manager v2 (<tt>vision_tasks.py</tt>)", "md_docs_ai_vision_optimization_plan.html#autotoc_md289", null ],
+      [ "4. Debug topics — compressed, lazy, namespaced", "md_docs_ai_vision_optimization_plan.html#autotoc_md290", null ],
+      [ "5. Display per subtask step", "md_docs_ai_vision_optimization_plan.html#autotoc_md291", null ],
+      [ "6. Phased rollout (competition-safe ordering)", "md_docs_ai_vision_optimization_plan.html#autotoc_md292", null ]
     ] ],
     [ "CycloneDDS Setup", "md_docs_cyclonedds_setup.html", [
-      [ "Architecture", "md_docs_cyclonedds_setup.html#autotoc_md293", null ],
-      [ "Shared Memory (SHM) vs UDP", "md_docs_cyclonedds_setup.html#autotoc_md294", [
-        [ "SHM Memory Breakdown (when enabled)", "md_docs_cyclonedds_setup.html#autotoc_md295", null ],
-        [ "ZED SHM Workarounds", "md_docs_cyclonedds_setup.html#autotoc_md296", null ]
+      [ "Architecture", "md_docs_cyclonedds_setup.html#autotoc_md294", null ],
+      [ "Shared Memory (SHM) vs UDP", "md_docs_cyclonedds_setup.html#autotoc_md295", [
+        [ "SHM Memory Breakdown (when enabled)", "md_docs_cyclonedds_setup.html#autotoc_md296", null ],
+        [ "ZED SHM Workarounds", "md_docs_cyclonedds_setup.html#autotoc_md297", null ]
       ] ],
-      [ "Files", "md_docs_cyclonedds_setup.html#autotoc_md297", null ],
-      [ "Usage", "md_docs_cyclonedds_setup.html#autotoc_md298", [
-        [ "Local Development (no SHM, default)", "md_docs_cyclonedds_setup.html#autotoc_md299", null ],
-        [ "Orin AGX / High-Memory Machine (with SHM)", "md_docs_cyclonedds_setup.html#autotoc_md300", null ],
-        [ "Bare Metal (Orin, direct install)", "md_docs_cyclonedds_setup.html#autotoc_md301", null ],
-        [ "Revert to FastDDS", "md_docs_cyclonedds_setup.html#autotoc_md302", null ],
-        [ "Override Interface at Runtime", "md_docs_cyclonedds_setup.html#autotoc_md303", null ],
-        [ "Running Without the Router", "md_docs_cyclonedds_setup.html#autotoc_md304", null ]
+      [ "Files", "md_docs_cyclonedds_setup.html#autotoc_md298", null ],
+      [ "Usage", "md_docs_cyclonedds_setup.html#autotoc_md299", [
+        [ "Local Development (no SHM, default)", "md_docs_cyclonedds_setup.html#autotoc_md300", null ],
+        [ "Orin AGX / High-Memory Machine (with SHM)", "md_docs_cyclonedds_setup.html#autotoc_md301", null ],
+        [ "Bare Metal (Orin, direct install)", "md_docs_cyclonedds_setup.html#autotoc_md302", null ],
+        [ "Revert to FastDDS", "md_docs_cyclonedds_setup.html#autotoc_md303", null ],
+        [ "Override Interface at Runtime", "md_docs_cyclonedds_setup.html#autotoc_md304", null ],
+        [ "Running Without the Router", "md_docs_cyclonedds_setup.html#autotoc_md305", null ]
       ] ],
-      [ "What It Configures", "md_docs_cyclonedds_setup.html#autotoc_md305", [
-        [ "CycloneDDS XML (<tt>/etc/cyclonedds.xml</tt>)", "md_docs_cyclonedds_setup.html#autotoc_md306", null ],
-        [ "Kernel Tuning (<tt>/etc/sysctl.d/60-cyclonedds-buffers.conf</tt>)", "md_docs_cyclonedds_setup.html#autotoc_md307", null ],
-        [ "Iceoryx / RouDi (when <tt>CYCLONE_SHM=1</tt>)", "md_docs_cyclonedds_setup.html#autotoc_md308", null ]
+      [ "What It Configures", "md_docs_cyclonedds_setup.html#autotoc_md306", [
+        [ "CycloneDDS XML (<tt>/etc/cyclonedds.xml</tt>)", "md_docs_cyclonedds_setup.html#autotoc_md307", null ],
+        [ "Kernel Tuning (<tt>/etc/sysctl.d/60-cyclonedds-buffers.conf</tt>)", "md_docs_cyclonedds_setup.html#autotoc_md308", null ],
+        [ "Iceoryx / RouDi (when <tt>CYCLONE_SHM=1</tt>)", "md_docs_cyclonedds_setup.html#autotoc_md309", null ]
       ] ],
-      [ "Finding Your Network Interface", "md_docs_cyclonedds_setup.html#autotoc_md309", null ],
-      [ "Troubleshooting", "md_docs_cyclonedds_setup.html#autotoc_md310", [
-        [ "RouDi SIGBUS / fails to start", "md_docs_cyclonedds_setup.html#autotoc_md311", null ],
-        [ "Stale iceoryx artifacts", "md_docs_cyclonedds_setup.html#autotoc_md312", null ]
+      [ "Finding Your Network Interface", "md_docs_cyclonedds_setup.html#autotoc_md310", null ],
+      [ "Troubleshooting", "md_docs_cyclonedds_setup.html#autotoc_md311", [
+        [ "RouDi SIGBUS / fails to start", "md_docs_cyclonedds_setup.html#autotoc_md312", null ],
+        [ "Stale iceoryx artifacts", "md_docs_cyclonedds_setup.html#autotoc_md313", null ]
       ] ],
-      [ "Reference", "md_docs_cyclonedds_setup.html#autotoc_md313", null ]
+      [ "Reference", "md_docs_cyclonedds_setup.html#autotoc_md314", null ]
     ] ],
     [ "Expo demo Feb 13, 2025", "md_docs_expo_demo.html", [
-      [ "Running HRI", "md_docs_expo_demo.html#autotoc_md315", null ]
+      [ "Running HRI", "md_docs_expo_demo.html#autotoc_md316", null ]
     ] ],
     [ "frida_interfaces", "md_docs_interfaces.html", [
-      [ "MoveJoints.action definition", "md_docs_interfaces.html#autotoc_md317", null ],
-      [ "Other Messages", "md_docs_interfaces.html#autotoc_md319", [
-        [ "SomeMessage.msg", "md_docs_interfaces.html#autotoc_md320", null ],
-        [ "SomeService.srv", "md_docs_interfaces.html#autotoc_md321", null ]
+      [ "MoveJoints.action definition", "md_docs_interfaces.html#autotoc_md318", null ],
+      [ "Other Messages", "md_docs_interfaces.html#autotoc_md320", [
+        [ "SomeMessage.msg", "md_docs_interfaces.html#autotoc_md321", null ],
+        [ "SomeService.srv", "md_docs_interfaces.html#autotoc_md322", null ]
       ] ]
     ] ],
     [ "Migration Ubuntu 22.04/Humble/JetPack 6 → Ubuntu 24.04/Jazzy/JetPack 7", "md_docs_jetpack7_jazzy_migration.html", [
-      [ "Image names", "md_docs_jetpack7_jazzy_migration.html#autotoc_md323", null ],
-      [ "Rationale", "md_docs_jetpack7_jazzy_migration.html#autotoc_md324", null ],
-      [ "Base image (<tt>docker/Dockerfile.ROS</tt>, <tt>docker/Dockerfile.ROS-l4t</tt>)", "md_docs_jetpack7_jazzy_migration.html#autotoc_md325", null ],
-      [ "Host configuration (Orin), outside the repo", "md_docs_jetpack7_jazzy_migration.html#autotoc_md326", null ],
-      [ "By area", "md_docs_jetpack7_jazzy_migration.html#autotoc_md327", null ],
-      [ "Verified (build + GPU smoke test) on the real Orin AGX", "md_docs_jetpack7_jazzy_migration.html#autotoc_md328", null ],
-      [ "End-to-end hri test (<tt>./run.sh --hric l4t</tt>)", "md_docs_jetpack7_jazzy_migration.html#autotoc_md329", null ],
-      [ "zed — verified with a real camera (ZED2 over USB)", "md_docs_jetpack7_jazzy_migration.html#autotoc_md330", null ],
-      [ "Single <tt>l4t_base</tt> base image (size optimization)", "md_docs_jetpack7_jazzy_migration.html#autotoc_md331", null ],
-      [ "Pending / out of scope for this iteration", "md_docs_jetpack7_jazzy_migration.html#autotoc_md332", null ]
+      [ "Image names", "md_docs_jetpack7_jazzy_migration.html#autotoc_md324", null ],
+      [ "Rationale", "md_docs_jetpack7_jazzy_migration.html#autotoc_md325", null ],
+      [ "Base image (<tt>docker/Dockerfile.ROS</tt>, <tt>docker/Dockerfile.ROS-l4t</tt>)", "md_docs_jetpack7_jazzy_migration.html#autotoc_md326", null ],
+      [ "Host configuration (Orin), outside the repo", "md_docs_jetpack7_jazzy_migration.html#autotoc_md327", null ],
+      [ "By area", "md_docs_jetpack7_jazzy_migration.html#autotoc_md328", null ],
+      [ "Verified (build + GPU smoke test) on the real Orin AGX", "md_docs_jetpack7_jazzy_migration.html#autotoc_md329", null ],
+      [ "End-to-end hri test (<tt>./run.sh --hric l4t</tt>)", "md_docs_jetpack7_jazzy_migration.html#autotoc_md330", null ],
+      [ "zed — verified with a real camera (ZED2 over USB)", "md_docs_jetpack7_jazzy_migration.html#autotoc_md331", null ],
+      [ "Single <tt>l4t_base</tt> base image (size optimization)", "md_docs_jetpack7_jazzy_migration.html#autotoc_md332", null ],
+      [ "Pending / out of scope for this iteration", "md_docs_jetpack7_jazzy_migration.html#autotoc_md333", null ]
     ] ],
     [ "Resource Consumption Map", "md_docs_resource_consumption_26.html", [
-      [ "Summary Table", "md_docs_resource_consumption_26.html#autotoc_md335", null ],
-      [ "Vision", "md_docs_resource_consumption_26.html#autotoc_md337", null ],
-      [ "Manipulation", "md_docs_resource_consumption_26.html#autotoc_md339", null ],
-      [ "Navigation", "md_docs_resource_consumption_26.html#autotoc_md341", null ],
-      [ "HRI", "md_docs_resource_consumption_26.html#autotoc_md343", null ],
-      [ "Integration", "md_docs_resource_consumption_26.html#autotoc_md345", null ],
-      [ "Contention Risks and Caveats", "md_docs_resource_consumption_26.html#autotoc_md347", null ]
+      [ "Summary Table", "md_docs_resource_consumption_26.html#autotoc_md336", null ],
+      [ "Vision", "md_docs_resource_consumption_26.html#autotoc_md338", null ],
+      [ "Manipulation", "md_docs_resource_consumption_26.html#autotoc_md340", null ],
+      [ "Navigation", "md_docs_resource_consumption_26.html#autotoc_md342", null ],
+      [ "HRI", "md_docs_resource_consumption_26.html#autotoc_md344", null ],
+      [ "Integration", "md_docs_resource_consumption_26.html#autotoc_md346", null ],
+      [ "Contention Risks and Caveats", "md_docs_resource_consumption_26.html#autotoc_md348", null ]
     ] ],
     [ "HRI", "md_docs_Run_Areas_hri.html", [
-      [ "Flags", "md_docs_Run_Areas_hri.html#autotoc_md363", null ],
-      [ "Running specific containers", "md_docs_Run_Areas_hri.html#autotoc_md364", null ]
+      [ "Flags", "md_docs_Run_Areas_hri.html#autotoc_md364", null ],
+      [ "Running specific containers", "md_docs_Run_Areas_hri.html#autotoc_md365", null ]
     ] ],
     [ "Manipulation", "md_docs_Run_Areas_Manipulation_manipulation.html", [
-      [ "Docker setup", "md_docs_Run_Areas_Manipulation_manipulation.html#autotoc_md366", null ],
-      [ "Running the vision module", "md_docs_Run_Areas_Manipulation_manipulation.html#autotoc_md367", [
-        [ "Additional Information", "md_docs_Run_Areas_Manipulation_manipulation.html#autotoc_md376", null ]
+      [ "Docker setup", "md_docs_Run_Areas_Manipulation_manipulation.html#autotoc_md367", null ],
+      [ "Running the vision module", "md_docs_Run_Areas_Manipulation_manipulation.html#autotoc_md368", [
+        [ "Additional Information", "md_docs_Run_Areas_Manipulation_manipulation.html#autotoc_md377", null ]
       ] ]
     ] ],
     [ "Running Pick and Place", "md_docs_Run_Areas_Manipulation_pick_and_place.html", [
-      [ "Launching the Robot", "md_docs_Run_Areas_Manipulation_pick_and_place.html#autotoc_md378", [
-        [ "Simulation", "md_docs_Run_Areas_Manipulation_pick_and_place.html#autotoc_md379", null ],
-        [ "Real RObot", "md_docs_Run_Areas_Manipulation_pick_and_place.html#autotoc_md380", [
-          [ "Robot interface", "md_docs_Run_Areas_Manipulation_pick_and_place.html#autotoc_md381", null ],
-          [ "3D Camera", "md_docs_Run_Areas_Manipulation_pick_and_place.html#autotoc_md382", null ]
+      [ "Launching the Robot", "md_docs_Run_Areas_Manipulation_pick_and_place.html#autotoc_md379", [
+        [ "Simulation", "md_docs_Run_Areas_Manipulation_pick_and_place.html#autotoc_md380", null ],
+        [ "Real RObot", "md_docs_Run_Areas_Manipulation_pick_and_place.html#autotoc_md381", [
+          [ "Robot interface", "md_docs_Run_Areas_Manipulation_pick_and_place.html#autotoc_md382", null ],
+          [ "3D Camera", "md_docs_Run_Areas_Manipulation_pick_and_place.html#autotoc_md383", null ]
         ] ]
       ] ],
-      [ "Launching utilities", "md_docs_Run_Areas_Manipulation_pick_and_place.html#autotoc_md383", [
-        [ "Object detector", "md_docs_Run_Areas_Manipulation_pick_and_place.html#autotoc_md384", null ]
+      [ "Launching utilities", "md_docs_Run_Areas_Manipulation_pick_and_place.html#autotoc_md384", [
+        [ "Object detector", "md_docs_Run_Areas_Manipulation_pick_and_place.html#autotoc_md385", null ]
       ] ],
-      [ "Launch Pick and Place main code", "md_docs_Run_Areas_Manipulation_pick_and_place.html#autotoc_md385", [
-        [ "Pick and Place pipeline", "md_docs_Run_Areas_Manipulation_pick_and_place.html#autotoc_md386", null ]
+      [ "Launch Pick and Place main code", "md_docs_Run_Areas_Manipulation_pick_and_place.html#autotoc_md386", [
+        [ "Pick and Place pipeline", "md_docs_Run_Areas_Manipulation_pick_and_place.html#autotoc_md387", null ]
       ] ],
-      [ "Usage", "md_docs_Run_Areas_Manipulation_pick_and_place.html#autotoc_md387", null ]
+      [ "Usage", "md_docs_Run_Areas_Manipulation_pick_and_place.html#autotoc_md388", null ]
     ] ],
     [ "Navigation Docs", "md_docs_Run_Areas_nav.html", [
-      [ "How to Run", "md_docs_Run_Areas_nav.html#autotoc_md389", null ],
-      [ "Running Nav Basics", "md_docs_Run_Areas_nav.html#autotoc_md391", [
-        [ "Arguments", "md_docs_Run_Areas_nav.html#autotoc_md392", null ],
-        [ "Run Command", "md_docs_Run_Areas_nav.html#autotoc_md393", null ]
+      [ "How to Run", "md_docs_Run_Areas_nav.html#autotoc_md390", null ],
+      [ "Running Nav Basics", "md_docs_Run_Areas_nav.html#autotoc_md392", [
+        [ "Arguments", "md_docs_Run_Areas_nav.html#autotoc_md393", null ],
+        [ "Run Command", "md_docs_Run_Areas_nav.html#autotoc_md394", null ]
       ] ],
-      [ "Running AMCL Localization", "md_docs_Run_Areas_nav.html#autotoc_md395", [
-        [ "Arguments", "md_docs_Run_Areas_nav.html#autotoc_md396", null ],
-        [ "Run Command", "md_docs_Run_Areas_nav.html#autotoc_md397", null ]
+      [ "Running AMCL Localization", "md_docs_Run_Areas_nav.html#autotoc_md396", [
+        [ "Arguments", "md_docs_Run_Areas_nav.html#autotoc_md397", null ],
+        [ "Run Command", "md_docs_Run_Areas_nav.html#autotoc_md398", null ]
       ] ],
-      [ "Running Navigation Node", "md_docs_Run_Areas_nav.html#autotoc_md399", [
-        [ "Arguments", "md_docs_Run_Areas_nav.html#autotoc_md400", null ],
-        [ "Run Command", "md_docs_Run_Areas_nav.html#autotoc_md401", null ]
+      [ "Running Navigation Node", "md_docs_Run_Areas_nav.html#autotoc_md400", [
+        [ "Arguments", "md_docs_Run_Areas_nav.html#autotoc_md401", null ],
+        [ "Run Command", "md_docs_Run_Areas_nav.html#autotoc_md402", null ]
       ] ]
     ] ],
     [ "Vision", "md_docs_Run_Areas_vision.html", [
-      [ "Docker setup", "md_docs_Run_Areas_vision.html#autotoc_md403", null ],
-      [ "Running the vision module", "md_docs_Run_Areas_vision.html#autotoc_md404", null ],
-      [ "Structure", "md_docs_Run_Areas_vision.html#autotoc_md407", null ],
-      [ "Adding an object", "md_docs_Run_Areas_vision.html#autotoc_md408", null ],
-      [ "Camera", "md_docs_Run_Areas_vision.html#autotoc_md409", null ]
+      [ "Docker setup", "md_docs_Run_Areas_vision.html#autotoc_md404", null ],
+      [ "Running the vision module", "md_docs_Run_Areas_vision.html#autotoc_md405", null ],
+      [ "Structure", "md_docs_Run_Areas_vision.html#autotoc_md408", null ],
+      [ "Adding an object", "md_docs_Run_Areas_vision.html#autotoc_md409", null ],
+      [ "Camera", "md_docs_Run_Areas_vision.html#autotoc_md410", null ]
     ] ],
     [ "Improving your ROS2 workflow with vscode", "md_docs_setup_vscode.html", [
-      [ "Prerequisites", "md_docs_setup_vscode.html#autotoc_md411", null ],
-      [ "Setup", "md_docs_setup_vscode.html#autotoc_md412", null ],
-      [ "Troubleshooting", "md_docs_setup_vscode.html#autotoc_md413", null ]
+      [ "Prerequisites", "md_docs_setup_vscode.html#autotoc_md412", null ],
+      [ "Setup", "md_docs_setup_vscode.html#autotoc_md413", null ],
+      [ "Troubleshooting", "md_docs_setup_vscode.html#autotoc_md414", null ]
     ] ],
     [ "Project setup", "md_docs_Setup.html", [
-      [ "Pre-commit", "md_docs_Setup.html#autotoc_md415", null ],
-      [ "Ruff", "md_docs_Setup.html#autotoc_md416", [
-        [ "Vscode integration", "md_docs_Setup.html#autotoc_md417", null ],
-        [ "Other integrations", "md_docs_Setup.html#autotoc_md418", null ]
+      [ "Pre-commit", "md_docs_Setup.html#autotoc_md416", null ],
+      [ "Ruff", "md_docs_Setup.html#autotoc_md417", [
+        [ "Vscode integration", "md_docs_Setup.html#autotoc_md418", null ],
+        [ "Other integrations", "md_docs_Setup.html#autotoc_md419", null ]
       ] ]
     ] ],
     [ "Decorators", "md_docs_task_manager_decorators.html", [
-      [ "Mockable", "md_docs_task_manager_decorators.html#autotoc_md420", [
-        [ "Parameters", "md_docs_task_manager_decorators.html#autotoc_md421", null ],
-        [ "Rules", "md_docs_task_manager_decorators.html#autotoc_md422", null ],
-        [ "Mocking an area", "md_docs_task_manager_decorators.html#autotoc_md423", null ],
-        [ "Testing", "md_docs_task_manager_decorators.html#autotoc_md424", null ],
-        [ "Implementation", "md_docs_task_manager_decorators.html#autotoc_md425", null ]
+      [ "Mockable", "md_docs_task_manager_decorators.html#autotoc_md421", [
+        [ "Parameters", "md_docs_task_manager_decorators.html#autotoc_md422", null ],
+        [ "Rules", "md_docs_task_manager_decorators.html#autotoc_md423", null ],
+        [ "Mocking an area", "md_docs_task_manager_decorators.html#autotoc_md424", null ],
+        [ "Testing", "md_docs_task_manager_decorators.html#autotoc_md425", null ],
+        [ "Implementation", "md_docs_task_manager_decorators.html#autotoc_md426", null ]
       ] ],
-      [ "Service Check", "md_docs_task_manager_decorators.html#autotoc_md426", [
-        [ "Parameters", "md_docs_task_manager_decorators.html#autotoc_md427", null ],
-        [ "Implementation", "md_docs_task_manager_decorators.html#autotoc_md428", null ]
+      [ "Service Check", "md_docs_task_manager_decorators.html#autotoc_md427", [
+        [ "Parameters", "md_docs_task_manager_decorators.html#autotoc_md428", null ],
+        [ "Implementation", "md_docs_task_manager_decorators.html#autotoc_md429", null ]
       ] ],
-      [ "Example", "md_docs_task_manager_decorators.html#autotoc_md429", null ]
+      [ "Example", "md_docs_task_manager_decorators.html#autotoc_md430", null ]
     ] ],
     [ "Object Categorization and Shelf Assignment", "md_docs_task_manager_ppc_categorization.html", [
-      [ "Overview", "md_docs_task_manager_ppc_categorization.html#autotoc_md431", null ],
-      [ "Categorization Logic", "md_docs_task_manager_ppc_categorization.html#autotoc_md432", null ],
-      [ "Shelf Assignment Algorithm", "md_docs_task_manager_ppc_categorization.html#autotoc_md433", [
-        [ "1. Existing Category Match", "md_docs_task_manager_ppc_categorization.html#autotoc_md434", null ],
-        [ "2. Empty Shelf Distribution", "md_docs_task_manager_ppc_categorization.html#autotoc_md435", null ],
-        [ "3. Overflow Distribution (Avoiding \"Miscellaneous\")", "md_docs_task_manager_ppc_categorization.html#autotoc_md436", null ]
+      [ "Overview", "md_docs_task_manager_ppc_categorization.html#autotoc_md432", null ],
+      [ "Categorization Logic", "md_docs_task_manager_ppc_categorization.html#autotoc_md433", null ],
+      [ "Shelf Assignment Algorithm", "md_docs_task_manager_ppc_categorization.html#autotoc_md434", [
+        [ "1. Existing Category Match", "md_docs_task_manager_ppc_categorization.html#autotoc_md435", null ],
+        [ "2. Empty Shelf Distribution", "md_docs_task_manager_ppc_categorization.html#autotoc_md436", null ],
+        [ "3. Overflow Distribution (Avoiding \"Miscellaneous\")", "md_docs_task_manager_ppc_categorization.html#autotoc_md437", null ]
       ] ],
-      [ "API Compatibility", "md_docs_task_manager_ppc_categorization.html#autotoc_md437", null ],
-      [ "Testing", "md_docs_task_manager_ppc_categorization.html#autotoc_md438", null ]
+      [ "API Compatibility", "md_docs_task_manager_ppc_categorization.html#autotoc_md438", null ],
+      [ "Testing", "md_docs_task_manager_ppc_categorization.html#autotoc_md439", null ]
     ] ],
     [ "PPC 2026 — Estrategia de tiempo y maximización de puntos", "md_docs_task_manager_ppc_time_strategy_2026.html", [
-      [ "0. Resumen ejecutivo", "md_docs_task_manager_ppc_time_strategy_2026.html#autotoc_md440", [
-        [ "Capacidades confirmadas del robot (2026-06-30, definen el routing)", "md_docs_task_manager_ppc_time_strategy_2026.html#autotoc_md441", null ]
+      [ "0. Resumen ejecutivo", "md_docs_task_manager_ppc_time_strategy_2026.html#autotoc_md441", [
+        [ "Capacidades confirmadas del robot (2026-06-30, definen el routing)", "md_docs_task_manager_ppc_time_strategy_2026.html#autotoc_md442", null ]
       ] ],
-      [ "0.bis Datos CONFIRMADOS de la sede (repo RoboCupAtHome/Incheon2026)", "md_docs_task_manager_ppc_time_strategy_2026.html#autotoc_md442", null ],
-      [ "1. Scoring oficial (verificado) y lo realmente alcanzable", "md_docs_task_manager_ppc_time_strategy_2026.html#autotoc_md443", null ],
-      [ "2. A dónde se va el tiempo (time sinks rankeados)", "md_docs_task_manager_ppc_time_strategy_2026.html#autotoc_md444", null ],
-      [ "3. Plan de cambios (por prioridad)", "md_docs_task_manager_ppc_time_strategy_2026.html#autotoc_md445", [
-        [ "TIER 0 — Cambio estructural (mayor impacto, bajo riesgo)", "md_docs_task_manager_ppc_time_strategy_2026.html#autotoc_md446", null ],
-        [ "TIER 1 — Tiempo gratis (0 pts en riesgo)", "md_docs_task_manager_ppc_time_strategy_2026.html#autotoc_md447", null ],
-        [ "TIER 2 — Routing correcto al scoresheet (con nuestras capacidades)", "md_docs_task_manager_ppc_time_strategy_2026.html#autotoc_md448", null ],
-        [ "TIER 3 — Tuning de primitivas (NO días antes de competir)", "md_docs_task_manager_ppc_time_strategy_2026.html#autotoc_md449", null ],
-        [ "NO TOCAR", "md_docs_task_manager_ppc_time_strategy_2026.html#autotoc_md450", null ]
+      [ "0.bis Datos CONFIRMADOS de la sede (repo RoboCupAtHome/Incheon2026)", "md_docs_task_manager_ppc_time_strategy_2026.html#autotoc_md443", null ],
+      [ "1. Scoring oficial (verificado) y lo realmente alcanzable", "md_docs_task_manager_ppc_time_strategy_2026.html#autotoc_md444", null ],
+      [ "2. A dónde se va el tiempo (time sinks rankeados)", "md_docs_task_manager_ppc_time_strategy_2026.html#autotoc_md445", null ],
+      [ "3. Plan de cambios (por prioridad)", "md_docs_task_manager_ppc_time_strategy_2026.html#autotoc_md446", [
+        [ "TIER 0 — Cambio estructural (mayor impacto, bajo riesgo)", "md_docs_task_manager_ppc_time_strategy_2026.html#autotoc_md447", null ],
+        [ "TIER 1 — Tiempo gratis (0 pts en riesgo)", "md_docs_task_manager_ppc_time_strategy_2026.html#autotoc_md448", null ],
+        [ "TIER 2 — Routing correcto al scoresheet (con nuestras capacidades)", "md_docs_task_manager_ppc_time_strategy_2026.html#autotoc_md449", null ],
+        [ "TIER 3 — Tuning de primitivas (NO días antes de competir)", "md_docs_task_manager_ppc_time_strategy_2026.html#autotoc_md450", null ],
+        [ "NO TOCAR", "md_docs_task_manager_ppc_time_strategy_2026.html#autotoc_md451", null ]
       ] ],
-      [ "4. \"Race plan\" recomendado para 420 s", "md_docs_task_manager_ppc_time_strategy_2026.html#autotoc_md451", null ],
-      [ "5. Checklist de Setup-Days (cosas a fijar/confirmar)", "md_docs_task_manager_ppc_time_strategy_2026.html#autotoc_md452", null ],
-      [ "6.bis Mapa de roles PPC → waypoints raw de la cocina (LocationsNames)", "md_docs_task_manager_ppc_time_strategy_2026.html#autotoc_md453", null ],
-      [ "6.ter Lo que Nav debe grabar (Arena Mapping, Miér, 10 min/arena × 3)", "md_docs_task_manager_ppc_time_strategy_2026.html#autotoc_md454", null ],
-      [ "6. Riesgos / pendientes", "md_docs_task_manager_ppc_time_strategy_2026.html#autotoc_md455", null ]
+      [ "4. \"Race plan\" recomendado para 420 s", "md_docs_task_manager_ppc_time_strategy_2026.html#autotoc_md452", null ],
+      [ "5. Checklist de Setup-Days (cosas a fijar/confirmar)", "md_docs_task_manager_ppc_time_strategy_2026.html#autotoc_md453", null ],
+      [ "6.bis Mapa de roles PPC → waypoints raw de la cocina (LocationsNames)", "md_docs_task_manager_ppc_time_strategy_2026.html#autotoc_md454", null ],
+      [ "6.ter Lo que Nav debe grabar (Arena Mapping, Miér, 10 min/arena × 3)", "md_docs_task_manager_ppc_time_strategy_2026.html#autotoc_md455", null ],
+      [ "6. Riesgos / pendientes", "md_docs_task_manager_ppc_time_strategy_2026.html#autotoc_md456", null ]
     ] ],
     [ "Namespaces", "namespaces.html", [
       [ "Namespace List", "namespaces.html", "namespaces_dup" ],
@@ -557,67 +559,67 @@ var NAVTREE =
 var NAVTREEINDEX =
 [
 "AddCollisionObjects_8srv.html",
-"carry_8launch_8py.html#a13d8f63b1ec69c76e488d9b0960dc65c",
+"carry_8launch_8py.html",
 "classPlanner_1_1Planner.html#a16325b7e12ba0ec0cd5d428d6e93fd33",
 "classarm__pkg_1_1moveit__configs__builder_1_1DualMoveItConfigsBuilder.html",
 "classcall__pose__goal_1_1MoveToPoseClient.html#a8c186cf51ffd28f7be411f937ade876e",
 "classdock__to__handle_1_1DockToHandleNode.html#af4ba71874ebb4503dd5eab0c827d04f6",
-"classface__recognition__node_1_1FaceRecognition.html#a5d65eae72d65a6e0e1b99e454f2180f1",
-"classfakes_1_1FakePerception.html#addb40305821d24cb6275977a28afdef8",
-"classfollow__face__node__copt_1_1FollowFaceNode.html#aeaa2d809f5f496b47f6ade9787041bf9",
-"classfollow__person__v2_1_1FollowFaceNode.html#ad943a11dbe1aff1235f93628aaa6f224",
-"classgpsr__task__manager_1_1GPSRTM.html#a42d03fd70b3db0a65ce08379ec839c02",
-"classhric__commands_1_1HRICCommands.html#a3fafa10cbc4ade9b2bc489f6fa47b4ac",
-"classlfm__server_1_1LfmServicer.html#a17fe52f8e5ae98c5043d41b0debbbda7",
-"classmap__area__tagger_1_1MapCanvas.html#a428f7838d834d3a83d4ce7aa9520f00f",
-"classnav__central_1_1Nav__Central.html#a0fa405e01512b3195621ff8103fca6cd",
-"classnav__main_1_1semantic_1_1surfaces_1_1Viewpoint.html#aa7ac08fae8e94e4aff5bd99e3023577a",
-"classnav__ui_1_1NavUI.html#a0b19f4f2b12a747f3ea26f8cb038733c",
-"classomnidriver_1_1odrive__dashboard_1_1ODriveDashboardNode.html#a8587c56d7cd5e21e01204bcfde151b6f",
-"classperception__3d_1_1shelf__service_1_1ShelfService.html#a99278472740c68ac0366597be710a9d4",
-"classpick__and__place_1_1manipulation__core_1_1ManipulationCore.html#a6c6f382b66e1ea6c2c73cd63f5024688",
-"classpick__and__place_1_1robot_1_1arm_1_1RobotArm.html#a73a98bad08b7be21e72369513896f3da",
-"classpoint__transformer_1_1PointTransformer.html#a0f2b7826a3ad32717613e04f62d9d4eb",
-"classsemantic__nav__node_1_1SemanticNav.html",
-"classtable__docker_1_1TableDocker.html#a56ea061fa3150d3f2de56dce1578de28",
-"classtask__manager_1_1subtask__managers_1_1gpsr__single__tasks_1_1GPSRSingleTask.html#ab6947162423c337f92a39b9eddf2f9ac",
-"classtask__manager_1_1subtask__managers_1_1hri__tasks_1_1HRITasks.html#aed6c2190a5fea273abed063bd06648a3",
-"classtask__manager_1_1subtask__managers_1_1vision__tasks_1_1VisionTasks.html#a5a3d9063e2500a0d2dc37cfafb70eb5b",
-"classtemp__follow_1_1FollowPersonNode.html#a2aa8e93b30bd6a9dc67ccac1af68d573",
-"classtest__hri__manager_1_1TestHriManager.html#aba0825b2b3807faccbd6aff2f71f2f52",
-"classtest__start__button_1_1TestHriManager.html#ab08401e94f1b2f05b703fe4589f710fe",
-"classutils_1_1models_1_1image__embedder_1_1ImageEmbedder.html#a786b7baf1b5d29231bf49b806bab3fdc",
-"classvamp_1_1planning_1_1NearestNeighborsGNAT_1_1Node.html#a0e11c370295244d98173b8ef7c54528c",
-"classvamp__server_1_1VampServer.html#acf581315384f029875f0410a37021774",
-"customer__node_8py.html#ab7c1993bdcc545b0ed49c72b6a36f73b",
-"egsr__cut_8py.html#aa506d34038d8e9edcefb284b24391dd0",
-"functions_a.html",
-"gpsr__tasks_8py.html",
-"launch__nav_8py.html#abfda763f2a6e7b9caafc056cc9aa1e4f",
-"manipulation__core_8py.html#a514658d21d46ed2364d0ea9e266e92d2",
-"md_frida_interfaces_manipulation_msg_PlaceParamsSpecialRequest.html",
-"moondream__server_8py.html#a5288d3213306ae914351d69b36802dc5",
-"namespaceegsr__cut.html#a0e686aa3fb80c3b83bd276c99727c65e",
-"namespacefrida__constants_1_1manipulation__constants.html#a43afa8c982d18e63e85d35eda600e92e",
-"namespacefrida__constants_1_1vision__constants.html#ae997a2f4f938ff186bcfb6dda87eb9f2",
-"namespacemembers_g.html",
-"namespaceperception__3d_1_1geometric__grasps.html#a35bde7e3bc2a9434dbe447aba036d1ae",
-"namespacepick__and__place_1_1pipelines_1_1pour.html#a073c2dc0386677e24592f1c14c6cf136",
-"namespacetask__manager_1_1gpsr_1_1merger.html#a6497520c446eb0f1256f1a6077b01fa7",
-"namespacetest__hri__manager.html#ad1afdc4bd1aac351029411361b8c7f38",
-"namespacetest__vision__manager.html",
-"namespacevamp_1_1pybullet__interface.html",
-"node__monitor_8py.html#acd5007c8a3bbdd46c88f7feefe25553b",
-"probe__cuboid_8py.html#a58b6718bd9f42215c7a6bb2ece051c66",
-"shapes_8hh.html#a4ab620df928c63d7e19844ebaef8751c",
-"structvamp_1_1VectorInterface.html#a336b899ddc576c64073d490ee94b9d59",
-"structvamp_1_1collision_1_1Attachment.html#ae514738b4268e25394fdc8c07cef17ef",
-"structvamp_1_1planning_1_1AORRTCSettings.html",
-"structvamp_1_1planning_1_1RRTC.html#aacd4fbc14b9bc1761abfe713bfb0cdd6",
-"structvamp_1_1robots_1_1Panda.html",
-"test__pick__and__place_8py.html#a1cb57a8f59109d0344072525f3c1d1ec",
-"tracker_8py.html#abc81becf4cea0c02c02025af097f2fa2",
-"vision__constants_8py.html#acb028a6d6ddeee58b7f8336702164e56"
+"classface__recognition__node_1_1FaceRecognition.html#a572043c05d4e39e4f37392c6ad4e7b39",
+"classfakes_1_1FakePerception.html#a9fba1b5ae18204fbbde895de4839f9f3",
+"classfollow__face__node__copt_1_1FollowFaceNode.html#ad8ffaa87875ff7238a1d543b664cb24f",
+"classfollow__person__v2_1_1FollowFaceNode.html#abc30ab68648f6e8d5559099c9e5af34c",
+"classgpsr__task__manager_1_1GPSRTM.html#a1e9cf81e6d45c97d8f9dcc9f61ce5fb1",
+"classhric__commands_1_1HRICCommands.html#a329e0997d6445297a73c54141635a303",
+"classimage__orienter_1_1ImageOrienter.html#aecfee029e0d00770e7c74a0608724c27",
+"classmap__area__tagger_1_1MapCanvas.html#a2a8fc5cbaf4d03025085be25bbf82f6e",
+"classnav__central_1_1Nav__Central.html#a0e3f483b22c3e6812182ea5f0dc4979f",
+"classnav__main_1_1semantic_1_1surfaces_1_1Viewpoint.html",
+"classnav__ui_1_1NavUI.html#a0ac482b2aec155eb7d568153a0ef217f",
+"classomnidriver_1_1odrive__dashboard_1_1ODriveDashboardNode.html#a7f73fed40020121ed5e0c85b670ae2d6",
+"classperception__3d_1_1shelf__service_1_1ShelfService.html#a8acd7c9c348b0c25c568ee3523e209a4",
+"classpick__and__place_1_1manipulation__core_1_1ManipulationCore.html#a6893d46675907793bf475c57b6a6f316",
+"classpick__and__place_1_1robot_1_1arm_1_1RobotArm.html#a5862797100aab5a3ebba9efa60a23845",
+"classpickandplace__task__manager_1_1PickAndPlaceTM.html",
+"classrun__while__hearing_1_1ServiceClientServerNode.html#ac6741fa8303b4d85b62c8f0eaac00745",
+"classtable__docker_1_1TableDocker.html#a2ba46c9b0e6f16eab69387cebce83d39",
+"classtask__manager_1_1subtask__managers_1_1gpsr__single__tasks_1_1GPSRSingleTask.html#a22d899792bf68952035954c162e37d29",
+"classtask__manager_1_1subtask__managers_1_1hri__tasks_1_1HRITasks.html#ad0cf4e9442b285e54d308c9e2c669d28",
+"classtask__manager_1_1subtask__managers_1_1vision__tasks_1_1VisionTasks.html#a23f53b3f8a103951f51fee9396e15f5f",
+"classtask__manager_1_1utils_1_1subtask__manager_1_1SubtaskManager.html#a6d82ffd731b00765a519da1e908e7a11",
+"classtest__hri__manager_1_1TestHriManager.html#a4ce975ff1a04774a2660a56ac3c87fa3",
+"classtest__pick__and__place_1_1__Request.html#a4d4eed48c5b501929f1bd81c724091de",
+"classutils_1_1models_1_1image__embedder_1_1ImageEmbedder.html#a2ed8888d4b7f961b35cc694b1e3b58cd",
+"classvamp_1_1planning_1_1NearestNeighborsGNAT.html#aacc5ea78d6f9dc0f327901527071d4c9",
+"classvamp__server_1_1VampServer.html#a6db2c4bb21b8973d248d392a0b9f5044",
+"collision_2math_8hh.html#ae7e386322e5528d3bebc447b84c2376f",
+"doing__laundry_8launch_8py.html#a5484971fda232c2271c7e033fb82a335",
+"frida__driver_8launch_8py.html#a7b2dcd48dd7fdcb70e23940fe7d4695b",
+"gpsr__commands_8py.html#a5783abd6bc09633fca3b65604586f3cb",
+"keyboard__input_8py.html#a75c5218d453855e7723dea12b1c7fc4c",
+"manipulation__constants__cpp_8hpp.html#a7715c4d5e3008fba78b62434fd95ef63",
+"md_docs_task_manager_ppc_categorization.html#autotoc_md432",
+"model_8py.html#a142983923ceafb61f4cf65a544b20654",
+"namespacedetectors_1_1yolo.html",
+"namespacefrida__constants_1_1manipulation__constants.html#a0b7108a7f04682d83eb47aacc396c94b",
+"namespacefrida__constants_1_1vision__constants.html#ab6f09741cb770fc257e257b6fd02fea0",
+"namespacemembers_eval.html",
+"namespaceomnidriver_1_1simple__rx.html",
+"namespacepick__and__place_1_1pipelines_1_1place.html#a32b4beaa4d3b08ee476b9335fbf5bad2",
+"namespacestoring__groceries__manager.html#a8b63e1cdbdbefa642e6a43a0aa606632",
+"namespacetest__hri__manager.html#a0f6e2e534ce6c660fc7e187d7fc8a1e8",
+"namespacetest__shelf__geometry.html#a3cf8fbbc2df90d3498dec86531dbe864",
+"namespacevamp_1_1planning.html#a4648cc92ddea2d88e74440074e99d55e",
+"navigation__constants_8py.html#a7768a85085693d8811ac8cb075bf6c87",
+"pour_8py.html#adeead01cd52914220bcee8edf3a47db7",
+"scene__memory_8py.html#aac13370094421875345a2fea0dd76190",
+"structvamp_1_1VectorInterface.html#a020aad70463b04b0e1dab57a5aaacc74",
+"structvamp_1_1binding_1_1Helper.html#a619d35ff28aecab4191e50c2a6ea2ea3",
+"structvamp_1_1collision_1_1Sphere.html#a19f0cdc978aee45495a3973048f91bcc",
+"structvamp_1_1planning_1_1PlanningResult.html#acbdbd57cfc83fc1f8f6242671dea4ba3",
+"structvamp_1_1robots_1_1FRIDA__Real.html#a9a177f0d180fd251bc86f441b727af61",
+"test__mocks_8py.html",
+"test__vision__manager_8py.html#a56f8869a119aa738f2697bd21b5eb71c",
+"vision__constants_8py.html#a72b604ba881b2235f65ec47a8ea08f2e"
 ];
 
 var SYNCONMSG = 'click to disable panel synchronisation';

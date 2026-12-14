@@ -84,6 +84,7 @@ var namespacefrida__constants =
       [ "PRE_GRASP_DISTANCE", "namespacefrida__constants_1_1manipulation__constants.html#a4051ca9c2409003c40538cd7b9e52464", null ],
       [ "RAD2DEG", "namespacefrida__constants_1_1manipulation__constants.html#a8e8ad78553ea06d3992a72b3e678bbc0", null ],
       [ "REMOVE_COLLISION_OBJECT_SERVICE", "namespacefrida__constants_1_1manipulation__constants.html#a0f799b9d97b5f75930b04e935623961f", null ],
+      [ "REMOVE_PLANE_SERVICE", "namespacefrida__constants_1_1manipulation__constants.html#ae3a44be5bdcc4fe3907e2a8c7851c4a4", null ],
       [ "RIM_DESCENT_SPEED", "namespacefrida__constants_1_1manipulation__constants.html#aa69010a5d9d23023490d467c8a93b7e9", null ],
       [ "RIM_NAMES", "namespacefrida__constants_1_1manipulation__constants.html#a7514c1959bd5da9ebad62690cba03451", null ],
       [ "SAFETY_HEIGHT", "namespacefrida__constants_1_1manipulation__constants.html#aeccf27e09cede04f23ddfd39528fbea4", null ],

@@ -92,7 +92,8 @@ $(document).ready(function(){initNavTree('masive__testin_8cpp.html',''); initRes
 <div class="header">
   <div class="summary">
 <a href="#nested-classes">Classes</a> &#124;
-<a href="#func-members">Functions</a>  </div>
+<a href="#func-members">Functions</a> &#124;
+<a href="#var-members">Variables</a>  </div>
   <div class="headertitle"><div class="title">masive_testin.cpp File Reference</div></div>
 </div><!--header-->
 <div class="contents">
@@ -130,11 +131,16 @@ Classes</h2></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
-<tr class="memitem:a403677990f5903485dfa1d2871dd6bc9"><td class="memTemplParams" colspan="2">template&lt;typename T &gt; </td></tr>
-<tr class="memitem:a403677990f5903485dfa1d2871dd6bc9"><td class="memTemplItemLeft" align="right" valign="top">std::future_status&#160;</td><td class="memTemplItemRight" valign="bottom"><a class="el" href="masive__testin_8cpp.html#a403677990f5903485dfa1d2871dd6bc9">wait_for_future_with_timeout</a> (typename rclcpp::Client&lt; T &gt;::FutureAndRequestId &amp;future, rclcpp::node_interfaces::NodeBaseInterface::SharedPtr node, std::chrono::milliseconds timeout=500ms)</td></tr>
-<tr class="separator:a403677990f5903485dfa1d2871dd6bc9"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:af22d67af802a8d230defbe04079fa8e6"><td class="memTemplParams" colspan="2">template&lt;typename T &gt; </td></tr>
+<tr class="memitem:af22d67af802a8d230defbe04079fa8e6"><td class="memTemplItemLeft" align="right" valign="top">std::future_status&#160;</td><td class="memTemplItemRight" valign="bottom"><a class="el" href="masive__testin_8cpp.html#af22d67af802a8d230defbe04079fa8e6">wait_for_future_with_timeout</a> (typename rclcpp::Client&lt; T &gt;::FutureAndRequestId &amp;future, rclcpp::node_interfaces::NodeBaseInterface::SharedPtr node, std::chrono::milliseconds timeout=<a class="el" href="masive__testin_8cpp.html#aa9db1df7339a47b4a7ca4754f31b12d0">SERVICE_TIMEOUT</a>)</td></tr>
+<tr class="separator:af22d67af802a8d230defbe04079fa8e6"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a0ddf1224851353fc92bfbff6f499fa97"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="masive__testin_8cpp.html#a0ddf1224851353fc92bfbff6f499fa97">main</a> (int argc, char *argv[])</td></tr>
 <tr class="separator:a0ddf1224851353fc92bfbff6f499fa97"><td class="memSeparator" colspan="2">&#160;</td></tr>
+</table><table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="var-members" name="var-members"></a>
+Variables</h2></td></tr>
+<tr class="memitem:aa9db1df7339a47b4a7ca4754f31b12d0"><td class="memItemLeft" align="right" valign="top">constexpr std::chrono::milliseconds&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="masive__testin_8cpp.html#aa9db1df7339a47b4a7ca4754f31b12d0">SERVICE_TIMEOUT</a> = 1000ms</td></tr>
+<tr class="separator:aa9db1df7339a47b4a7ca4754f31b12d0"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table>
 <h2 class="groupheader">Function Documentation</h2>
 <a id="a0ddf1224851353fc92bfbff6f499fa97" name="a0ddf1224851353fc92bfbff6f499fa97"></a>
@@ -165,8 +171,8 @@ Functions</h2></td></tr>
 
 </div>
 </div>
-<a id="a403677990f5903485dfa1d2871dd6bc9" name="a403677990f5903485dfa1d2871dd6bc9"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a403677990f5903485dfa1d2871dd6bc9">&#9670;&#160;</a></span>wait_for_future_with_timeout()</h2>
+<a id="af22d67af802a8d230defbe04079fa8e6" name="af22d67af802a8d230defbe04079fa8e6"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#af22d67af802a8d230defbe04079fa8e6">&#9670;&#160;</a></span>wait_for_future_with_timeout()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -189,7 +195,7 @@ template&lt;typename T &gt; </div>
           <td class="paramkey"></td>
           <td></td>
           <td class="paramtype">std::chrono::milliseconds&#160;</td>
-          <td class="paramname"><em>timeout</em> = <code>500ms</code>&#160;</td>
+          <td class="paramname"><em>timeout</em> = <code><a class="el" href="masive__testin_8cpp.html#aa9db1df7339a47b4a7ca4754f31b12d0">SERVICE_TIMEOUT</a></code>&#160;</td>
         </tr>
         <tr>
           <td></td>
@@ -197,6 +203,29 @@ template&lt;typename T &gt; </div>
           <td></td><td></td>
         </tr>
       </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<h2 class="groupheader">Variable Documentation</h2>
+<a id="aa9db1df7339a47b4a7ca4754f31b12d0" name="aa9db1df7339a47b4a7ca4754f31b12d0"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa9db1df7339a47b4a7ca4754f31b12d0">&#9670;&#160;</a></span>SERVICE_TIMEOUT</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">constexpr std::chrono::milliseconds SERVICE_TIMEOUT = 1000ms</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">constexpr</span></span>  </td>
+  </tr>
+</table>
 </div><div class="memdoc">
 
 </div>

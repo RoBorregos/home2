@@ -127,8 +127,10 @@ Public Member Functions</h2></td></tr>
 <tr class="separator:a06fd78ec48180e2624fdf5ef07d5dc15"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a133328d8da34e244b26cdf8b2de4ee00"><td class="memItemLeft" align="right" valign="top">def&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classfakes_1_1FakeArm.html#a133328d8da34e244b26cdf8b2de4ee00">cartesian_approach</a> (self, direction, distance_m, speed_mm_s, close_on_reach=False)</td></tr>
 <tr class="separator:a133328d8da34e244b26cdf8b2de4ee00"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:a9666a5d8367037a3793bbc50f079737b"><td class="memItemLeft" align="right" valign="top">def&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classfakes_1_1FakeArm.html#a9666a5d8367037a3793bbc50f079737b">force_guarded_descent</a> (self, guard)</td></tr>
-<tr class="separator:a9666a5d8367037a3793bbc50f079737b"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a977b9e8850e75a2b5e35fb2f0ec1c9cf"><td class="memItemLeft" align="right" valign="top">def&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classfakes_1_1FakeArm.html#a977b9e8850e75a2b5e35fb2f0ec1c9cf">force_guarded_descent</a> (self, guard, on_contact=None)</td></tr>
+<tr class="separator:a977b9e8850e75a2b5e35fb2f0ec1c9cf"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a796f27fae8b7493b0cfa2cc06f037264"><td class="memItemLeft" align="right" valign="top">def&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classfakes_1_1FakeArm.html#a796f27fae8b7493b0cfa2cc06f037264">rise</a> (self, distance_m, speed_mm_s)</td></tr>
+<tr class="separator:a796f27fae8b7493b0cfa2cc06f037264"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a9f1513b4b24f684a9763a92656ca35ef"><td class="memItemLeft" align="right" valign="top">def&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classfakes_1_1FakeArm.html#a9f1513b4b24f684a9763a92656ca35ef">wait_until_ready</a> (self)</td></tr>
 <tr class="separator:a9f1513b4b24f684a9763a92656ca35ef"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:adad0c238c2d56fc4fdfe49bab6712eee"><td class="memItemLeft" align="right" valign="top">def&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classfakes_1_1FakeArm.html#adad0c238c2d56fc4fdfe49bab6712eee">cartesian_velocity_mode</a> (self, label, on_mode1=None)</td></tr>
@@ -799,8 +801,8 @@ if the two drift apart.
 
 </div>
 </div>
-<a id="a9666a5d8367037a3793bbc50f079737b" name="a9666a5d8367037a3793bbc50f079737b"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a9666a5d8367037a3793bbc50f079737b">&#9670;&#160;</a></span>force_guarded_descent()</h2>
+<a id="a977b9e8850e75a2b5e35fb2f0ec1c9cf" name="a977b9e8850e75a2b5e35fb2f0ec1c9cf"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a977b9e8850e75a2b5e35fb2f0ec1c9cf">&#9670;&#160;</a></span>force_guarded_descent()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -815,7 +817,13 @@ if the two drift apart.
           <td class="paramkey"></td>
           <td></td>
           <td class="paramtype">&#160;</td>
-          <td class="paramname"><em>guard</em>&#160;</td>
+          <td class="paramname"><em>guard</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">&#160;</td>
+          <td class="paramname"><em>on_contact</em> = <code>None</code>&#160;</td>
         </tr>
         <tr>
           <td></td>
@@ -1423,6 +1431,40 @@ if the two drift apart.
           <td class="paramtype">&#160;</td>
           <td class="paramname"><em>self</em></td><td>)</td>
           <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a796f27fae8b7493b0cfa2cc06f037264" name="a796f27fae8b7493b0cfa2cc06f037264"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a796f27fae8b7493b0cfa2cc06f037264">&#9670;&#160;</a></span>rise()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">def fakes.FakeArm.rise </td>
+          <td>(</td>
+          <td class="paramtype">&#160;</td>
+          <td class="paramname"><em>self</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">&#160;</td>
+          <td class="paramname"><em>distance_m</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">&#160;</td>
+          <td class="paramname"><em>speed_mm_s</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
         </tr>
       </table>
 </div><div class="memdoc">

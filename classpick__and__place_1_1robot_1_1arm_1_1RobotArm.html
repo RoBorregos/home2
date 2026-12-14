@@ -185,8 +185,10 @@ Public Member Functions</h2></td></tr>
 <tr class="separator:a6f2b2793e53d0116812628da08a82b2e"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ad010bcb57d958956e4ec956fd29348e3"><td class="memItemLeft" align="right" valign="top">def&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classpick__and__place_1_1robot_1_1arm_1_1RobotArm.html#ad010bcb57d958956e4ec956fd29348e3">cartesian_velocity_mode</a> (self, str label, on_mode1=None)</td></tr>
 <tr class="separator:ad010bcb57d958956e4ec956fd29348e3"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:ac11254b1d7f53ae374359db1b841a335"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classpick__and__place_1_1robot_1_1arm_1_1ContactResult.html">ContactResult</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classpick__and__place_1_1robot_1_1arm_1_1RobotArm.html#ac11254b1d7f53ae374359db1b841a335">force_guarded_descent</a> (self, <a class="el" href="classpick__and__place_1_1pipelines_1_1profiles_1_1ForceGuardProfile.html">ForceGuardProfile</a> guard)</td></tr>
-<tr class="separator:ac11254b1d7f53ae374359db1b841a335"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a1626dd4c662d191b15b007275125b05a"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classpick__and__place_1_1robot_1_1arm_1_1ContactResult.html">ContactResult</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classpick__and__place_1_1robot_1_1arm_1_1RobotArm.html#a1626dd4c662d191b15b007275125b05a">force_guarded_descent</a> (self, <a class="el" href="classpick__and__place_1_1pipelines_1_1profiles_1_1ForceGuardProfile.html">ForceGuardProfile</a> guard, Optional[Callable[[float], None]] on_contact=None)</td></tr>
+<tr class="separator:a1626dd4c662d191b15b007275125b05a"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:afff4ccd3b37a06feb99119a01df3720f"><td class="memItemLeft" align="right" valign="top">None&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classpick__and__place_1_1robot_1_1arm_1_1RobotArm.html#afff4ccd3b37a06feb99119a01df3720f">rise</a> (self, float distance_m, float speed_mm_s)</td></tr>
+<tr class="separator:afff4ccd3b37a06feb99119a01df3720f"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ab383a8ef301148d25fcbd0998b5a09d4"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classpick__and__place_1_1robot_1_1arm_1_1RobotArm.html#ab383a8ef301148d25fcbd0998b5a09d4">fixed_distance_descent</a> (self, float distance_m, float speed_mm_s, bool descend=True)</td></tr>
 <tr class="separator:ab383a8ef301148d25fcbd0998b5a09d4"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a959eac368e80d79a1b05054e78073131"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classpick__and__place_1_1robot_1_1arm_1_1RobotArm.html#a959eac368e80d79a1b05054e78073131">cartesian_approach</a> (self, direction, float distance_m, float speed_mm_s, bool close_on_reach=False)</td></tr>
@@ -1341,8 +1343,8 @@ from would otherwise veto every candidate.
 <pre class="fragment">Move a fixed Z distance, a vertical cartesian_approach.</pre> 
 </div>
 </div>
-<a id="ac11254b1d7f53ae374359db1b841a335" name="ac11254b1d7f53ae374359db1b841a335"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#ac11254b1d7f53ae374359db1b841a335">&#9670;&#160;</a></span>force_guarded_descent()</h2>
+<a id="a1626dd4c662d191b15b007275125b05a" name="a1626dd4c662d191b15b007275125b05a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a1626dd4c662d191b15b007275125b05a">&#9670;&#160;</a></span>force_guarded_descent()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -1357,7 +1359,13 @@ from would otherwise veto every candidate.
           <td class="paramkey"></td>
           <td></td>
           <td class="paramtype"><a class="el" href="classpick__and__place_1_1pipelines_1_1profiles_1_1ForceGuardProfile.html">ForceGuardProfile</a>&#160;</td>
-          <td class="paramname"><em>guard</em>&#160;</td>
+          <td class="paramname"><em>guard</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">Optional[Callable[[float], None]] &#160;</td>
+          <td class="paramname"><em>on_contact</em> = <code>None</code>&#160;</td>
         </tr>
         <tr>
           <td></td>
@@ -1367,6 +1375,8 @@ from would otherwise veto every candidate.
       </table>
 </div><div class="memdoc">
 <pre class="fragment">Descend in -Z until joint effort reports contact.
+
+``on_contact(descended_m)`` runs at contact, still in velocity mode.
 
 Contact is detected from a sudden effort *jump* against a trailing
 reference rather than an absolute threshold: effort drifts several N
@@ -2026,6 +2036,40 @@ the back; seeding IK with the current state keeps the motion short.
       </table>
 </div><div class="memdoc">
 <pre class="fragment">Drop the shelf boxes (they are in base_link and must not leave with the robot).</pre> 
+</div>
+</div>
+<a id="afff4ccd3b37a06feb99119a01df3720f" name="afff4ccd3b37a06feb99119a01df3720f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#afff4ccd3b37a06feb99119a01df3720f">&#9670;&#160;</a></span>rise()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"> None pick_and_place.robot.arm.RobotArm.rise </td>
+          <td>(</td>
+          <td class="paramtype">&#160;</td>
+          <td class="paramname"><em>self</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float&#160;</td>
+          <td class="paramname"><em>distance_m</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float&#160;</td>
+          <td class="paramname"><em>speed_mm_s</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<pre class="fragment">Rise straight up and hold. Only valid inside ``cartesian_velocity_mode``.</pre> 
 </div>
 </div>
 <a id="a268c34a915ccdf0f769c136cf8d85022" name="a268c34a915ccdf0f769c136cf8d85022"></a>

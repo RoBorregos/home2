@@ -108,6 +108,8 @@ Classes</h2></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top">class &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classpick__and__place_1_1pipelines_1_1strategies_1_1ForceGuardedDescentPick.html">ForceGuardedDescentPick</a></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:"><td class="memItemLeft" align="right" valign="top">class &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classpick__and__place_1_1pipelines_1_1strategies_1_1ForceGuardedRimPick.html">ForceGuardedRimPick</a></td></tr>
+<tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top">class &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classpick__and__place_1_1pipelines_1_1strategies_1_1GraspCandidate.html">GraspCandidate</a></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top">class &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classpick__and__place_1_1pipelines_1_1strategies_1_1PickOutcome.html">PickOutcome</a></td></tr>
@@ -128,7 +130,7 @@ Variables</h2></td></tr>
 <a name="details" id="details"></a><h2 class="groupheader">Detailed Description</h2>
 <div class="textblock"><pre class="fragment">Pick motion strategies: how the arm actually closes on an object.
 
-Four algorithms cover every object the robot picks. Which one runs is decided
+Five algorithms cover every object the robot picks. Which one runs is decided
 by ``resolve_pick_strategy(object_name)`` and looked up in ``STRATEGIES`` at the
 bottom of this file; the numbers each one uses come from
 ``config/pick_profiles.yaml``.
@@ -170,7 +172,7 @@ at launch rather than on the first pick of that type.
 <b>Initial value:</b><div class="fragment"><div class="line"><span class="lineno">    1</span>=  {</div>
 <div class="line"><span class="lineno">    2</span>    PICK_STRATEGY_FLAT: ForceGuardedDescentPick,</div>
 <div class="line"><span class="lineno">    3</span>    PICK_STRATEGY_RIM: FixedDistanceDescentPick,</div>
-<div class="line"><span class="lineno">    4</span>    PICK_STRATEGY_BOWL: FixedDistanceDescentPick,</div>
+<div class="line"><span class="lineno">    4</span>    PICK_STRATEGY_BOWL: ForceGuardedRimPick,</div>
 <div class="line"><span class="lineno">    5</span>    PICK_STRATEGY_PEAK: FixedDistanceDescentPick,</div>
 <div class="line"><span class="lineno">    6</span>    PICK_STRATEGY_GEOMETRIC: CartesianApproachPick,</div>
 <div class="line"><span class="lineno">    7</span>    PICK_STRATEGY_SHELF: CartesianApproachPick,</div>

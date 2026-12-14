@@ -153,14 +153,16 @@ Functions</h2></td></tr>
 <tr class="separator:aae8ec324d33e3f737d0c98985ff14593"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a68a5302387544ae28d891c6d697e2f4c"><td class="memItemLeft" align="right" valign="top">Iterator[<a class="el" href="classpick__and__place_1_1pipelines_1_1strategies_1_1GraspCandidate.html">GraspCandidate</a>]&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacepick__and__place_1_1pipelines_1_1pick.html#a68a5302387544ae28d891c6d697e2f4c">_candidates</a> (arm, profile, <a class="el" href="classpick__and__place_1_1pipelines_1_1pick_1_1GraspSet.html">GraspSet</a> grasp_set)</td></tr>
 <tr class="separator:a68a5302387544ae28d891c6d697e2f4c"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a5bb80e8281694b7084a624ab2eb71c30"><td class="memItemLeft" align="right" valign="top">PointStamped&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacepick__and__place_1_1pipelines_1_1pick.html#a5bb80e8281694b7084a624ab2eb71c30">_point_of</a> (PoseStamped pose)</td></tr>
+<tr class="separator:a5bb80e8281694b7084a624ab2eb71c30"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a122a3dd99baa5b55f1689da2c912a81c"><td class="memItemLeft" align="right" valign="top">Tuple[float, float]&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacepick__and__place_1_1pipelines_1_1pick.html#a122a3dd99baa5b55f1689da2c912a81c">_fitted_heights</a> (fitted, grasp_pose)</td></tr>
 <tr class="separator:a122a3dd99baa5b55f1689da2c912a81c"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:aa12e73b9ddcca97f093178bb59a8c2c5"><td class="memItemLeft" align="right" valign="top">float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacepick__and__place_1_1pipelines_1_1pick.html#aa12e73b9ddcca97f093178bb59a8c2c5">_top_down_pick_height</a> (float object_height)</td></tr>
 <tr class="separator:aa12e73b9ddcca97f093178bb59a8c2c5"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:af50020fd0eb7c238cc9dadd59e8adb0f"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacepick__and__place_1_1pipelines_1_1pick.html#af50020fd0eb7c238cc9dadd59e8adb0f">_shelf_exit</a> (arm, shelf)</td></tr>
 <tr class="separator:af50020fd0eb7c238cc9dadd59e8adb0f"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:ad0041fe5ab581ccb2bdacbfbb96f8d8b"><td class="memItemLeft" align="right" valign="top">None&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacepick__and__place_1_1pipelines_1_1pick.html#ad0041fe5ab581ccb2bdacbfbb96f8d8b">_return_to_carry_pose</a> (arm, str strategy_key)</td></tr>
-<tr class="separator:ad0041fe5ab581ccb2bdacbfbb96f8d8b"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:ae051af4f2b4ebaa23fab1fdcae17a4c0"><td class="memItemLeft" align="right" valign="top">None&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacepick__and__place_1_1pipelines_1_1pick.html#ae051af4f2b4ebaa23fab1fdcae17a4c0">_return_to_carry_pose</a> (arm, str strategy_key, float velocity=0.0)</td></tr>
+<tr class="separator:ae051af4f2b4ebaa23fab1fdcae17a4c0"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="var-members" name="var-members"></a>
 Variables</h2></td></tr>
@@ -812,6 +814,32 @@ object, which makes MoveIt reject every near-table path.
 
 </div>
 </div>
+<a id="a5bb80e8281694b7084a624ab2eb71c30" name="a5bb80e8281694b7084a624ab2eb71c30"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a5bb80e8281694b7084a624ab2eb71c30">&#9670;&#160;</a></span>_point_of()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"> PointStamped pick_and_place.pipelines.pick._point_of </td>
+          <td>(</td>
+          <td class="paramtype">PoseStamped&#160;</td>
+          <td class="paramname"><em>pose</em></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">protected</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="a07f5a5b89c83a979953b9190634a822a" name="a07f5a5b89c83a979953b9190634a822a"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a07f5a5b89c83a979953b9190634a822a">&#9670;&#160;</a></span>_prefer_frontal()</h2>
 
@@ -860,8 +888,8 @@ object, which makes MoveIt reject every near-table path.
 <pre class="fragment">Shelf picks want a frontal grasp; top-down hits the compartment ceiling.</pre> 
 </div>
 </div>
-<a id="ad0041fe5ab581ccb2bdacbfbb96f8d8b" name="ad0041fe5ab581ccb2bdacbfbb96f8d8b"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#ad0041fe5ab581ccb2bdacbfbb96f8d8b">&#9670;&#160;</a></span>_return_to_carry_pose()</h2>
+<a id="ae051af4f2b4ebaa23fab1fdcae17a4c0" name="ae051af4f2b4ebaa23fab1fdcae17a4c0"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ae051af4f2b4ebaa23fab1fdcae17a4c0">&#9670;&#160;</a></span>_return_to_carry_pose()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -879,7 +907,13 @@ object, which makes MoveIt reject every near-table path.
           <td class="paramkey"></td>
           <td></td>
           <td class="paramtype">str&#160;</td>
-          <td class="paramname"><em>strategy_key</em>&#160;</td>
+          <td class="paramname"><em>strategy_key</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float &#160;</td>
+          <td class="paramname"><em>velocity</em> = <code>0.0</code>&#160;</td>
         </tr>
         <tr>
           <td></td>
