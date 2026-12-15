@@ -127,13 +127,14 @@ must therefore never start two `image_orienter` instances — the per-task launc
 | `yolo_generic` | `yolo26n.pt` | `yolo` | 0.5 |
 | `zero_shot` | `yoloe-11l-seg.pt` | `yolo_e` | 0.25 |
 | `embedding_box_proposer` | `yoloe-11l-seg-pf.pt` | `yolo_e` | 0.25 |
-| `utensil_parts` | `utensil_parts.pt` (handle/head segmentation, used by `ObjectAxis`) | `utensil_parts` | 0.25 |
+| `utensil_parts` | `utensil_parts.pt` | `utensil_parts` | 0.25 |
 | `embedding_gallery` | DINOv2 ViT-B/14 + `gallery/` | `embedding` | per-object similarity floor |
 
 `ObjectDetect2D` loads the models listed under `models:` in `config/parameters.yaml`
 (currently `yolo_finetuned`). `embedding_gallery` runs in its own node, `GalleryDetect2D`.
 `embedding_box_proposer` is not a detector on its own: `embedding_gallery` calls it to get
-class-agnostic boxes.
+class-agnostic boxes. `utensil_parts` isn't either: the `ObjectAxis` service runs it inside a
+box that `ObjectDetect2D` already found.
 
 Adding a model with the same architecture is a two-step change: drop the `.pt` beside
 `registry.py` and add one dict entry. A model with conflicting dependencies, or one needing
@@ -236,6 +237,19 @@ cd /workspace/src/vision/packages/object_detector_2d/scripts/embedding_gallery
 
 Options, accuracy and troubleshooting: [`embedding_gallery/README.md`](packages/object_detector_2d/scripts/embedding_gallery/README.md).
 The benchmark behind the defaults: [`benchmarks/embedding_gallery/`](benchmarks/embedding_gallery/README.md).
+
+#### Utensil grasp point (`utensil_parts`)
+
+A YOLO26n-seg trained to separate the `handle` and `head` of a utensil. `/vision/object_axis`
+crops around the best detection of `label`, runs the model and returns the middle of the handle
+(`grasp`) and both ends (`handle_end`, `head_end`), in pixels of `/vision/camera/image_oriented`.
+
+`success` is false when the label isn't in the latest image or one of the parts isn't found, so
+callers should retry. It works for spoons and forks, but isn't reliable for knives.
+
+The weights are custom: copy `utensil_parts.pt` to `docker/vision/trt_cache/`. The first start
+builds the TensorRT engine, which takes about 10 minutes on the Orin. After retraining, delete
+`utensil_parts.engine` too.
 
 ### `vision_general`
 
