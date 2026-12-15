@@ -49,6 +49,7 @@ home2/
 │   │       │   ├── registry.py            # MODEL_CONFIGS catalog + singleton loader
 │   │       │   ├── yolo.py                # @register("yolo") — v8/v11/v26
 │   │       │   ├── yolo_e.py              # @register("yolo_e") — YOLOE zero-shot
+│   │       │   ├── utensil_parts.py       # @register("utensil_parts") — utensil handle/head masks
 │   │       │   ├── embedding.py           # @register("embedding") — few-shot object gallery
 │   │       │   └── robocup2026_translation.json     # Raw label -> published label
 │   │       └── embedding_gallery/         # Few-shot object gallery tooling (see its README)
@@ -126,6 +127,7 @@ must therefore never start two `image_orienter` instances — the per-task launc
 | `yolo_generic` | `yolo26n.pt` | `yolo` | 0.5 |
 | `zero_shot` | `yoloe-11l-seg.pt` | `yolo_e` | 0.25 |
 | `embedding_box_proposer` | `yoloe-11l-seg-pf.pt` | `yolo_e` | 0.25 |
+| `utensil_parts` | `utensil_parts.pt` (handle/head segmentation, used by `ObjectAxis`) | `utensil_parts` | 0.25 |
 | `embedding_gallery` | DINOv2 ViT-B/14 + `gallery/` | `embedding` | per-object similarity floor |
 
 `ObjectDetect2D` loads the models listed under `models:` in `config/parameters.yaml`
@@ -204,7 +206,7 @@ handles projection and visualization. `vision_general` has the same pattern in
 
 | Node | Purpose | Key interfaces |
 | --- | --- | --- |
-| `ObjectDetect2D` | Runs the models listed under `models:` in `config/parameters.yaml` continuously and IoU-dedupes across them | pubs `/vision/detections`, `/vision/detections_3d`, `/vision/detections_image`; srvs `DetectionHandler`, `YoloDetect`, `SetTrashCategory`, `DetectPose`@`/vision/pose/detect` (the shared yolo11m-pose) |
+| `ObjectDetect2D` | Runs the models listed under `models:` in `config/parameters.yaml` continuously and IoU-dedupes across them | pubs `/vision/detections`, `/vision/detections_3d`, `/vision/detections_image`; srvs `DetectionHandler`, `YoloDetect`, `SetTrashCategory`, `DetectPose`@`/vision/pose/detect` (the shared yolo11m-pose), `ObjectAxis`@`/vision/object_axis` (utensil grasp point and ends) |
 | `ZeroShotDetect2D` | YOLOE open-vocabulary detection for classes not in the finetuned model | pubs `/vision/zero_shot_detections*`; srv `SetDetectorClasses` |
 
 Each node has a fixed activation topic (`/vision/object_detector/active`,
@@ -389,6 +391,9 @@ ros2 service call /vision/gpsr/count_by_pose frida_interfaces/srv/CountByPose \
 # Ask the detector for the closest object
 ros2 service call /vision/detection_handler frida_interfaces/srv/DetectionHandler \
     "{label: '', labels: [], closest_object: true}"
+
+# Grasp point and ends of a spoon
+ros2 service call /vision/object_axis frida_interfaces/srv/ObjectAxis "{label: 'spoon'}"
 
 # Rotate the camera image 180 degrees
 ros2 topic pub /vision/camera/rotation std_msgs/msg/Int16 '{data: 180}' -1

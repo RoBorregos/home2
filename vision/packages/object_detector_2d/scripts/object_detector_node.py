@@ -17,6 +17,7 @@ from frida_constants.vision_constants import (
     DETECTIONS_POSES_TOPIC,
     DETECTIONS_TOPIC,
     GALLERY_DETECTIONS_TOPIC,
+    OBJECT_AXIS_SERVICE,
     POSE_DETECTION_SERVICE,
     TRASH_SERVICE_CATEGORY,
     YOLO_DETECTION_TOPIC,
@@ -26,14 +27,17 @@ from frida_interfaces.msg import (
     Detection,
     ObjectDetectionArray,
     PersonPose,
+    Point2D,
 )
 from frida_interfaces.srv import (
     DetectionHandler,
     DetectPose,
+    ObjectAxis,
     SetTrashCategory,
     YoloDetect,
 )
 from sensor_msgs.msg import Image
+from std_msgs.msg import Header
 from detectors.registry import ModelRegistry
 from detectors.utils import iou_deduplicate, iou_msg
 from utils.trt_utils import load_yolo_trt
@@ -62,6 +66,14 @@ class ObjectDetectorNode(BaseDetectorNode):
         self.yolo_service_model = ModelRegistry.get("yolo_generic")
         # Shared by all nodes via DetectPose
         self.pose_model = load_yolo_trt("yolo11m-pose.pt", task="pose")
+
+        # Optional: without its weights only ObjectAxis fails
+        try:
+            self.utensil_model = ModelRegistry.get("utensil_parts")
+        except Exception as e:
+            self.utensil_model = None
+            self.get_logger().warn(f"Utensil model not loaded: {e}")
+        self.axis_source = None  # (frame, header, detections) of the same image
 
         # Latest GalleryDetect2D output, merged into our detections while fresh
         self.gallery_max_age = self.declare_param("GALLERY_MAX_AGE", 3.5).double_value
@@ -93,6 +105,7 @@ class ObjectDetectorNode(BaseDetectorNode):
         )
         self.create_service(YoloDetect, YOLO_DETECTION_TOPIC, self.yolo_detect)
         self.create_service(DetectPose, POSE_DETECTION_SERVICE, self.detect_pose)
+        self.create_service(ObjectAxis, OBJECT_AXIS_SERVICE, self.object_axis)
 
     def box_color(self, det):
         return (0, 0, 255) if det.label_text.startswith("trash/") else (0, 255, 0)
@@ -200,6 +213,27 @@ class ObjectDetectorNode(BaseDetectorNode):
         response.success = True
         return response
 
+    def object_axis(self, request, response):
+        """Grasp point and ends of the best detection of request.label."""
+        frame, response.header, detections = self.axis_source or (None, Header(), [])
+        matches = [d for d in detections if d.label_text == request.label]
+        axis = None
+        if self.utensil_model and matches:
+            h, w = frame.shape[:2]
+            d = max(matches, key=lambda d: d.score)
+            box = (d.xmin * w, d.ymin * h, d.xmax * w, d.ymax * h)
+            axis = self.utensil_model.find_axis(frame, box)
+        if axis is not None:
+            response.grasp, response.handle_end, response.head_end = (
+                Point2D(x=float(x), y=float(y)) for x, y in axis
+            )
+        response.success = axis is not None
+        self.get_logger().info(
+            f"ObjectAxis: label='{request.label}' detected={len(matches)} "
+            f"success={response.success}"
+        )
+        return response
+
     @staticmethod
     def _pose_to_msgs(result) -> list:
         if result is None or result.boxes is None or result.keypoints is None:
@@ -223,6 +257,7 @@ class ObjectDetectorNode(BaseDetectorNode):
     # ------------------------------------------------------------------ inference
 
     def run(self, frame, depth_image, stamp):
+        source = frame
         if self.flip_image:
             frame = cv.rotate(frame, cv.ROTATE_180)
         visual = copy.deepcopy(frame)
@@ -253,6 +288,7 @@ class ObjectDetectorNode(BaseDetectorNode):
         ros_detections += self.fresh_gallery(ros_detections, stamp)
 
         self.latest_detections = ros_detections
+        self.axis_source = (source, self.run_header, ros_detections)
 
         published = []
         for det in ros_detections:
