@@ -611,6 +611,8 @@ def _run_strategy(arm, strategy, grasp_set: GraspSet):
     for candidate in _candidates(arm, profile, grasp_set):
         arm.check_abort()
         arm.set_context(f"{strategy.name} {candidate.label()}")
+        # TEMP spoon-debug: remove when #1549 is solved
+        _log_candidate(log, strategy, candidate)
         try:
             return strategy.attempt(arm, candidate)
         except PickAttemptFailed as exc:
@@ -624,6 +626,19 @@ def _run_strategy(arm, strategy, grasp_set: GraspSet):
         f"{grasp_set.source} failed: " + "; ".join(failures)
     )
     return None
+
+
+# TEMP spoon-debug: remove when #1549 is solved
+def _log_candidate(log, strategy, candidate: GraspCandidate) -> None:
+    p, o = candidate.pose.pose.position, candidate.pose.pose.orientation
+    roll, pitch, yaw = R.from_quat([o.x, o.y, o.z, o.w]).as_euler("xyz", degrees=True)
+    log.info(
+        f"[{strategy.name} {candidate.label()}] TEMP grasp "
+        f"frame={candidate.pose.header.frame_id} xyz=({p.x:.3f}, {p.y:.3f}, {p.z:.3f}) "
+        f"dist_xy={np.hypot(p.x, p.y):.3f} rpy=({roll:.0f}, {pitch:.0f}, {yaw:.0f}) deg "
+        f"pre_grasp_z={p.z + strategy.profile.pre_grasp_height:.3f} "
+        f"surface_z={candidate.surface_z}"
+    )
 
 
 def _candidates(arm, profile, grasp_set: GraspSet) -> Iterator[GraspCandidate]:

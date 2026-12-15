@@ -106,7 +106,7 @@ def move_to_pregrasp_nearest_ik(
             # Pass the named-joint dict
             joints = {n: float(sol[n]) for n in arm_names}
             _info("[PreGrasp] Moving via nearest-IK joint goal")
-            return bool(
+            moved = bool(
                 move_joint_positions(
                     move_joints_action_client,
                     joint_positions={"joints": joints, "degrees": False},
@@ -115,7 +115,17 @@ def move_to_pregrasp_nearest_ik(
                     wait=True,
                 )
             )
+            if not moved:  # TEMP spoon-debug: remove when #1549 is solved
+                _warn("[PreGrasp] TEMP IK solved but the joint move failed")
+            return moved
 
+    # TEMP spoon-debug: remove when #1549 is solved
+    _warn(
+        "[PreGrasp] TEMP IK error code="
+        f"{None if ik_resp is None else ik_resp.error_code.val} for "
+        f"xyz=({pose_stamped.pose.position.x:.3f}, {pose_stamped.pose.position.y:.3f}, "
+        f"{pose_stamped.pose.position.z:.3f}) frame={pose_stamped.header.frame_id}"
+    )
     _warn("[PreGrasp] Nearest-IK unavailable, falling back to pose goal")
     if fallback_move_to_pose is None:
         return False
