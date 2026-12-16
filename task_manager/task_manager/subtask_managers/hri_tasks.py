@@ -118,8 +118,8 @@ def confirm_query(interpreted_text, target_info):
     return f"Did you say {target_info}? Yes or no?"
 
 
-# What the mic hears back from our own "3, 2, 1"; must not count as the user speaking.
 DUCKED_VOLUME = 1 / 3  # countdown volume once the user is talking
+# What the mic hears back from our own "3, 2, 1"; must not count as the user speaking.
 COUNTDOWN_WORDS = {"one", "two", "three", "four", "five", "1", "2", "3", "4", "5"}
 
 
