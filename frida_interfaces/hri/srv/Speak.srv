@@ -1,4 +1,5 @@
 string text
 float64 speed
+float64 volume 1.0
 ---
 bool success

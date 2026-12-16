@@ -15,6 +15,7 @@ from typing import List, Union
 import rclpy
 from ament_index_python.packages import get_package_share_directory
 from frida_constants.hri_constants import (
+    VOICE_ACTIVITY_TOPIC,
     ADD_ENTRY_SERVICE,
     ANSWER_PUBLISHER,
     COMMAND_INTERPRETER_SERVICE,
@@ -118,6 +119,7 @@ def confirm_query(interpreted_text, target_info):
 
 
 # What the mic hears back from our own "3, 2, 1"; must not count as the user speaking.
+DUCKED_VOLUME = 1 / 3  # countdown volume once the user is talking
 COUNTDOWN_WORDS = {"one", "two", "three", "four", "five", "1", "2", "3", "4", "5"}
 
 
@@ -233,6 +235,9 @@ class HRITasks:
         self.keyword_client = self.node.create_subscription(
             String, KEYWORD_TOPIC, self._get_keyword, 10
         )
+        self._speak_future = None
+        self._voice_heard = False
+        self.node.create_subscription(Bool, VOICE_ACTIVITY_TOPIC, self._on_voice_activity, 10)
         self.ei_detection_sub = self.node.create_subscription(
             String, EI_DETECTION_TOPIC, self._get_door_event, 10
         )
@@ -348,13 +353,14 @@ class HRITasks:
 
     @mockable(return_value=Status.EXECUTION_SUCCESS)
     @service_check("speak_service", Status.SERVICE_CHECK, TIMEOUT)
-    def say(self, text: str, wait: bool = True, speed: float = 1.15) -> Status:
+    def say(self, text: str, wait: bool = True, speed: float = 1.15, volume: float = 1.0) -> Status:
         """Method to publish directly text to the speech node"""
         Logger.info(self.node, f"Sending to saying service: {text}")
         self.set_light_state(AudioStates.SAYING)
 
-        request = Speak.Request(text=text, speed=float(speed))
+        request = Speak.Request(text=text, speed=float(speed), volume=float(volume))
         future = self.speak_service.call_async(request)
+        self._speak_future = future
 
         if wait:
             rclpy.spin_until_future_complete(self.node, future)
@@ -831,7 +837,11 @@ class HRITasks:
         accepted = self.hear_streaming(
             timeout=60.0, silence_time=60.0, play_chime=False, hotwords=hotwords
         )
-        self.say(f"{intent} Interrupt me once if that is wrong. I am listening while I count.")
+        announcement = f"{intent} Interrupt me once if that is wrong. I am listening while I count."
+        self.say(announcement)
+        # The STT lags, so our own announcement shows up in the transcription during the count
+        own_words = set(format_transcription(announcement))
+        self._voice_heard = False
 
         # Each number is spoken and shown on its tick (log + display overlay); the timer fires
         # while interpret_keyword spins the node.
@@ -841,7 +851,8 @@ class HRITasks:
             n = next(ticks, None)
             if n is not None:
                 Logger.info(self.node, f"Countdown: {n}")
-                self.say(str(n), wait=False)
+                self._voice_heard = self._voice_heard or bool(set(self._heard_words()) - own_words)
+                self.say(str(n), wait=False, volume=DUCKED_VOLUME if self._voice_heard else 1.0)
                 self.display_keyword_publisher.publish(
                     String(data=json.dumps({"keyword": str(n), "source": "countdown"}))
                 )
@@ -858,6 +869,11 @@ class HRITasks:
         )
         self.node.destroy_timer(timer)
         return s != Status.EXECUTION_SUCCESS
+
+    def _on_voice_activity(self, msg: Bool):
+        # Voice that starts while FRIDA is speaking is most likely FRIDA itself
+        if msg.data and (self._speak_future is None or self._speak_future.done()):
+            self._voice_heard = True
 
     def _interpret_confirmation(
         self,

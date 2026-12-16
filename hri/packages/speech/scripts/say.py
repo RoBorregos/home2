@@ -46,6 +46,7 @@ class Say(Node):
         self._load_cache()
 
         self.connected = False
+        self.volume = 1.0
         self.declare_parameter("speaking_topic", "/saying")
         self.declare_parameter("text_spoken", "/speech/text_spoken")
 
@@ -182,6 +183,7 @@ class Say(Node):
                 msg = String()
                 msg.data = req.text
                 self.text_publisher_.publish(msg)
+                self.volume = req.volume
                 self.say(req.text, req.speed)
                 res.success = True
             else:
@@ -261,6 +263,8 @@ class Say(Node):
         while mixer.music.get_busy():
             pass
         mixer.music.load(file_path)
+        # Uncached text is played by the TTS server, always at full volume
+        mixer.music.set_volume(self.volume)
         mixer.music.play()
         # Wait for audio to finish playing before returning
         try:
