@@ -828,7 +828,7 @@ class HRITasks:
         accepted = self.hear_streaming(
             timeout=60.0, silence_time=60.0, play_chime=False, hotwords=hotwords
         )
-        self.say(f"{intent} Interrupt me if that is wrong.")
+        self.say(f"{intent} Interrupt me during the beeps if that is wrong.")
 
         # Each number is a tick sound (not speech, so the STT only has the user to hear) and is
         # shown on screen (log + display overlay); the timer fires
