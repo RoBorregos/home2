@@ -831,7 +831,7 @@ class HRITasks:
         accepted = self.hear_streaming(
             timeout=60.0, silence_time=60.0, play_chime=False, hotwords=hotwords
         )
-        self.say(f"{intent} Interrupt me if that is wrong.")
+        self.say(f"{intent} Interrupt me once if that is wrong. I am listening while I count.")
 
         # Each number is spoken and shown on its tick (log + display overlay); the timer fires
         # while interpret_keyword spins the node.
