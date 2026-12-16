@@ -120,7 +120,7 @@ def confirm_query(interpreted_text, target_info):
 
 DUCKED_VOLUME = 1 / 3  # countdown volume once the user seems to be interrupting
 # How alike a word must be to an interrupt keyword to lower the countdown (0-1, higher = stricter)
-DUCK_SIMILARITY = 0.6
+DUCK_SIMILARITY = 0.3
 # What the mic hears back from our own "3, 2, 1"; must not count as the user speaking.
 COUNTDOWN_WORDS = {"one", "two", "three", "four", "five", "1", "2", "3", "4", "5"}
 
