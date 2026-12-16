@@ -4,7 +4,6 @@
 HRI Subtask manager
 """
 
-import difflib
 import json
 import os
 import re
@@ -116,22 +115,6 @@ InterpreterAvailableCommands = Union[
 
 def confirm_query(interpreted_text, target_info):
     return f"Did you say {target_info}? Yes or no?"
-
-
-DUCKED_VOLUME = 1 / 3  # countdown volume once the user seems to be interrupting
-# How alike a word must be to an interrupt keyword to lower the countdown (0-1, higher = stricter)
-DUCK_SIMILARITY = 0.3
-# What the mic hears back from our own "3, 2, 1"; must not count as the user speaking.
-COUNTDOWN_WORDS = {"one", "two", "three", "four", "five", "1", "2", "3", "4", "5"}
-
-
-def sounds_like(words, keywords) -> bool:
-    """Whether any word is close to a keyword, e.g. "top" for "stop"."""
-    return any(
-        difflib.SequenceMatcher(None, word, keyword).ratio() >= DUCK_SIMILARITY
-        for word in words
-        for keyword in keywords
-    )
 
 
 def contains_any(text: List[str], keywords: List[str]) -> bool:
@@ -267,6 +250,7 @@ class HRITasks:
             CommandInterpreter, COMMAND_INTERPRETER_SERVICE
         )
         self.audio_state_publisher = self.node.create_publisher(String, "AudioState", 10)
+        self.countdown_tick_publisher = self.node.create_publisher(Empty, "/countdown_tick", 10)
         self.respeaker_light_publisher = self.node.create_publisher(
             String, RESPEAKER_LIGHT_TOPIC, 10
         )
@@ -361,12 +345,12 @@ class HRITasks:
 
     @mockable(return_value=Status.EXECUTION_SUCCESS)
     @service_check("speak_service", Status.SERVICE_CHECK, TIMEOUT)
-    def say(self, text: str, wait: bool = True, speed: float = 1.15, volume: float = 1.0) -> Status:
+    def say(self, text: str, wait: bool = True, speed: float = 1.15) -> Status:
         """Method to publish directly text to the speech node"""
         Logger.info(self.node, f"Sending to saying service: {text}")
         self.set_light_state(AudioStates.SAYING)
 
-        request = Speak.Request(text=text, speed=float(speed), volume=float(volume))
+        request = Speak.Request(text=text, speed=float(speed))
         future = self.speak_service.call_async(request)
 
         if wait:
@@ -829,7 +813,7 @@ class HRITasks:
         interrupt_keywords: tuple = ("stop", "no"),
         tick_seconds: float = 1.5,
     ) -> bool:
-        """Say what will happen, count down aloud and listen for an interrupt.
+        """Say what will happen, count down with ticks and listen for an interrupt.
 
         Alternative to `confirm`: proceeds by default, so the countdown is what tells the
         user they must speak up now.
@@ -844,25 +828,18 @@ class HRITasks:
         accepted = self.hear_streaming(
             timeout=60.0, silence_time=60.0, play_chime=False, hotwords=hotwords
         )
-        announcement = f"{intent} Interrupt me once if that is wrong. I am listening while I count."
-        self.say(announcement)
-        # The STT lags, so our own announcement shows up in the transcription during the count
-        own_words = set(format_transcription(announcement))
-        ducked = False
+        self.say(f"{intent} Interrupt me if that is wrong.")
 
-        # Each number is spoken and shown on its tick (log + display overlay); the timer fires
+        # Each number is a tick sound (not speech, so the STT only has the user to hear) and is
+        # shown on screen (log + display overlay); the timer fires
         # while interpret_keyword spins the node.
         ticks = iter(range(seconds, 0, -1))
 
         def tick():
-            nonlocal ducked
             n = next(ticks, None)
             if n is not None:
                 Logger.info(self.node, f"Countdown: {n}")
-                ducked = ducked or sounds_like(
-                    set(self._heard_words()) - own_words, interrupt_keywords
-                )
-                self.say(str(n), wait=False, volume=DUCKED_VOLUME if ducked else 1.0)
+                self.countdown_tick_publisher.publish(Empty())
                 self.display_keyword_publisher.publish(
                     String(data=json.dumps({"keyword": str(n), "source": "countdown"}))
                 )
@@ -1162,11 +1139,11 @@ class HRITasks:
         return Status.TIMEOUT, None
 
     def _heard_words(self) -> List[str]:
-        """Words of the live transcription, minus STT hotword echo and our own countdown."""
+        """Words of the live transcription, minus STT hotword echo."""
         text = self.current_transcription.strip()
         if not text or text == self.last_hotwords.strip():
             return []
-        return [w for w in format_transcription(text) if w and w not in COUNTDOWN_WORDS]
+        return [w for w in format_transcription(text) if w]
 
     @mockable(
         _mock_callback=lambda self, keywords, *args, **kwargs: (
