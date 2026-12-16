@@ -54,8 +54,9 @@ var searchData=
   ['test_5fstart_5fbutton_51',['test_start_button',['../namespacetest__start__button.html',1,'']]],
   ['test_5fvision_5fmanager_52',['test_vision_manager',['../namespacetest__vision__manager.html',1,'']]],
   ['tf_5futils_53',['tf_utils',['../namespacetf__utils.html',1,'']]],
-  ['timeouts_54',['timeouts',['../namespacetask__manager_1_1gpsr_1_1timeouts.html',1,'task_manager::gpsr']]],
-  ['tracker_5fnode_55',['tracker_node',['../namespacetracker__node.html',1,'']]],
-  ['utils_56',['utils',['../namespacetask__manager_1_1utils.html',1,'task_manager']]],
-  ['vision_5ftasks_57',['vision_tasks',['../namespacetask__manager_1_1subtask__managers_1_1vision__tasks.html',1,'task_manager::subtask_managers']]]
+  ['time_5fbudget_54',['time_budget',['../namespacetask__manager_1_1utils_1_1time__budget.html',1,'task_manager::utils']]],
+  ['timeouts_55',['timeouts',['../namespacetask__manager_1_1gpsr_1_1timeouts.html',1,'task_manager::gpsr']]],
+  ['tracker_5fnode_56',['tracker_node',['../namespacetracker__node.html',1,'']]],
+  ['utils_57',['utils',['../namespacetask__manager_1_1utils.html',1,'task_manager']]],
+  ['vision_5ftasks_58',['vision_tasks',['../namespacetask__manager_1_1subtask__managers_1_1vision__tasks.html',1,'task_manager::subtask_managers']]]
 ];

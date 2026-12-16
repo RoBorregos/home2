@@ -154,6 +154,14 @@ Public Attributes</h2></td></tr>
 <tr class="separator:ae1827aa532653190b4421650c8870855"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a923e80628e78c4a3812c0ee76b855231"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classhric__task__manager_1_1HRIC__TM.html#a923e80628e78c4a3812c0ee76b855231">should_follow_person</a></td></tr>
 <tr class="separator:a923e80628e78c4a3812c0ee76b855231"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a53b29e820f423b247a5eeec8f67ee462"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classhric__task__manager_1_1HRIC__TM.html#a53b29e820f423b247a5eeec8f67ee462">chain</a></td></tr>
+<tr class="separator:a53b29e820f423b247a5eeec8f67ee462"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a6e0207ee36122ea94f6b20aab65c0daf"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classhric__task__manager_1_1HRIC__TM.html#a6e0207ee36122ea94f6b20aab65c0daf">skip_to</a></td></tr>
+<tr class="separator:a6e0207ee36122ea94f6b20aab65c0daf"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:adc25e3e400ea645ef2ba6da3153bff98"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classhric__task__manager_1_1HRIC__TM.html#adc25e3e400ea645ef2ba6da3153bff98">time_limit</a></td></tr>
+<tr class="separator:adc25e3e400ea645ef2ba6da3153bff98"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:aa28fc8e7e84f345d0c7c2cc368a881d7"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classhric__task__manager_1_1HRIC__TM.html#aa28fc8e7e84f345d0c7c2cc368a881d7">budget</a></td></tr>
+<tr class="separator:aa28fc8e7e84f345d0c7c2cc368a881d7"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:afb268591f8e96ea37648d5616a21e322"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classhric__task__manager_1_1HRIC__TM.html#afb268591f8e96ea37648d5616a21e322">current_state</a></td></tr>
 <tr class="separator:afb268591f8e96ea37648d5616a21e322"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table><table class="memberdecls">
@@ -163,6 +171,8 @@ Protected Member Functions</h2></td></tr>
 <tr class="separator:a5787e863706372c66177382f6848fa96"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ae49108ac1919785d80eb4152caba7c38"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classhric__task__manager_1_1HRIC__TM.html#ae49108ac1919785d80eb4152caba7c38">_move_arm_cleared</a> (self, str named_position)</td></tr>
 <tr class="separator:ae49108ac1919785d80eb4152caba7c38"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a2eb9ec79413b5f423486940b0bb1251e"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classhric__task__manager_1_1HRIC__TM.html#a2eb9ec79413b5f423486940b0bb1251e">_can_spend</a> (self, float cost=1.0, <a class="el" href="classtask__manager_1_1utils_1_1time__budget_1_1Priority.html">Priority</a> priority=<a class="el" href="classtask__manager_1_1utils_1_1time__budget_1_1Priority.html#abd1d1e4a4263ad4fc607e1afb8994056">Priority.HIGH</a>)</td></tr>
+<tr class="separator:a2eb9ec79413b5f423486940b0bb1251e"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table>
 <a name="details" id="details"></a><h2 class="groupheader">Detailed Description</h2>
 <div class="textblock"><pre class="fragment">Human Robot Interaction Challenge Task Manager</pre> </div><h2 class="groupheader">Constructor &amp; Destructor Documentation</h2>
@@ -185,6 +195,48 @@ Protected Member Functions</h2></td></tr>
 </div>
 </div>
 <h2 class="groupheader">Member Function Documentation</h2>
+<a id="a2eb9ec79413b5f423486940b0bb1251e" name="a2eb9ec79413b5f423486940b0bb1251e"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a2eb9ec79413b5f423486940b0bb1251e">&#9670;&#160;</a></span>_can_spend()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"> bool hric_task_manager.HRIC_TM._can_spend </td>
+          <td>(</td>
+          <td class="paramtype">&#160;</td>
+          <td class="paramname"><em>self</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float &#160;</td>
+          <td class="paramname"><em>cost</em> = <code>1.0</code>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="classtask__manager_1_1utils_1_1time__budget_1_1Priority.html">Priority</a> &#160;</td>
+          <td class="paramname"><em>priority</em> = <code><a class="el" href="classtask__manager_1_1utils_1_1time__budget_1_1Priority.html#abd1d1e4a4263ad4fc607e1afb8994056">Priority.HIGH</a></code>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">protected</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<pre class="fragment">Extra work inside a step (waits, searches): go on only while the budget affords it.</pre> 
+</div>
+</div>
 <a id="ae49108ac1919785d80eb4152caba7c38" name="ae49108ac1919785d80eb4152caba7c38"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ae49108ac1919785d80eb4152caba7c38">&#9670;&#160;</a></span>_move_arm_cleared()</h2>
 
@@ -397,6 +449,20 @@ voxels of the guest or the held bag next to the gripper block the plan.</pre>
 </div>
 </div>
 <h2 class="groupheader">Member Data Documentation</h2>
+<a id="aa28fc8e7e84f345d0c7c2cc368a881d7" name="aa28fc8e7e84f345d0c7c2cc368a881d7"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa28fc8e7e84f345d0c7c2cc368a881d7">&#9670;&#160;</a></span>budget</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">hric_task_manager.HRIC_TM.budget</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="ae1827aa532653190b4421650c8870855" name="ae1827aa532653190b4421650c8870855"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ae1827aa532653190b4421650c8870855">&#9670;&#160;</a></span>carrying_bag</h2>
 
@@ -405,6 +471,20 @@ voxels of the guest or the held bag next to the gripper block the plan.</pre>
       <table class="memname">
         <tr>
           <td class="memname">hric_task_manager.HRIC_TM.carrying_bag</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a53b29e820f423b247a5eeec8f67ee462" name="a53b29e820f423b247a5eeec8f67ee462"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a53b29e820f423b247a5eeec8f67ee462">&#9670;&#160;</a></span>chain</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">hric_task_manager.HRIC_TM.chain</td>
         </tr>
       </table>
 </div><div class="memdoc">
@@ -537,6 +617,20 @@ voxels of the guest or the held bag next to the gripper block the plan.</pre>
 
 </div>
 </div>
+<a id="a6e0207ee36122ea94f6b20aab65c0daf" name="a6e0207ee36122ea94f6b20aab65c0daf"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a6e0207ee36122ea94f6b20aab65c0daf">&#9670;&#160;</a></span>skip_to</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">hric_task_manager.HRIC_TM.skip_to</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="ae72a9f32f61882565f6cb4ed32c4b262" name="ae72a9f32f61882565f6cb4ed32c4b262"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ae72a9f32f61882565f6cb4ed32c4b262">&#9670;&#160;</a></span>state_start_time</h2>
 
@@ -573,6 +667,20 @@ voxels of the guest or the held bag next to the gripper block the plan.</pre>
       <table class="memname">
         <tr>
           <td class="memname">hric_task_manager.HRIC_TM.subtask_manager</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="adc25e3e400ea645ef2ba6da3153bff98" name="adc25e3e400ea645ef2ba6da3153bff98"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#adc25e3e400ea645ef2ba6da3153bff98">&#9670;&#160;</a></span>time_limit</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">hric_task_manager.HRIC_TM.time_limit</td>
         </tr>
       </table>
 </div><div class="memdoc">

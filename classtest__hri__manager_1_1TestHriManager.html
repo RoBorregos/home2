@@ -127,6 +127,10 @@ Public Member Functions</h2></td></tr>
 <tr class="separator:a9f50023c7e1734e13e81c2030137adb2"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a4ce975ff1a04774a2660a56ac3c87fa3"><td class="memItemLeft" align="right" valign="top">def&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classtest__hri__manager_1_1TestHriManager.html#a4ce975ff1a04774a2660a56ac3c87fa3">test_extract_data_live</a> (self)</td></tr>
 <tr class="separator:a4ce975ff1a04774a2660a56ac3c87fa3"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a8db485d5a0dbeb0fc91b1c8ccdd72b64"><td class="memItemLeft" align="right" valign="top">def&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classtest__hri__manager_1_1TestHriManager.html#a8db485d5a0dbeb0fc91b1c8ccdd72b64">test_time_budget</a> (self)</td></tr>
+<tr class="separator:a8db485d5a0dbeb0fc91b1c8ccdd72b64"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:aa8444f67dab4c954a6506ebe0ade1a41"><td class="memItemLeft" align="right" valign="top">def&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classtest__hri__manager_1_1TestHriManager.html#aa8444f67dab4c954a6506ebe0ade1a41">test_hric_budget</a> (self)</td></tr>
+<tr class="separator:aa8444f67dab4c954a6506ebe0ade1a41"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a9f91a7aad049a90f4a4e2e7790849802"><td class="memItemLeft" align="right" valign="top">def&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classtest__hri__manager_1_1TestHriManager.html#a9f91a7aad049a90f4a4e2e7790849802">test_take_order</a> (self)</td></tr>
 <tr class="separator:a9f91a7aad049a90f4a4e2e7790849802"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a073f31152fdd2f070dcef4e2dfa9dc8d"><td class="memItemLeft" align="right" valign="top">def&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classtest__hri__manager_1_1TestHriManager.html#a073f31152fdd2f070dcef4e2dfa9dc8d">test_ask_and_confirm</a> (self)</td></tr>
@@ -674,6 +678,28 @@ actions) rather than restarting from the beginning.</pre>
 
 </div>
 </div>
+<a id="aa8444f67dab4c954a6506ebe0ade1a41" name="aa8444f67dab4c954a6506ebe0ade1a41"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa8444f67dab4c954a6506ebe0ade1a41">&#9670;&#160;</a></span>test_hric_budget()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">def test_hri_manager.TestHriManager.test_hric_budget </td>
+          <td>(</td>
+          <td class="paramtype">&#160;</td>
+          <td class="paramname"><em>self</em></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<pre class="fragment">Dry-run the HRIC task manager with real HRI only (vision, navigation and manipulation
+mocked, start button pre-pressed) to time the dialogs without moving the robot.
+
+Read the FINAL TIMING REPORT and the "Out of time, skipping" warnings in the log.
+</pre> 
+</div>
+</div>
 <a id="a70531ff6288c279fa8bcec2699efb8d4" name="a70531ff6288c279fa8bcec2699efb8d4"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a70531ff6288c279fa8bcec2699efb8d4">&#9670;&#160;</a></span>test_is_coherent()</h2>
 
@@ -826,6 +852,24 @@ PASS/FAIL log + CSV output.</pre>
       </table>
 </div><div class="memdoc">
 
+</div>
+</div>
+<a id="a8db485d5a0dbeb0fc91b1c8ccdd72b64" name="a8db485d5a0dbeb0fc91b1c8ccdd72b64"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a8db485d5a0dbeb0fc91b1c8ccdd72b64">&#9670;&#160;</a></span>test_time_budget()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">def test_hri_manager.TestHriManager.test_time_budget </td>
+          <td>(</td>
+          <td class="paramtype">&#160;</td>
+          <td class="paramname"><em>self</em></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<pre class="fragment">TimeBudget self-check with a fake clock.</pre> 
 </div>
 </div>
 <a id="a9f50023c7e1734e13e81c2030137adb2" name="a9f50023c7e1734e13e81c2030137adb2"></a>

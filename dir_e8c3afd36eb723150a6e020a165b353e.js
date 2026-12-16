@@ -10,5 +10,6 @@ var dir_e8c3afd36eb723150a6e020a165b353e =
     [ "shelf_pick_logic.py", "shelf__pick__logic_8py.html", "shelf__pick__logic_8py" ],
     [ "status.py", "status_8py.html", "status_8py" ],
     [ "subtask_manager.py", "subtask__manager_8py.html", "subtask__manager_8py" ],
-    [ "task.py", "task_8py.html", "task_8py" ]
+    [ "task.py", "task_8py.html", "task_8py" ],
+    [ "time_budget.py", "time__budget_8py.html", "time__budget_8py" ]
 ];

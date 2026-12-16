@@ -9,6 +9,7 @@ var namespacetest__hri__manager =
     [ "DATA_DIR", "namespacetest__hri__manager.html#a246a2a82635f931d92365e0a218576a3", null ],
     [ "EXTRACT_DATA_LIVE_ROUNDS", "namespacetest__hri__manager.html#a1ead7456077ae55a6373a1f95a910401", null ],
     [ "HOT_DRINKS", "namespacetest__hri__manager.html#ac713b6ca58e1f79405b191962bd50523", null ],
+    [ "HRIC_BUDGET_TIME_LIMIT", "namespacetest__hri__manager.html#a0c09baffbcb42b1aca6c52a7671fe8f2", null ],
     [ "InterpreterAvailableCommands", "namespacetest__hri__manager.html#a10ad79e1fb8596318d88a288b07d9741", null ],
     [ "MERGED_PLAN_SPEECH_CASES", "namespacetest__hri__manager.html#ad0c1a984ac31ae73bc99c573fbcfbe1f", null ],
     [ "MERGED_PLAN_SPEECH_COORDS", "namespacetest__hri__manager.html#a215d2c6323fb3053457a0cfcfd95bb76", null ],
@@ -32,6 +33,7 @@ var namespacetest__hri__manager =
     [ "TEST_EXTRACT_DATA_LIVE", "namespacetest__hri__manager.html#aa3f01a4a247ce7579553b12556015169", null ],
     [ "TEST_FALLBACK_RESUME", "namespacetest__hri__manager.html#ad1afdc4bd1aac351029411361b8c7f38", null ],
     [ "TEST_HOTWORDS", "namespacetest__hri__manager.html#abb23aef8530c3d557e35e713c81183be", null ],
+    [ "TEST_HRIC_BUDGET", "namespacetest__hri__manager.html#a68a293c884939d046bb83cb271888e4c", null ],
     [ "TEST_INDIVIDUAL_FUNCTIONS", "namespacetest__hri__manager.html#a914b4542d179c1bd4ffea5b5fd5917b4", null ],
     [ "TEST_IS_NEGATIVE", "namespacetest__hri__manager.html#a0badb875d731e79a361252aae7631ac1", null ],
     [ "TEST_IS_POSITIVE", "namespacetest__hri__manager.html#ad6e339590c518dbf7c365f89e90b8be8", null ],
@@ -41,5 +43,6 @@ var namespacetest__hri__manager =
     [ "TEST_OBJECT_LOCATION", "namespacetest__hri__manager.html#afab82146d21339556bbeec1207843778", null ],
     [ "TEST_STREAMING", "namespacetest__hri__manager.html#a6f21b71aab324a85f5de81194460a195", null ],
     [ "TEST_TAKE_ORDER", "namespacetest__hri__manager.html#a9e861d4b310d661b375be460581a088f", null ],
+    [ "TEST_TIME_BUDGET", "namespacetest__hri__manager.html#a8e970448cb30065f8452c54b66af0630", null ],
     [ "TEST_WORD_CONFIDENCES", "namespacetest__hri__manager.html#a7b7c0ae72e11593bfca6a7c3665c6351", null ]
 ];

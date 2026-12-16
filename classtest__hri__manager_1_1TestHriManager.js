@@ -21,6 +21,7 @@ var classtest__hri__manager_1_1TestHriManager =
     [ "test_extract_data_live", "classtest__hri__manager_1_1TestHriManager.html#a4ce975ff1a04774a2660a56ac3c87fa3", null ],
     [ "test_fallback_resume", "classtest__hri__manager_1_1TestHriManager.html#acfc0b414a94ea61512eda4e030ba2d9b", null ],
     [ "test_hotwords", "classtest__hri__manager_1_1TestHriManager.html#abe2e5ba41dd01bccf5c4f161309950d2", null ],
+    [ "test_hric_budget", "classtest__hri__manager_1_1TestHriManager.html#aa8444f67dab4c954a6506ebe0ade1a41", null ],
     [ "test_is_coherent", "classtest__hri__manager_1_1TestHriManager.html#a70531ff6288c279fa8bcec2699efb8d4", null ],
     [ "test_is_negative", "classtest__hri__manager_1_1TestHriManager.html#a5ffc27f537aa91090fa44f0e715250e5", null ],
     [ "test_is_positive", "classtest__hri__manager_1_1TestHriManager.html#a5e36aa8c1a7e0afb23ab8950f8ee5b1e", null ],
@@ -29,6 +30,7 @@ var classtest__hri__manager_1_1TestHriManager =
     [ "test_object_location", "classtest__hri__manager_1_1TestHriManager.html#abc972947f62b9ac49382f61b0e245d6e", null ],
     [ "test_streaming", "classtest__hri__manager_1_1TestHriManager.html#ada6686724ccf7d0d09899ff380ccebf6", null ],
     [ "test_take_order", "classtest__hri__manager_1_1TestHriManager.html#a9f91a7aad049a90f4a4e2e7790849802", null ],
+    [ "test_time_budget", "classtest__hri__manager_1_1TestHriManager.html#a8db485d5a0dbeb0fc91b1c8ccdd72b64", null ],
     [ "test_word_confidences", "classtest__hri__manager_1_1TestHriManager.html#a9f50023c7e1734e13e81c2030137adb2", null ],
     [ "_calls", "classtest__hri__manager_1_1TestHriManager.html#aba0825b2b3807faccbd6aff2f71f2f52", null ],
     [ "hri_manager", "classtest__hri__manager_1_1TestHriManager.html#a24fdd546d6ff1fd85f6802baac27733b", null ]

@@ -10,5 +10,6 @@ var namespacehric__task__manager =
     [ "FOLLOW_MAX_DURATION", "namespacehric__task__manager.html#ac12f36533bcb7be4ccad68cde48d4b1d", null ],
     [ "FOLLOW_STOP_KEYWORDS", "namespacehric__task__manager.html#afe29454cac4d776a3d6dfd69da36c8d5", null ],
     [ "HOT_DRINKS", "namespacehric__task__manager.html#a390be6ea37c37215e8d5901f4e30624c", null ],
-    [ "SECOND_GUEST_IDX", "namespacehric__task__manager.html#a47e62ea973b9e0d2952107bd649b1933", null ]
+    [ "SECOND_GUEST_IDX", "namespacehric__task__manager.html#a47e62ea973b9e0d2952107bd649b1933", null ],
+    [ "TASK_TIME_LIMIT", "namespacehric__task__manager.html#a8b70fcf3d4bd85e908e9ff333262a28a", null ]
 ];

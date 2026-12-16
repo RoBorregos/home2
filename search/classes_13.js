@@ -39,8 +39,9 @@ var searchData=
   ['spheres_36',['Spheres',['../structvamp_1_1robots_1_1Baxter_1_1Spheres.html',1,'vamp::robots::Baxter::Spheres&lt; rake &gt;'],['../structvamp_1_1robots_1_1Fetch_1_1Spheres.html',1,'vamp::robots::Fetch::Spheres&lt; rake &gt;'],['../structvamp_1_1robots_1_1FRIDA__Real_1_1Spheres.html',1,'vamp::robots::FRIDA_Real::Spheres&lt; rake &gt;'],['../structvamp_1_1robots_1_1Panda_1_1Spheres.html',1,'vamp::robots::Panda::Spheres&lt; rake &gt;'],['../structvamp_1_1robots_1_1Sphere_1_1Spheres.html',1,'vamp::robots::Sphere::Spheres&lt; rake &gt;'],['../structvamp_1_1robots_1_1UR5_1_1Spheres.html',1,'vamp::robots::UR5::Spheres&lt; rake &gt;']]],
   ['states_37',['States',['../classdemo__manager_1_1DemoTM_1_1States.html',1,'demo_manager.DemoTM.States'],['../classdemo__roborregosday_1_1DemoRoborregosDay_1_1States.html',1,'demo_roborregosday.DemoRoborregosDay.States'],['../classegsr__cut_1_1EGPSRTM_1_1States.html',1,'egsr_cut.EGPSRTM.States']]],
   ['status_38',['Status',['../classtask__manager_1_1utils_1_1status_1_1Status.html',1,'task_manager::utils::status']]],
-  ['storinggroceriesmanager_39',['StoringGroceriesManager',['../classstoring__groceries__manager_1_1StoringGroceriesManager.html',1,'storing_groceries_manager']]],
-  ['storinggroceriestm_40',['StoringGroceriesTM',['../class__storing__groceries_1_1StoringGroceriesTM.html',1,'_storing_groceries']]],
-  ['subtask_5fmanager_41',['SUBTASK_MANAGER',['../classfrida__constants_1_1navigation__constants_1_1SUBTASK__MANAGER.html',1,'frida_constants::navigation_constants']]],
-  ['subtaskmanager_42',['SubtaskManager',['../classtask__manager_1_1utils_1_1subtask__manager_1_1SubtaskManager.html',1,'task_manager::utils::subtask_manager']]]
+  ['step_39',['Step',['../classtask__manager_1_1utils_1_1time__budget_1_1Step.html',1,'task_manager::utils::time_budget']]],
+  ['storinggroceriesmanager_40',['StoringGroceriesManager',['../classstoring__groceries__manager_1_1StoringGroceriesManager.html',1,'storing_groceries_manager']]],
+  ['storinggroceriestm_41',['StoringGroceriesTM',['../class__storing__groceries_1_1StoringGroceriesTM.html',1,'_storing_groceries']]],
+  ['subtask_5fmanager_42',['SUBTASK_MANAGER',['../classfrida__constants_1_1navigation__constants_1_1SUBTASK__MANAGER.html',1,'frida_constants::navigation_constants']]],
+  ['subtaskmanager_43',['SubtaskManager',['../classtask__manager_1_1utils_1_1subtask__manager_1_1SubtaskManager.html',1,'task_manager::utils::subtask_manager']]]
 ];

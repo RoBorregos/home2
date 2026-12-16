@@ -278,6 +278,7 @@ var hierarchy =
     [ "ompl::base::StateValidityChecker", null, [
       [ "VAMPStateValidator", "structVAMPStateValidator.html", null ]
     ] ],
+    [ "task_manager.utils.time_budget.Step", "classtask__manager_1_1utils_1_1time__budget_1_1Step.html", null ],
     [ "task_manager.utils.subtask_manager.SubtaskManager", "classtask__manager_1_1utils_1_1subtask__manager_1_1SubtaskManager.html", null ],
     [ "doing_laundry_task_manager.DoingLaundryTM.TaskStates", "classdoing__laundry__task__manager_1_1DoingLaundryTM_1_1TaskStates.html", null ],
     [ "gpsr_task_manager.GPSRTM.TaskStates", "classgpsr__task__manager_1_1GPSRTM_1_1TaskStates.html", null ],
@@ -285,6 +286,7 @@ var hierarchy =
     [ "receptionist_task_manager.ReceptionistTM.TaskStates", "classreceptionist__task__manager_1_1ReceptionistTM_1_1TaskStates.html", null ],
     [ "restaurant_task_manager.RestaurantTaskManager.TaskStates", "classrestaurant__task__manager_1_1RestaurantTaskManager_1_1TaskStates.html", null ],
     [ "test_clean_table_task_manager.CleanTableTM.TaskStates", "classtest__clean__table__task__manager_1_1CleanTableTM_1_1TaskStates.html", null ],
+    [ "task_manager.utils.time_budget.TimeBudget", "classtask__manager_1_1utils_1_1time__budget_1_1TimeBudget.html", null ],
     [ "vamp_server.VampServer.Timer", "classvamp__server_1_1VampServer_1_1Timer.html", null ],
     [ "models.tracker.TrackerModel", "classmodels_1_1tracker_1_1TrackerModel.html", null ],
     [ "task_manager.utils.bt.TreeRunner", "classtask__manager_1_1utils_1_1bt_1_1TreeRunner.html", null ],
@@ -345,6 +347,9 @@ var hierarchy =
       [ "task_manager.subtask_managers.manipulation_tasks.ManipulationTasks.Direction", "classtask__manager_1_1subtask__managers_1_1manipulation__tasks_1_1ManipulationTasks_1_1Direction.html", null ],
       [ "task_manager.utils.status.Status", "classtask__manager_1_1utils_1_1status_1_1Status.html", null ],
       [ "task_manager.utils.task.Task", "classtask__manager_1_1utils_1_1task_1_1Task.html", null ]
+    ] ],
+    [ "IntEnum", null, [
+      [ "task_manager.utils.time_budget.Priority", "classtask__manager_1_1utils_1_1time__budget_1_1Priority.html", null ]
     ] ],
     [ "NamedTuple", null, [
       [ "task_manager.utils.scene_memory.Misplaced", "classtask__manager_1_1utils_1_1scene__memory_1_1Misplaced.html", null ]

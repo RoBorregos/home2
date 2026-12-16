@@ -2,6 +2,7 @@ var classhric__task__manager_1_1HRIC__TM =
 [
     [ "TaskStates", "classhric__task__manager_1_1HRIC__TM_1_1TaskStates.html", null ],
     [ "__init__", "classhric__task__manager_1_1HRIC__TM.html#af03a488b3d18754adacc89a68e33227f", null ],
+    [ "_can_spend", "classhric__task__manager_1_1HRIC__TM.html#a2eb9ec79413b5f423486940b0bb1251e", null ],
     [ "_move_arm_cleared", "classhric__task__manager_1_1HRIC__TM.html#ae49108ac1919785d80eb4152caba7c38", null ],
     [ "_track_state_change", "classhric__task__manager_1_1HRIC__TM.html#a5787e863706372c66177382f6848fa96", null ],
     [ "get_current_guest", "classhric__task__manager_1_1HRIC__TM.html#aeb04de6393839a89c8147ca29bfe859d", null ],
@@ -9,7 +10,9 @@ var classhric__task__manager_1_1HRIC__TM =
     [ "run", "classhric__task__manager_1_1HRIC__TM.html#a008070806c2be658882f393c3afdb201", null ],
     [ "set_description", "classhric__task__manager_1_1HRIC__TM.html#a6eb2761ca8a14f916df76d25081f35e5", null ],
     [ "timeout", "classhric__task__manager_1_1HRIC__TM.html#a698d617edaf67bc83830c166409b0bf1", null ],
+    [ "budget", "classhric__task__manager_1_1HRIC__TM.html#aa28fc8e7e84f345d0c7c2cc368a881d7", null ],
     [ "carrying_bag", "classhric__task__manager_1_1HRIC__TM.html#ae1827aa532653190b4421650c8870855", null ],
+    [ "chain", "classhric__task__manager_1_1HRIC__TM.html#a53b29e820f423b247a5eeec8f67ee462", null ],
     [ "current_attempts", "classhric__task__manager_1_1HRIC__TM.html#a10ddc68e37117d067d97d3506824136e", null ],
     [ "current_guest_idx", "classhric__task__manager_1_1HRIC__TM.html#a5109aa3e9ab2ccf722765e0bbf028203", null ],
     [ "current_state", "classhric__task__manager_1_1HRIC__TM.html#afb268591f8e96ea37648d5616a21e322", null ],
@@ -19,8 +22,10 @@ var classhric__task__manager_1_1HRIC__TM =
     [ "running_task", "classhric__task__manager_1_1HRIC__TM.html#a38a2f13ce28659b0646f28ac619fbc53", null ],
     [ "seat_angles", "classhric__task__manager_1_1HRIC__TM.html#a3d3e5d28db9aa77b2ef120b0cb704af7", null ],
     [ "should_follow_person", "classhric__task__manager_1_1HRIC__TM.html#a923e80628e78c4a3812c0ee76b855231", null ],
+    [ "skip_to", "classhric__task__manager_1_1HRIC__TM.html#a6e0207ee36122ea94f6b20aab65c0daf", null ],
     [ "state_start_time", "classhric__task__manager_1_1HRIC__TM.html#ae72a9f32f61882565f6cb4ed32c4b262", null ],
     [ "state_times", "classhric__task__manager_1_1HRIC__TM.html#ae1433594c0deaf7d82eb397323c6d9be", null ],
     [ "subtask_manager", "classhric__task__manager_1_1HRIC__TM.html#ad17a18cfb59e03cb469d067395563ddc", null ],
+    [ "time_limit", "classhric__task__manager_1_1HRIC__TM.html#adc25e3e400ea645ef2ba6da3153bff98", null ],
     [ "total_start_time", "classhric__task__manager_1_1HRIC__TM.html#af2cb704d52441eac43660ce9a0450630", null ]
 ];

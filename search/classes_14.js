@@ -20,7 +20,8 @@ var searchData=
   ['testsnode_17',['TestsNode',['../classTestsNode.html',1,'']]],
   ['testtaskmanager_18',['TestTaskManager',['../classtest__manager_1_1TestTaskManager.html',1,'test_manager']]],
   ['testvisionmanager_19',['TestVisionManager',['../classtest__vision__manager_1_1TestVisionManager.html',1,'test_vision_manager']]],
-  ['timer_20',['Timer',['../classvamp__server_1_1VampServer_1_1Timer.html',1,'vamp_server::VampServer']]],
-  ['trackermodel_21',['TrackerModel',['../classmodels_1_1tracker_1_1TrackerModel.html',1,'models::tracker']]],
-  ['treerunner_22',['TreeRunner',['../classtask__manager_1_1utils_1_1bt_1_1TreeRunner.html',1,'task_manager::utils::bt']]]
+  ['timebudget_20',['TimeBudget',['../classtask__manager_1_1utils_1_1time__budget_1_1TimeBudget.html',1,'task_manager::utils::time_budget']]],
+  ['timer_21',['Timer',['../classvamp__server_1_1VampServer_1_1Timer.html',1,'vamp_server::VampServer']]],
+  ['trackermodel_22',['TrackerModel',['../classmodels_1_1tracker_1_1TrackerModel.html',1,'models::tracker']]],
+  ['treerunner_23',['TreeRunner',['../classtask__manager_1_1utils_1_1bt_1_1TreeRunner.html',1,'task_manager::utils::bt']]]
 ];

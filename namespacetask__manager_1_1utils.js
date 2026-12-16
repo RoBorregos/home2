@@ -19,5 +19,6 @@ var namespacetask__manager_1_1utils =
     ] ],
     [ "status", "namespacetask__manager_1_1utils_1_1status.html", "namespacetask__manager_1_1utils_1_1status" ],
     [ "subtask_manager", "namespacetask__manager_1_1utils_1_1subtask__manager.html", "namespacetask__manager_1_1utils_1_1subtask__manager" ],
-    [ "task", "namespacetask__manager_1_1utils_1_1task.html", "namespacetask__manager_1_1utils_1_1task" ]
+    [ "task", "namespacetask__manager_1_1utils_1_1task.html", "namespacetask__manager_1_1utils_1_1task" ],
+    [ "time_budget", "namespacetask__manager_1_1utils_1_1time__budget.html", "namespacetask__manager_1_1utils_1_1time__budget" ]
 ];
