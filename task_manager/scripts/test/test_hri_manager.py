@@ -7,6 +7,7 @@ Task Manager for testing the subtask managers
 import csv
 import json
 import os
+import random
 import subprocess
 import sys
 import time
@@ -445,15 +446,21 @@ class TestHriManager(Node):
         self.hri_manager.take_order(retries=3)
 
     def test_countdown(self):
-        """Run twice: stay silent (expect proceed=True), then say "stop" (expect False)."""
-        for expected in (True, False):
-            self.hri_manager.say(f"Test: {'stay silent' if expected else 'say stop'}.", wait=True)
+        """Ten rounds in random order: half stay silent (proceed=True), half say "stop" (False)."""
+        cases = [True, False] * 5
+        random.shuffle(cases)
+        passed = 0
+        for i, expected in enumerate(cases, 1):
+            action = "stay silent" if expected else "say stop"
+            self.hri_manager.say(f"Test {i}: {action}.", wait=True)
             proceed = self.hri_manager.announce_and_count("I will bring you the cup.")
-            msg = f"announce_and_count -> {proceed} (expected {expected})"
+            msg = f"Test {i} ({action}): announce_and_count -> {proceed} (expected {expected})"
             if proceed == expected:
+                passed += 1
                 self.get_logger().info(msg)
             else:
                 self.get_logger().error(msg)
+        self.get_logger().info(f"Countdown test: {passed}/{len(cases)} passed")
 
     def test_ask_and_confirm(self):
         s, name = self.hri_manager.ask_and_confirm(
