@@ -38,6 +38,7 @@ var hierarchy =
     [ "BoxPrimitiveParams", "structBoxPrimitiveParams.html", null ],
     [ "vamp::planning::BSplineSettings", "structvamp_1_1planning_1_1BSplineSettings.html", null ],
     [ "vamp::collision::CAPT::BuildFrame", "structvamp_1_1collision_1_1CAPT_1_1BuildFrame.html", null ],
+    [ "nav_main.approach_planner.Candidate", "classnav__main_1_1approach__planner_1_1Candidate.html", null ],
     [ "vamp::collision::CAPT", "structvamp_1_1collision_1_1CAPT.html", null ],
     [ "CheckValue< T >", "structCheckValue.html", null ],
     [ "task_manager.utils.colored_logger.CLog", "classtask__manager_1_1utils_1_1colored__logger_1_1CLog.html", null ],
@@ -90,6 +91,7 @@ var hierarchy =
     [ "perception_3d.geometric_grasps.Grasp", "classperception__3d_1_1geometric__grasps_1_1Grasp.html", null ],
     [ "pick_and_place.pipelines.strategies.GraspCandidate", "classpick__and__place_1_1pipelines_1_1strategies_1_1GraspCandidate.html", null ],
     [ "pick_and_place.pipelines.pick.GraspSet", "classpick__and__place_1_1pipelines_1_1pick_1_1GraspSet.html", null ],
+    [ "nav_main.approach_planner.Grid", "classnav__main_1_1approach__planner_1_1Grid.html", null ],
     [ "nav_main.semantic.viewpoints.Grid", "classnav__main_1_1semantic_1_1viewpoints_1_1Grid.html", null ],
     [ "hric_task_manager.Guest", "classhric__task__manager_1_1Guest.html", null ],
     [ "receptionist_task_manager.Guest", "classreceptionist__task__manager_1_1Guest.html", null ],
@@ -222,6 +224,7 @@ var hierarchy =
     [ "task_manager.utils.scene_memory.Query", "classtask__manager_1_1utils_1_1scene__memory_1_1Query.html", null ],
     [ "vamp::planning::QueueEdge", "structvamp_1_1planning_1_1QueueEdge.html", null ],
     [ "vamp::planning::utils::QueueNode", "structvamp_1_1planning_1_1utils_1_1QueueNode.html", null ],
+    [ "nav_main.approach_planner.ReachProfile", "classnav__main_1_1approach__planner_1_1ReachProfile.html", null ],
     [ "vamp.redirect_stream.RedirectStream", "classvamp_1_1redirect__stream_1_1RedirectStream.html", null ],
     [ "vamp::planning::ReduceSettings", "structvamp_1_1planning_1_1ReduceSettings.html", null ],
     [ "vamp::rng::RNG< Robot >", "structvamp_1_1rng_1_1RNG.html", [
@@ -315,6 +318,7 @@ var hierarchy =
     [ "nav_main.semantic.surfaces.Viewpoint", "classnav__main_1_1semantic_1_1surfaces_1_1Viewpoint.html", null ],
     [ "task_manager.subtask_managers.vision_tasks.VisionTasks", "classtask__manager_1_1subtask__managers_1_1vision__tasks_1_1VisionTasks.html", null ],
     [ "vamp::collision::Volume", "structvamp_1_1collision_1_1Volume.html", null ],
+    [ "nav_main.approach_planner.Weights", "classnav__main_1_1approach__planner_1_1Weights.html", null ],
     [ "XArmServices.XArmServices", "classXArmServices_1_1XArmServices.html", null ],
     [ "ABC", null, [
       [ "Planner.Planner", "classPlanner_1_1Planner.html", null ],

@@ -450,6 +450,18 @@ var namespaces_dup =
       [ "test_flake8", "namespacetest__flake8.html#a19bfcf597a661a366225b7d0cedd123c", null ]
     ] ],
     [ "test_follow_person", "namespacetest__follow__person.html", "namespacetest__follow__person" ],
+    [ "test_follow_planner", "namespacetest__follow__planner.html", [
+      [ "fill_disc", "namespacetest__follow__planner.html#a85aa8bc5c4cd176a5395cca71a49588c", null ],
+      [ "grid", "namespacetest__follow__planner.html#aa1da46e215423fc33fe099609a9aee18", null ],
+      [ "test_follow_goal_in_front_and_behind", "namespacetest__follow__planner.html#acea344438e145797255f73c5b6f75143", null ],
+      [ "test_lead_target_caps_spike", "namespacetest__follow__planner.html#a0677168da03ffaf700217b12d79677e8", null ],
+      [ "test_lost_goal_faces_travel_direction_when_moving", "namespacetest__follow__planner.html#a55fd1ce97ca4afe02dcb1023d0ec1b9c", null ],
+      [ "test_search_yaws_fans_out_from_travel_direction", "namespacetest__follow__planner.html#a8033f814b350454d347137e094661654", null ],
+      [ "test_snap_along_line_gives_up_past_max_back", "namespacetest__follow__planner.html#a6cc5054d4ef05659d8c5b379c60f36c0", null ],
+      [ "test_snap_along_line_pulls_goal_toward_robot", "namespacetest__follow__planner.html#a96ec41a99053cb4e63e3a43864bdd38a", null ],
+      [ "test_snap_spiral_finds_nearest_free", "namespacetest__follow__planner.html#a13bbe73b48efaa61cb741ecde7b84199", null ],
+      [ "test_update_velocity_resets_on_gap_and_clamps", "namespacetest__follow__planner.html#adc485f4f39ba06cb553698f6569d08ad", null ]
+    ] ],
     [ "test_go_to_hand", "namespacetest__go__to__hand.html", "namespacetest__go__to__hand" ],
     [ "test_grasp_confirmation", "namespacetest__grasp__confirmation.html", [
       [ "test_count_by_class", "namespacetest__grasp__confirmation.html#a28f70b5b93361f959019540e58c63d24", null ],

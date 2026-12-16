@@ -171,6 +171,8 @@ Protected Member Functions</h2></td></tr>
 <tr class="separator:a5787e863706372c66177382f6848fa96"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ae49108ac1919785d80eb4152caba7c38"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classhric__task__manager_1_1HRIC__TM.html#ae49108ac1919785d80eb4152caba7c38">_move_arm_cleared</a> (self, str named_position)</td></tr>
 <tr class="separator:ae49108ac1919785d80eb4152caba7c38"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a7f73578a8da5d81bbcf06889591987ad"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classhric__task__manager_1_1HRIC__TM.html#a7f73578a8da5d81bbcf06889591987ad">_relock_person</a> (self)</td></tr>
+<tr class="separator:a7f73578a8da5d81bbcf06889591987ad"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a2eb9ec79413b5f423486940b0bb1251e"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classhric__task__manager_1_1HRIC__TM.html#a2eb9ec79413b5f423486940b0bb1251e">_can_spend</a> (self, float cost=1.0, <a class="el" href="classtask__manager_1_1utils_1_1time__budget_1_1Priority.html">Priority</a> priority=<a class="el" href="classtask__manager_1_1utils_1_1time__budget_1_1Priority.html#abd1d1e4a4263ad4fc607e1afb8994056">Priority.HIGH</a>)</td></tr>
 <tr class="separator:a2eb9ec79413b5f423486940b0bb1251e"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table>
@@ -272,6 +274,34 @@ Protected Member Functions</h2></td></tr>
 </div><div class="memdoc">
 <pre class="fragment">Clear the octomap before tucking the arm and retry once on failure:
 voxels of the guest or the held bag next to the gripper block the plan.</pre> 
+</div>
+</div>
+<a id="a7f73578a8da5d81bbcf06889591987ad" name="a7f73578a8da5d81bbcf06889591987ad"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a7f73578a8da5d81bbcf06889591987ad">&#9670;&#160;</a></span>_relock_person()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"> bool hric_task_manager.HRIC_TM._relock_person </td>
+          <td>(</td>
+          <td class="paramtype">&#160;</td>
+          <td class="paramname"><em>self</em></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">protected</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<pre class="fragment">The follow lost the guest for good: pause base + arm follow, bring the
+camera back to the front, ask them to come back and re-lock the tracker.
+Mirrors gpsr_tasks._recover_lost_person. True when following resumed.</pre> 
 </div>
 </div>
 <a id="a5787e863706372c66177382f6848fa96" name="a5787e863706372c66177382f6848fa96"></a>

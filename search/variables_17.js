@@ -27,7 +27,7 @@ var searchData=
   ['wheel_5ftest_5ftime_24',['WHEEL_TEST_TIME',['../namespacetest__navigation__manager.html#ab8fdba64e6573573b9accb5381d48165',1,'test_navigation_manager']]],
   ['wheel_5ftest_5fwz_25',['WHEEL_TEST_WZ',['../namespacetest__navigation__manager.html#ada961e352efb0c10940b770c69a60764',1,'test_navigation_manager']]],
   ['wheel_5fvel_5ftopic_26',['WHEEL_VEL_TOPIC',['../namespacetest__navigation__manager.html#a317f5ad36446ee58d7fef69614ea0ae2',1,'test_navigation_manager']]],
-  ['width_27',['width',['../classnav__main_1_1semantic_1_1viewpoints_1_1Grid.html#a461a0a7ad85ba181acdddc706850c3e5',1,'nav_main.semantic.viewpoints.Grid.width()'],['../structBoxPrimitiveParams.html#a4e4fc8fc74174d5a84269dfbd5f27fef',1,'BoxPrimitiveParams::width()']]],
+  ['width_27',['width',['../classnav__main_1_1semantic_1_1viewpoints_1_1Grid.html#a461a0a7ad85ba181acdddc706850c3e5',1,'nav_main.semantic.viewpoints.Grid.width()'],['../classnav__main_1_1approach__planner_1_1Grid.html#aa9e922ba8d9a8378f1579297d8ad9424',1,'nav_main.approach_planner.Grid.width()'],['../structBoxPrimitiveParams.html#a4e4fc8fc74174d5a84269dfbd5f27fef',1,'BoxPrimitiveParams::width()']]],
   ['width_5fmargin_28',['width_margin',['../classpick__and__place_1_1pipelines_1_1profiles_1_1ShelfProfile.html#aa1e73a90b2d7154d47e651ca8ee100b2',1,'pick_and_place::pipelines::profiles::ShelfProfile']]],
   ['wm_5fplace_5frounds_29',['WM_PLACE_ROUNDS',['../namespacedoing__laundry__task__manager.html#a2bae9a5395b03b1a3230f16c3c809bf5',1,'doing_laundry_task_manager']]],
   ['wm_5fplaced_30',['wm_placed',['../classdoing__laundry__task__manager_1_1DoingLaundryTM.html#afcbf3d1087669cf79a00c830bc3773ff',1,'doing_laundry_task_manager::DoingLaundryTM']]],

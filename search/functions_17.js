@@ -17,5 +17,6 @@ var searchData=
   ['wheelevent_14',['wheelEvent',['../classnav__ui_1_1NavCanvas.html#a54de06d9f39e1c13ff94729f5f1caa55',1,'nav_ui.NavCanvas.wheelEvent()'],['../classmap__area__tagger_1_1MapCanvas.html#abff48300700155a2e202712daa41f894',1,'map_area_tagger.MapCanvas.wheelEvent()']]],
   ['with_5fplanned_5fposes_15',['with_planned_poses',['../namespacenav__main_1_1semantic_1_1viewpoints.html#a1569c45b5c1222ab3f4f5799497cd114',1,'nav_main::semantic::viewpoints']]],
   ['world_5fto_5fcostmap_16',['world_to_costmap',['../classadaptive__goal__publisher_1_1AdaptiveGoalPublisher.html#ad27d8f27ebcd4ebae5ab74f765460043',1,'adaptive_goal_publisher::AdaptiveGoalPublisher']]],
-  ['write_5fview_5flog_17',['write_view_log',['../namespacelaunch__nav.html#a57e87166d8c220a27ed62563585c7391',1,'launch_nav']]]
+  ['wrap_5fangle_17',['wrap_angle',['../namespacenav__main_1_1follow__planner.html#a65aef110c34765a50c0164bd7a03f342',1,'nav_main::follow_planner']]],
+  ['write_5fview_5flog_18',['write_view_log',['../namespacelaunch__nav.html#a57e87166d8c220a27ed62563585c7391',1,'launch_nav']]]
 ];

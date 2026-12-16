@@ -7,5 +7,6 @@ var nav__central_8py =
     [ "params_from_yaml", "nav__central_8py.html#a86af41de54cd576d3ea441a7bdf3cd20", null ],
     [ "APPROACH_DIRECT_ALIGN_RANGE", "nav__central_8py.html#a700e119a8d4da1c9d52885fc706c5fc5", null ],
     [ "ARM_HOME_TIMEOUT", "nav__central_8py.html#aef0e569edb4d11deeaccfd5756923f1b", null ],
+    [ "FOLLOW_RESEND_DELAY", "nav__central_8py.html#a3cfc7d8af0a25004752023d346a66ff8", null ],
     [ "NAV_GOAL_RETRY_DELAY", "nav__central_8py.html#a12f9b4e3d13bf93219b5c2a23513d755", null ]
 ];

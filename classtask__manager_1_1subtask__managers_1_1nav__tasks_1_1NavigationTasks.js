@@ -1,6 +1,7 @@
 var classtask__manager_1_1subtask__managers_1_1nav__tasks_1_1NavigationTasks =
 [
     [ "__init__", "classtask__manager_1_1subtask__managers_1_1nav__tasks_1_1NavigationTasks.html#ae48b688fd886f6960c0a544c749db476", null ],
+    [ "_follow_status_cb", "classtask__manager_1_1subtask__managers_1_1nav__tasks_1_1NavigationTasks.html#ac6e261accecf2996b46a009f9cf238f4", null ],
     [ "_resolve_map_xy", "classtask__manager_1_1subtask__managers_1_1nav__tasks_1_1NavigationTasks.html#a335b8044871554eeecaf94faeae52914", null ],
     [ "approach_point", "classtask__manager_1_1subtask__managers_1_1nav__tasks_1_1NavigationTasks.html#aa3dd54d1b192c5e61d2f7ff76eae1836", null ],
     [ "bearing_to", "classtask__manager_1_1subtask__managers_1_1nav__tasks_1_1NavigationTasks.html#a3adafb3362b7bf27fc657bb99ba25366", null ],
@@ -8,7 +9,9 @@ var classtask__manager_1_1subtask__managers_1_1nav__tasks_1_1NavigationTasks =
     [ "dock_table", "classtask__manager_1_1subtask__managers_1_1nav__tasks_1_1NavigationTasks.html#aa979bd089810c5d4d3ba058eb7903826", null ],
     [ "explore_zone", "classtask__manager_1_1subtask__managers_1_1nav__tasks_1_1NavigationTasks.html#a2da6bebf090fda1d2f45f96d9fda3664", null ],
     [ "face_point", "classtask__manager_1_1subtask__managers_1_1nav__tasks_1_1NavigationTasks.html#a6efab6da783d75eaf0827fa50708a434", null ],
+    [ "follow_lost_for", "classtask__manager_1_1subtask__managers_1_1nav__tasks_1_1NavigationTasks.html#a147c47b422624e8f2d2f4df78f61b2e7", null ],
     [ "follow_person", "classtask__manager_1_1subtask__managers_1_1nav__tasks_1_1NavigationTasks.html#a9be959e78a1de1f952fbe07f9e09c1f6", null ],
+    [ "follow_status", "classtask__manager_1_1subtask__managers_1_1nav__tasks_1_1NavigationTasks.html#a860f264c718763ad407e6168df959ac9", null ],
     [ "get_area_for_point", "classtask__manager_1_1subtask__managers_1_1nav__tasks_1_1NavigationTasks.html#a00c0d3eb43fa724211d4a658031c741e", null ],
     [ "get_current_pose", "classtask__manager_1_1subtask__managers_1_1nav__tasks_1_1NavigationTasks.html#aaf7596f84ae56e1471a2670e9d79d41f", null ],
     [ "get_path_info", "classtask__manager_1_1subtask__managers_1_1nav__tasks_1_1NavigationTasks.html#a78c8ac7379204c5f803320efb743d2fc", null ],
@@ -22,6 +25,8 @@ var classtask__manager_1_1subtask__managers_1_1nav__tasks_1_1NavigationTasks =
     [ "setup_backup_map", "classtask__manager_1_1subtask__managers_1_1nav__tasks_1_1NavigationTasks.html#ac66cfb2c5e73cf1afe885a4b9884e576", null ],
     [ "setup_services", "classtask__manager_1_1subtask__managers_1_1nav__tasks_1_1NavigationTasks.html#add19447e6e03896302af3f75705c8056", null ],
     [ "to_map_point", "classtask__manager_1_1subtask__managers_1_1nav__tasks_1_1NavigationTasks.html#a7a776fcf1e7fb5cb7d22c2f8d9bd9b45", null ],
+    [ "_follow_not_following_since", "classtask__manager_1_1subtask__managers_1_1nav__tasks_1_1NavigationTasks.html#a65f668224aca138b8406e729eb74b3c0", null ],
+    [ "_follow_status", "classtask__manager_1_1subtask__managers_1_1nav__tasks_1_1NavigationTasks.html#ac17901d2b19a960bbf9c10bb26b48832", null ],
     [ "_origin_pose", "classtask__manager_1_1subtask__managers_1_1nav__tasks_1_1NavigationTasks.html#a95c445095f5e6ae4e1769978177615b8", null ],
     [ "approach_point_srv", "classtask__manager_1_1subtask__managers_1_1nav__tasks_1_1NavigationTasks.html#a12343ec8a730594eb3e4a84299bd54ee", null ],
     [ "areas_backup", "classtask__manager_1_1subtask__managers_1_1nav__tasks_1_1NavigationTasks.html#adb5617cba6233bcc2919ae885dd0a012", null ],

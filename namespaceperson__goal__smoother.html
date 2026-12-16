@@ -131,15 +131,28 @@ Variables</h2></td></tr>
 <div class="textblock"><pre class="fragment">Person Goal Smoother — Bridges tracker output to Nav2 GoalUpdater.
 
 Transforms the tracked person's 3D position from camera frame to map frame,
-applies EMA smoothing to remove jitter, gates updates by distance threshold,
-snaps goals to free space on the occupancy grid, and publishes stable
-PoseStamped goals for the Nav2 GoalUpdater BT node.
+applies EMA smoothing to remove jitter, leads the goal along the person's
+velocity, keeps the goal out of the costmap's inscribed/lethal cells (the person
+is a lidar obstacle), and publishes PoseStamped goals for the Nav2 GoalUpdater BT
+node — at a steady heartbeat, so a re-sent NavigateToPose goal always finds a
+goal newer than its seed (the Jazzy GoalUpdater ignores older ones).
+
+When the tracker goes silent it runs a recovery state machine and reports it on
+/navigation/follow_status (std_msgs/String, latched):
+
+    following -&gt; lost      no tracker data for `timeout` s: drive to the person's
+                           last-known position, facing their direction of travel
+    lost -&gt; searching      at that position (or after lost_goto_timeout): turn in
+                           place through the search_yaws sweep
+    searching -&gt; gave_up   search_timeout elapsed: hold still, keep listening
+    any -&gt; following       tracker data resumes (ReID re-lock)
+    any -&gt; idle            follow mode switched off
+
+Pure geometry lives in nav_main/follow_planner.py (unit-tested offline).
 
 Usage:
     ros2 run nav_main person_goal_smoother.py
-
-    # Then use NavigateToPose action (the BT uses follow_dynamic_point.xml
-    # with GoalUpdater subscribing to /goal_update)
+    # Follow mode is toggled by nav_central's /navigation/follow_person.
 </pre> </div><h2 class="groupheader">Function Documentation</h2>
 <a id="ac0c4ad80a4d192ac860131b051633a38" name="ac0c4ad80a4d192ac860131b051633a38"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ac0c4ad80a4d192ac860131b051633a38">&#9670;&#160;</a></span>_load_nav_yaml()</h2>
@@ -277,12 +290,17 @@ forwards the active nav2 config) are used as-is.</pre>
 <div class="line"><span class="lineno">    4</span>    <span class="stringliteral">&quot;FollowPath.vy_max&quot;</span>,                       <span class="comment"># omnibase only — lateral limit</span></div>
 <div class="line"><span class="lineno">    5</span>    <span class="stringliteral">&quot;FollowPath.wz_max&quot;</span>,</div>
 <div class="line"><span class="lineno">    6</span>    <span class="stringliteral">&quot;FollowPath.GoalCritic.cost_weight&quot;</span>,</div>
-<div class="line"><span class="lineno">    7</span>    <span class="stringliteral">&quot;FollowPath.PathFollowCritic.cost_weight&quot;</span>,</div>
-<div class="line"><span class="lineno">    8</span>    <span class="stringliteral">&quot;FollowPath.PathAlignCritic.cost_weight&quot;</span>,</div>
-<div class="line"><span class="lineno">    9</span>    <span class="stringliteral">&quot;FollowPath.PathAngleCritic.cost_weight&quot;</span>,</div>
-<div class="line"><span class="lineno">   10</span>    <span class="stringliteral">&quot;FollowPath.PreferForwardCritic.cost_weight&quot;</span>,  <span class="comment"># dashgo only</span></div>
-<div class="line"><span class="lineno">   11</span>    <span class="stringliteral">&quot;FollowPath.CostCritic.cost_weight&quot;</span>,</div>
-<div class="line"><span class="lineno">   12</span>]</div>
+<div class="line"><span class="lineno">    7</span>    <span class="stringliteral">&quot;FollowPath.GoalAngleCritic.cost_weight&quot;</span>,</div>
+<div class="line"><span class="lineno">    8</span>    <span class="comment"># Raised in follow mode so the base keeps facing the person.</span></div>
+<div class="line"><span class="lineno">    9</span>    <span class="stringliteral">&quot;FollowPath.GoalAngleCritic.threshold_to_consider&quot;</span>,</div>
+<div class="line"><span class="lineno">   10</span>    <span class="stringliteral">&quot;FollowPath.PathFollowCritic.cost_weight&quot;</span>,</div>
+<div class="line"><span class="lineno">   11</span>    <span class="stringliteral">&quot;FollowPath.PathAlignCritic.cost_weight&quot;</span>,</div>
+<div class="line"><span class="lineno">   12</span>    <span class="stringliteral">&quot;FollowPath.PathAngleCritic.cost_weight&quot;</span>,</div>
+<div class="line"><span class="lineno">   13</span>    <span class="stringliteral">&quot;FollowPath.PreferForwardCritic.cost_weight&quot;</span>,  <span class="comment"># dashgo only</span></div>
+<div class="line"><span class="lineno">   14</span>    <span class="stringliteral">&quot;FollowPath.CostCritic.cost_weight&quot;</span>,</div>
+<div class="line"><span class="lineno">   15</span>    <span class="stringliteral">&quot;general_goal_checker.xy_goal_tolerance&quot;</span>,</div>
+<div class="line"><span class="lineno">   16</span>    <span class="stringliteral">&quot;general_goal_checker.yaw_goal_tolerance&quot;</span>,</div>
+<div class="line"><span class="lineno">   17</span>]</div>
 </div><!-- fragment -->
 </div>
 </div>

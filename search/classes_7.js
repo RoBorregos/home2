@@ -19,6 +19,6 @@ var searchData=
   ['grasprejected_16',['GraspRejected',['../classperception__3d_1_1geometric__grasps_1_1GraspRejected.html',1,'perception_3d::geometric_grasps']]],
   ['graspset_17',['GraspSet',['../classpick__and__place_1_1pipelines_1_1pick_1_1GraspSet.html',1,'pick_and_place::pipelines::pick']]],
   ['graspvisualizer_18',['GraspVisualizer',['../classgrasp__markers_1_1GraspVisualizer.html',1,'grasp_markers']]],
-  ['grid_19',['Grid',['../classnav__main_1_1semantic_1_1viewpoints_1_1Grid.html',1,'nav_main::semantic::viewpoints']]],
+  ['grid_19',['Grid',['../classnav__main_1_1approach__planner_1_1Grid.html',1,'nav_main.approach_planner.Grid'],['../classnav__main_1_1semantic_1_1viewpoints_1_1Grid.html',1,'nav_main.semantic.viewpoints.Grid']]],
   ['guest_20',['Guest',['../classhric__task__manager_1_1Guest.html',1,'hric_task_manager.Guest'],['../classreceptionist__task__manager_1_1Guest.html',1,'receptionist_task_manager.Guest']]]
 ];

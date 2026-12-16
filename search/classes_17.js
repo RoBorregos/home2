@@ -1,4 +1,5 @@
 var searchData=
 [
-  ['waitforcontrollerinputnode_0',['WaitForControllerInputNode',['../classwait__for__controller__input__node_1_1WaitForControllerInputNode.html',1,'wait_for_controller_input_node']]]
+  ['waitforcontrollerinputnode_0',['WaitForControllerInputNode',['../classwait__for__controller__input__node_1_1WaitForControllerInputNode.html',1,'wait_for_controller_input_node']]],
+  ['weights_1',['Weights',['../classnav__main_1_1approach__planner_1_1Weights.html',1,'nav_main::approach_planner']]]
 ];

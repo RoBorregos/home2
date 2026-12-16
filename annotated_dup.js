@@ -263,6 +263,12 @@ var annotated_dup =
       [ "Nav_Central", "classnav__central_1_1Nav__Central.html", "classnav__central_1_1Nav__Central" ]
     ] ],
     [ "nav_main", "namespacenav__main.html", [
+      [ "approach_planner", "namespacenav__main_1_1approach__planner.html", [
+        [ "Candidate", "classnav__main_1_1approach__planner_1_1Candidate.html", null ],
+        [ "Grid", "classnav__main_1_1approach__planner_1_1Grid.html", "classnav__main_1_1approach__planner_1_1Grid" ],
+        [ "ReachProfile", "classnav__main_1_1approach__planner_1_1ReachProfile.html", "classnav__main_1_1approach__planner_1_1ReachProfile" ],
+        [ "Weights", "classnav__main_1_1approach__planner_1_1Weights.html", null ]
+      ] ],
       [ "semantic", "namespacenav__main_1_1semantic.html", [
         [ "staleness", "namespacenav__main_1_1semantic_1_1staleness.html", [
           [ "ScanLog", "classnav__main_1_1semantic_1_1staleness_1_1ScanLog.html", "classnav__main_1_1semantic_1_1staleness_1_1ScanLog" ]

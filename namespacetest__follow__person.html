@@ -141,6 +141,9 @@ Usage:
     ros2 run task_manager test_follow_person.py --ros-args -p track:=false
     # offline dry-run (mocks every service call):
     ros2 run task_manager test_follow_person.py --ros-args -p mocked:=true
+    # pose: arm pose while following, end_pose: pose after stop ('' skips):
+    ros2 run task_manager test_follow_person.py --ros-args -p pose:=front_stare_carry_bag \
+        -p end_pose:=nav_carry_bag_pose
 </pre> </div><h2 class="groupheader">Function Documentation</h2>
 <a id="af1e99c5161c4f6be9cbc9e19dc2e5da1" name="af1e99c5161c4f6be9cbc9e19dc2e5da1"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#af1e99c5161c4f6be9cbc9e19dc2e5da1">&#9670;&#160;</a></span>_ok()</h2>
