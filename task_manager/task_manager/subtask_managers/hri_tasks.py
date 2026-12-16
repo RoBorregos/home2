@@ -4,6 +4,7 @@
 HRI Subtask manager
 """
 
+import difflib
 import json
 import os
 import re
@@ -15,7 +16,6 @@ from typing import List, Union
 import rclpy
 from ament_index_python.packages import get_package_share_directory
 from frida_constants.hri_constants import (
-    VOICE_ACTIVITY_TOPIC,
     ADD_ENTRY_SERVICE,
     ANSWER_PUBLISHER,
     COMMAND_INTERPRETER_SERVICE,
@@ -118,9 +118,20 @@ def confirm_query(interpreted_text, target_info):
     return f"Did you say {target_info}? Yes or no?"
 
 
-DUCKED_VOLUME = 1 / 3  # countdown volume once the user is talking
+DUCKED_VOLUME = 1 / 3  # countdown volume once the user seems to be interrupting
+# How alike a word must be to an interrupt keyword to lower the countdown (0-1, higher = stricter)
+DUCK_SIMILARITY = 0.6
 # What the mic hears back from our own "3, 2, 1"; must not count as the user speaking.
 COUNTDOWN_WORDS = {"one", "two", "three", "four", "five", "1", "2", "3", "4", "5"}
+
+
+def sounds_like(words, keywords) -> bool:
+    """Whether any word is close to a keyword, e.g. "top" for "stop"."""
+    return any(
+        difflib.SequenceMatcher(None, word, keyword).ratio() >= DUCK_SIMILARITY
+        for word in words
+        for keyword in keywords
+    )
 
 
 def contains_any(text: List[str], keywords: List[str]) -> bool:
@@ -235,9 +246,6 @@ class HRITasks:
         self.keyword_client = self.node.create_subscription(
             String, KEYWORD_TOPIC, self._get_keyword, 10
         )
-        self._speak_future = None
-        self._voice_heard = False
-        self.node.create_subscription(Bool, VOICE_ACTIVITY_TOPIC, self._on_voice_activity, 10)
         self.ei_detection_sub = self.node.create_subscription(
             String, EI_DETECTION_TOPIC, self._get_door_event, 10
         )
@@ -360,7 +368,6 @@ class HRITasks:
 
         request = Speak.Request(text=text, speed=float(speed), volume=float(volume))
         future = self.speak_service.call_async(request)
-        self._speak_future = future
 
         if wait:
             rclpy.spin_until_future_complete(self.node, future)
@@ -841,18 +848,21 @@ class HRITasks:
         self.say(announcement)
         # The STT lags, so our own announcement shows up in the transcription during the count
         own_words = set(format_transcription(announcement))
-        self._voice_heard = False
+        ducked = False
 
         # Each number is spoken and shown on its tick (log + display overlay); the timer fires
         # while interpret_keyword spins the node.
         ticks = iter(range(seconds, 0, -1))
 
         def tick():
+            nonlocal ducked
             n = next(ticks, None)
             if n is not None:
                 Logger.info(self.node, f"Countdown: {n}")
-                self._voice_heard = self._voice_heard or bool(set(self._heard_words()) - own_words)
-                self.say(str(n), wait=False, volume=DUCKED_VOLUME if self._voice_heard else 1.0)
+                ducked = ducked or sounds_like(
+                    set(self._heard_words()) - own_words, interrupt_keywords
+                )
+                self.say(str(n), wait=False, volume=DUCKED_VOLUME if ducked else 1.0)
                 self.display_keyword_publisher.publish(
                     String(data=json.dumps({"keyword": str(n), "source": "countdown"}))
                 )
@@ -869,11 +879,6 @@ class HRITasks:
         )
         self.node.destroy_timer(timer)
         return s != Status.EXECUTION_SUCCESS
-
-    def _on_voice_activity(self, msg: Bool):
-        # Voice that starts while FRIDA is speaking is most likely FRIDA itself
-        if msg.data and (self._speak_future is None or self._speak_future.done()):
-            self._voice_heard = True
 
     def _interpret_confirmation(
         self,
