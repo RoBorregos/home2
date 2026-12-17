@@ -94,6 +94,13 @@ def optional(child) -> py_trees.decorators.FailureIsSuccess:
     return py_trees.decorators.FailureIsSuccess(name=f"optional({child.name})", child=child)
 
 
+def retry(child, attempts: int) -> py_trees.decorators.Retry:
+    """Run child again after a failure, up to attempts times in total."""
+    return py_trees.decorators.Retry(
+        name=f"retry({child.name})", child=child, num_failures=attempts
+    )
+
+
 class RunLog:
     """Per-leaf JSONL log plus a state snapshot after every leaf."""
 

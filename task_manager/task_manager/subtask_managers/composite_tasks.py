@@ -63,15 +63,22 @@ class CompositeTasks:
         return self._rooms.get(place, "")
 
     def navigate_and_dock(
-        self, place: str, dock: bool = True, say: bool = True, offset: float = 0.0
+        self,
+        place: str,
+        dock: bool = True,
+        say: bool = True,
+        offset: float = 0.0,
+        room: str = "",
+        carrying: bool = False,
     ) -> Status:
-        """Tuck the arm, drive to a map sublocation and dock to its surface."""
-        self.manipulation.move_to_position("nav_pose")
+        """Drive to a map sublocation and dock to it; carrying keeps the arm where it is."""
+        if not carrying:
+            self.manipulation.move_to_position("nav_pose")
         self._shelf = None  # the scan only holds while the base stays put
         if say:
             self.hri.say(f"Now I will go to the {place.replace('_', ' ')}.", wait=False)
         # TODO(navigation): resolve the room from the sublocation inside move_to_location
-        status, _ = self.nav.move_to_location(self.room_of(place), place)
+        status, _ = self.nav.move_to_location(room or self.room_of(place), place)
         if status != Status.EXECUTION_SUCCESS:
             CLog.nav(self.node, "FAIL", f"Could not reach {place}.", level="error")
             return status

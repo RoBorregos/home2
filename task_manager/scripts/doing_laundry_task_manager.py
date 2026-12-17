@@ -1,365 +1,325 @@
 #!/usr/bin/env python3
+
 """
-Task Manager for Doing Laundry Task
+Doing Laundry as a behaviour tree driven by task_manager/config/tasks/laundry.json.
+Debug: -p start_at:=basket|basket_clothes|washer_clothes -p state_file:=<snapshot.json>
+-p mock_areas:=navigation,vision -p step:=true -p spec_file:=<laundry.json>
 """
 
-import math
+import json
+import time
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
 
-from frida_constants.vision_constants import CAMERA_FRAME
 import rclpy
+from ament_index_python.packages import get_package_share_directory
 from rclpy.node import Node
-from rclpy.duration import Duration
-from geometry_msgs.msg import PointStamped
-from tf2_ros import Buffer, TransformListener, TransformException
-from task_manager.utils.logger import Logger
-from task_manager.utils.status import Status
-from task_manager.utils.subtask_manager import SubtaskManager, Task
-from frida_constants.manipulation_constants import CLOTHES_BASKET_EXIT_HEIGHT
 
-ATTEMPT_LIMIT = 3
-# Pick clothes from the basket and place on the table.
-BASKET_PLACE_ROUNDS = 2
-# Pick clothes in Washing Machine and bring to the table.
-WM_PLACE_ROUNDS = 1
+from frida_constants.manipulation_constants import CLOTHES_BASKET_EXIT_HEIGHT
+from task_manager.utils.bt import Action, ForEach, RunLog, TreeRunner, optional, retry, sequence
+from task_manager.utils.colored_logger import CLog
+from task_manager.utils.status import Status
+from task_manager.utils.subtask_manager import SubtaskManager
+from task_manager.utils.task import Task
+
+OK = Status.EXECUTION_SUCCESS
+
+
+@dataclass
+class Load:
+    source: str  # basket | washer
+    status: str = "pending"  # pending | picked | placed | skipped
+
+
+@dataclass
+class LaundryState:
+    """What the task remembers; dumped after every leaf and loadable with state_file."""
+
+    started_at: float | None = None
+    location: str | None = None
+    holding: str | None = None  # basket | clothes
+    basket_point: list | None = None  # map [x, y]
+    loads: list = field(default_factory=list)
+
+    @classmethod
+    def from_dict(cls, d: dict) -> "LaundryState":
+        d = dict(d)
+        d["loads"] = [Load(**load) for load in d.get("loads", [])]
+        return cls(**d)
+
+
+def load_spec(path: str = "") -> dict:
+    """Task rules from the spec JSON (defaults to the installed one)."""
+    if not path:
+        share = Path(get_package_share_directory("task_manager"))
+        path = share / "config" / "tasks" / "laundry.json"
+    return json.loads(Path(path).read_text())
+
+
+class DoingLaundry:
+    """Task tree; leaf names match the laundry display steps."""
+
+    PHASES = ("start", "basket", "basket_clothes", "washer_clothes")
+
+    def __init__(self, sm, spec: dict, state: LaundryState, node, clock=time.time):
+        self.sm = sm
+        self.spec = spec
+        self.state = state
+        self.node = node
+        self.clock = clock
+        if not state.loads:
+            state.loads = [Load("basket") for _ in range(spec["basket_loads"])]
+            state.loads += [Load("washer") for _ in range(spec["washer_loads"])]
+
+    def elapsed(self) -> float:
+        return 0.0 if self.state.started_at is None else self.clock() - self.state.started_at
+
+    def say(self, text: str) -> Status:
+        self.sm.hri.say(text, wait=False)
+        return OK
+
+    def placed(self, source: str) -> int:
+        return sum(x.source == source and x.status == "placed" for x in self.state.loads)
+
+    def retried(self, name: str, fn):
+        return retry(Action(name, fn), self.spec["attempts"])
+
+    # ── Leaves ──
+
+    def wait_start(self) -> Status:
+        self.sm.manipulation.move_to_position("nav_pose")
+        self.say("Waiting for the start button.")
+        while not (self.sm.hri.start_button_clicked or self.sm.hri.mock_data):
+            rclpy.spin_once(self.node, timeout_sec=0.1)
+        self.say("Waiting for the door to open.")
+        while self.sm.nav.check_door()[0] != OK:
+            rclpy.spin_once(self.node, timeout_sec=0.1)
+        self.state.started_at = self.clock()
+        return OK
+
+    def go(self, place: str, dock: bool = False) -> Status:
+        if self.state.location == place:
+            return OK
+        status = self.sm.composite.navigate_and_dock(
+            place, dock=dock, room=self.spec["room"], carrying=self.state.holding is not None
+        )
+        self.state.location = place if status == OK else None
+        return status
+
+    def scan_basket(self) -> Status:
+        self.say("Looking for the laundry basket.")
+        status, dets = self.sm.vision.detect_objects(label="laundry_basket", timeout=5)
+        if status != OK or not dets:
+            return Status.TARGET_NOT_FOUND
+        # Projected now: a camera-frame point goes stale once the arm moves
+        point = self.sm.nav.to_map_point(min(dets, key=lambda d: d.distance).point3d)
+        if point is None:
+            return Status.EXECUTION_ERROR
+        self.state.basket_point = [point.point.x, point.point.y]
+        return OK
+
+    def approach_basket(self) -> Status:
+        """Stop parallel to the detected basket, with it on the robot's right."""
+        self.say("Approaching the laundry basket.")
+        self.sm.manipulation.move_to_position("nav_pose")
+        self.state.location = None
+        status, _ = self.sm.nav.approach_point(
+            self.state.basket_point,
+            standoff=self.spec["basket_standoff_m"],
+            align="right",
+            final_distance=self.spec["basket_side_distance_m"],
+        )
+        return status
+
+    def pick_basket(self) -> Status:
+        self.say("Picking up the laundry basket.")
+        status = self.sm.manipulation.pick_object("laundry_basket")
+        if status == OK:
+            self.state.holding = "basket"
+            self.sm.hri.publish_display_capture("Picked laundry basket")
+        return status
+
+    def unload_basket(self) -> Status:
+        status = self.sm.manipulation.open_gripper()
+        if status != OK:
+            return status
+        self.state.holding = None
+        self.say("Basket delivered to the table.")
+        self.sm.hri.publish_display_capture("Basket delivered to table")
+        lifted = self.sm.manipulation.move_arm_vertical(CLOTHES_BASKET_EXIT_HEIGHT, descend=False)
+        if lifted != OK:
+            CLog.manip(self.node, "PLACE", "Could not lift the arm off the basket.", level="warn")
+        self.sm.manipulation.move_to_position("look_side_low_stare")
+        self.sm.composite.wait(2.0)
+        return OK
+
+    def free_gripper(self) -> Status:
+        """Put down whatever is held; the next pick opens the gripper and would drop it."""
+        if not self.state.holding:
+            return OK
+        has_basket = self.state.holding == "basket"
+        status = self.go(self.spec["table"], dock=has_basket)
+        if status != OK:
+            return status
+        return self.unload_basket() if has_basket else self.place_clothes()
+
+    def pick_clothes(self, load: Load) -> Status:
+        source = "basket" if load.source == "basket" else "washing machine"
+        self.say(f"Picking clothes from the {source}.")
+        status = self.sm.manipulation.pick_object("clothes")
+        if status == OK:
+            load.status = "picked"
+            self.state.holding = "clothes"
+            self.sm.hri.publish_display_capture(
+                f"Picked clothes from {source}", data={"round": self.placed(load.source) + 1}
+            )
+        return status
+
+    def place_clothes(self, load: Load | None = None) -> Status:
+        self.say("Placing clothes on the table.")
+        self.sm.manipulation.move_to_position("nav_carry_bag_pose")
+        status = self.sm.manipulation.place(from_current=True)
+        if status == OK:
+            self.state.holding = None
+            if load:
+                load.status = "placed"
+            self.sm.hri.publish_display_capture("Placed clothes on table")
+        return status
+
+    def close_washer(self) -> Status:
+        # TODO(manipulation): push the door shut; this only keeps the gripper closed
+        return self.sm.manipulation.close_gripper()
+
+    # ── Loops ──
+
+    def next_load(self, source: str):
+        pending = (x for x in self.state.loads if x.source == source and x.status == "pending")
+        return next(pending, None)
+
+    @staticmethod
+    def done(load: Load, ok: bool):
+        if load.status != "placed":
+            load.status = "skipped"
+
+    def basket_load(self, load: Load):
+        table = self.spec["table"]
+        return sequence(
+            "basket_load",
+            Action("ensure_gripper_empty", self.free_gripper),
+            self.retried("navigate_to_laundry_table", lambda: self.go(table)),
+            self.retried("pick_clothes_basket", lambda: self.pick_clothes(load)),
+            Action("place_clothes_table", lambda: self.place_clothes(load)),
+        )
+
+    def washer_load(self, load: Load):
+        table, washer = self.spec["table"], self.spec["washer"]
+        steps = [
+            Action("ensure_gripper_empty", self.free_gripper),
+            self.retried("navigate_to_laundry_machine", lambda: self.go(washer)),
+            self.retried("pick_clothes_wm", lambda: self.pick_clothes(load)),
+        ]
+        last = [x for x in self.state.loads if x.source == "washer"][-1]
+        if load is last:
+            steps.append(optional(Action("close_laundry_machine", self.close_washer)))
+        steps += [
+            self.retried("navigate_to_table_with_clothes", lambda: self.go(table)),
+            Action("place_clothes_table", lambda: self.place_clothes(load)),
+        ]
+        return sequence("washer_load", *steps)
+
+    def deliver_basket(self):
+        table, washer = self.spec["table"], self.spec["washer"]
+        reach = sequence(
+            "reach_basket",
+            Action("start", lambda: self.go(washer)),
+            self.retried("scan_for_basket", self.scan_basket),
+            Action("navigate_to_basket", self.approach_basket),
+        )
+        return sequence(
+            "deliver_basket",
+            retry(reach, self.spec["attempts"]),
+            self.retried("pick_laundry_basket", self.pick_basket),
+            self.retried("navigate_to_laundry_table", lambda: self.go(table, dock=True)),
+            Action("unload_laundry", self.unload_basket),
+        )
+
+    def loads_from(self, source: str, build):
+        return ForEach(f"{source}_clothes", lambda: self.next_load(source), build, self.done)
+
+    def build_tree(self, start_at: str = "start"):
+        if start_at not in self.PHASES:
+            raise ValueError(f"start_at must be one of {self.PHASES}")
+        phases = self.PHASES[self.PHASES.index(start_at) :]
+        children = []
+        if "start" in phases:
+            children.append(Action("wait_for_button", self.wait_start))
+        # Clothes come out of the basket only once it is on the table; the washer runs regardless
+        basket = [self.deliver_basket()] if "basket" in phases else []
+        if "basket_clothes" in phases:
+            basket.append(self.loads_from("basket", self.basket_load))
+            children.append(optional(sequence("basket_phase", *basket)))
+        children.append(self.loads_from("washer", self.washer_load))
+        return sequence("doing_laundry", *children)
 
 
 class DoingLaundryTM(Node):
-    """Task Manager for Doing Laundry"""
-
-    class TaskStates:
-        WAIT_FOR_BUTTON = "WAIT_FOR_BUTTON"
-        START = "START"
-        SCAN_FOR_BASKET = "SCAN_FOR_BASKET"
-        NAVIGATE_TO_BASKET = "NAVIGATE_TO_BASKET"
-        PICK_LAUNDRY_BASKET = "PICK_LAUNDRY_BASKET"
-        NAVIGATE_TO_LAUNDRY_TABLE = "NAVIGATE_TO_LAUNDRY_TABLE"
-        UNLOAD_LAUNDRY = "UNLOAD_LAUNDRY"
-        PICK_CLOTHES_BASKET = "PICK_CLOTHES_BASKET"
-        PLACE_CLOTHES_TABLE = "PLACE_CLOTHES_TABLE"
-        NAVIGATE_TO_LAUNDRY_MACHINE = "NAVIGATE_TO_LAUNDRY_MACHINE"
-        PICK_CLOTHES_WM = "PICK_CLOTHES_WM"
-        CLOSE_LAUNDRY_MACHINE = "CLOSE_LAUNDRY_MACHINE"
-        NAVIGATE_TO_TABLE_WITH_CLOTHES = "NAVIGATE_TO_TABLE_WITH_CLOTHES"
-        END = "END"
+    """ROS entry: params, subtask manager and the tree runner."""
 
     def __init__(self):
         super().__init__("doing_laundry_task_manager")
-        self.subtask_manager = SubtaskManager(self, task=Task.DOING_LAUNDRY, mock_areas=[])
-        self.current_state = DoingLaundryTM.TaskStates.WAIT_FOR_BUTTON
-        self.running_task = True
+        mock = self.declare_parameter("mock_areas", "").value
+        self.start_at = self.declare_parameter("start_at", "start").value
+        state_file = self.declare_parameter("state_file", "").value
+        spec_file = self.declare_parameter("spec_file", "").value
+        self.step = self.declare_parameter("step", False).value
+        self.log_dir = self.declare_parameter("log_dir", "~/.ros/laundry_runs").value
 
-        self.tf_buffer = Buffer()
-        self.tf_listener = TransformListener(self.tf_buffer, self)
-
-        # Per-action retry counters so basket/clothes failures don't share budget.
-        self.basket_pick_attempts = 0
-        self.clothes_pick_attempts = 0
-        self.basket_scan_attempts = 0
-
-        # Chosen basket sublocation ("basket_left"/"basket_right"), decided by scanning.
-        self.basket_sublocation = None
-
-        # Round counters for the two place loops.
-        self.basket_placed = 0
-        self.wm_placed = 0
-
-        self.subtask_manager.manipulation.move_to_position("nav_pose")
-        Logger.info(self, "DoingLaundryTM has started.")
-
-    def set_state(self, new_state: str):
-        """Update current state and publish it for the display."""
-        self.current_state = new_state
-        self.subtask_manager.hri.publish_display_step(new_state.lower())
-
-    def navigate_to(self, location: str, sublocation: str = "", say: bool = True):
-        """Navigate to location, resetting arm to nav_pose first."""
-        self.subtask_manager.vision.deactivate_face_recognition()
-        self.subtask_manager.manipulation.follow_face(False)
-        self.subtask_manager.manipulation.move_to_position("nav_pose")
-        if say:
-            Logger.info(self, f"Moving to {sublocation} in {location}")
-            self.subtask_manager.hri.say(f"Navigating to {sublocation}.", wait=False)
-        return self.subtask_manager.nav.move_to_location(location, sublocation)
-
-    def navigate_holding(self, location: str, sublocation: str = "", say: bool = True):
-        """Navigate while holding basket — does NOT reset arm to nav_pose."""
-        self.subtask_manager.vision.deactivate_face_recognition()
-        self.subtask_manager.manipulation.follow_face(False)
-        if say:
-            Logger.info(self, f"Carrying basket to {sublocation} in {location}")
-            self.subtask_manager.hri.say(f"Carrying basket to {sublocation}.", wait=False)
-        return self.subtask_manager.nav.move_to_location(location, sublocation)
-
-    def next_state_after_place(self):
-        """Decide where to go after placing clothes on the table."""
-        if self.basket_placed < BASKET_PLACE_ROUNDS:
-            Logger.info(
-                self,
-                f"Basket round {self.basket_placed}/{BASKET_PLACE_ROUNDS}. Next: pick from basket.",
-            )
-            return DoingLaundryTM.TaskStates.PICK_CLOTHES_BASKET
-        if self.wm_placed < WM_PLACE_ROUNDS:
-            Logger.info(
-                self,
-                f"WM round {self.wm_placed}/{WM_PLACE_ROUNDS}. Next: navigate to laundry machine.",
-            )
-            return DoingLaundryTM.TaskStates.NAVIGATE_TO_LAUNDRY_MACHINE
-        Logger.success(self, "All place rounds completed.")
-        return DoingLaundryTM.TaskStates.END
-
-    def _choose_nearest_basket(self, detection):
-        """Transform the basket detection to map frame and return the nearer
-        candidate sublocation ('basket_left' or 'basket_right')."""
-        ps = PointStamped()
-        ps.header.frame_id = CAMERA_FRAME
-        ps.point.x = float(detection.px)
-        ps.point.y = float(detection.py)
-        ps.point.z = float(detection.pz)
-        try:
-            tp = self.tf_buffer.transform(ps, "map", timeout=Duration(seconds=1.0))
-        except TransformException as e:
-            Logger.error(self, f"Basket TF transform failed: {e}")
-            return None
-
-        _, areas = self.subtask_manager.nav.retrieve_areas()
-        laundry = areas.get("laundry", {}) if isinstance(areas, dict) else {}
-        left = laundry.get("basket_left")
-        right = laundry.get("basket_right")
-        if not left or not right:
-            Logger.error(self, "basket_left/basket_right missing from areas.")
-            return None
-
-        dl = math.hypot(tp.point.x - left[0], tp.point.y - left[1])
-        dr = math.hypot(tp.point.x - right[0], tp.point.y - right[1])
-        Logger.info(self, f"Basket dist left={dl:.2f} right={dr:.2f}")
-        return "basket_left" if dl <= dr else "basket_right"
+        mock_areas = [a.strip() for a in mock.split(",") if a.strip()]
+        self.sm = SubtaskManager(self, task=Task.DOING_LAUNDRY, mock_areas=mock_areas)
+        spec = load_spec(spec_file)
+        state = LaundryState()
+        if state_file:
+            state = LaundryState.from_dict(json.loads(Path(state_file).read_text()))
+        elif self.start_at == "basket_clothes":
+            # This phase starts in front of the delivered basket
+            state.location = spec["table"]
+        # Node clock so the timers follow /clock under use_sim_time
+        self.laundry = DoingLaundry(
+            self.sm,
+            spec,
+            state,
+            self,
+            clock=lambda: self.get_clock().now().nanoseconds / 1e9,
+        )
+        CLog.fsm(self, "STATE", f"Laundry ready (start_at={self.start_at}, mock={mock_areas}).")
 
     def run(self):
-        if self.current_state == DoingLaundryTM.TaskStates.WAIT_FOR_BUTTON:
-            Logger.state(self, "Waiting for start button...")
-            self.subtask_manager.hri.say("Waiting for start button to be pressed.", wait=False)
-            self.subtask_manager.manipulation.move_to_position("nav_pose")
-
-            while not self.subtask_manager.hri.start_button_clicked:
-                rclpy.spin_once(self, timeout_sec=0.1)
-            Logger.success(self, "Start button pressed, Doing Laundry task will begin now")
-            self.set_state(DoingLaundryTM.TaskStates.START)
-
-        elif self.current_state == DoingLaundryTM.TaskStates.START:
-            Logger.state(self, "Starting Doing Laundry Task")
-            self.navigate_to("laundry", "safe_place")
-            self.set_state(DoingLaundryTM.TaskStates.SCAN_FOR_BASKET)
-
-        elif self.current_state == DoingLaundryTM.TaskStates.SCAN_FOR_BASKET:
-            Logger.info(self, "Scanning for the laundry basket to pick a location.")
-
-            self.navigate_to("laundry", "washing_machine")
-
-            self.subtask_manager.hri.say("Looking for the laundry basket.", wait=False)
-            status, dets = self.subtask_manager.vision.detect_objects(
-                label="laundry_basket", timeout=5
-            )
-
-            if status == Status.EXECUTION_SUCCESS and dets:
-                nearest = min(dets, key=lambda b: b.distance)
-                sublocation = self._choose_nearest_basket(nearest)
-                if sublocation is not None:
-                    self.basket_sublocation = sublocation
-                    self.basket_scan_attempts = 0
-                    Logger.success(self, f"Basket located at {sublocation}.")
-                    self.set_state(DoingLaundryTM.TaskStates.NAVIGATE_TO_BASKET)
-                    return
-
-            self.basket_scan_attempts += 1
-            if self.basket_scan_attempts >= ATTEMPT_LIMIT:
-                Logger.warn(
-                    self,
-                    "Basket scan failed after max attempts, defaulting to basket_left.",
-                )
-                self.basket_sublocation = "basket_left"
-                self.basket_scan_attempts = 0
-                self.set_state(DoingLaundryTM.TaskStates.NAVIGATE_TO_BASKET)
-            else:
-                Logger.warn(
-                    self,
-                    f"Basket not detected (attempt {self.basket_scan_attempts}), retrying.",
-                )
-
-        elif self.current_state == DoingLaundryTM.TaskStates.NAVIGATE_TO_BASKET:
-            Logger.info(self, f"Navigating to basket at {self.basket_sublocation}")
-            status, error = self.navigate_to("laundry", self.basket_sublocation)
-            if status == Status.EXECUTION_SUCCESS:
-                self.set_state(DoingLaundryTM.TaskStates.PICK_LAUNDRY_BASKET)
-            else:
-                Logger.error(self, f"Navigation failed: {error}. Retrying...")
-
-        elif self.current_state == DoingLaundryTM.TaskStates.PICK_LAUNDRY_BASKET:
-            Logger.info(self, "Requesting integrated basket pick.")
-            self.subtask_manager.hri.say("Picking up the laundry basket.", wait=False)
-            result = self.subtask_manager.manipulation.pick_object("laundry_basket")
-
-            if result == Status.EXECUTION_SUCCESS:
-                Logger.success(self, "Basket picked.")
-                self.subtask_manager.hri.publish_display_capture("Picked laundry basket")
-                self.basket_pick_attempts = 0
-                self.set_state(DoingLaundryTM.TaskStates.NAVIGATE_TO_LAUNDRY_TABLE)
-            else:
-                self.basket_pick_attempts += 1
-                if self.basket_pick_attempts >= ATTEMPT_LIMIT:
-                    Logger.error(self, "Basket pick failed after max attempts. Ending.")
-                    self.set_state(DoingLaundryTM.TaskStates.END)
-                else:
-                    Logger.warn(
-                        self,
-                        f"Basket pick failed (attempt {self.basket_pick_attempts}), re-scanning.",
-                    )
-
-        elif self.current_state == DoingLaundryTM.TaskStates.NAVIGATE_TO_LAUNDRY_TABLE:
-            Logger.info(self, "Navigating to laundry table while holding basket.")
-            status, error = self.navigate_holding("laundry", "table")
-            if status == Status.EXECUTION_SUCCESS:
-                Logger.success(self, "Reached laundry table with basket.")
-                self.set_state(DoingLaundryTM.TaskStates.UNLOAD_LAUNDRY)
-            else:
-                Logger.error(self, f"Navigation to table failed: {error}. Retrying...")
-
-        elif self.current_state == DoingLaundryTM.TaskStates.UNLOAD_LAUNDRY:
-            Logger.info(self, "Opening gripper to release basket.")
-            self.subtask_manager.manipulation.open_gripper()
-            self.subtask_manager.hri.say("Basket delivered to the table.", wait=False)
-            self.subtask_manager.hri.publish_display_capture("Basket delivered to table")
-            self.subtask_manager.manipulation.move_arm_vertical(
-                CLOTHES_BASKET_EXIT_HEIGHT, descend=False
-            )
-            self.subtask_manager.manipulation.move_to_position("look_side_low_stare")
-            for _ in range(20):
-                rclpy.spin_once(self, timeout_sec=0.1)
-            self.set_state(DoingLaundryTM.TaskStates.PICK_CLOTHES_BASKET)
-
-        elif self.current_state == DoingLaundryTM.TaskStates.PICK_CLOTHES_BASKET:
-            Logger.info(
-                self,
-                f"Picking clothes from basket ({self.basket_placed + 1}/{BASKET_PLACE_ROUNDS}).",
-            )
-            self.subtask_manager.hri.say("Picking clothes from the basket.", wait=False)
-            result = self.subtask_manager.manipulation.pick_object("clothes")
-
-            if result == Status.EXECUTION_SUCCESS:
-                Logger.success(self, "Clothes picked from basket.")
-                self.subtask_manager.hri.publish_display_capture(
-                    "Picked clothes from basket", data={"round": self.basket_placed + 1}
-                )
-                self.clothes_pick_attempts = 0
-                self.set_state(DoingLaundryTM.TaskStates.PLACE_CLOTHES_TABLE)
-            else:
-                self.clothes_pick_attempts += 1
-                if self.clothes_pick_attempts >= ATTEMPT_LIMIT:
-                    Logger.error(self, "Clothes pick from basket failed. Ending.")
-                    self.set_state(DoingLaundryTM.TaskStates.END)
-                else:
-                    Logger.warn(
-                        self,
-                        f"Basket clothes pick failed (attempt {self.clothes_pick_attempts}), retrying.",
-                    )
-
-        elif self.current_state == DoingLaundryTM.TaskStates.PLACE_CLOTHES_TABLE:
-            Logger.info(self, "Placing clothes on the laundry table.")
-            self.subtask_manager.hri.say("Placing clothes on the table.", wait=False)
-            self.subtask_manager.manipulation.move_to_position("nav_carry_bag_pose")
-            result = self.subtask_manager.manipulation.place(from_current=True)
-
-            if result == Status.EXECUTION_SUCCESS:
-                # Attribute the placement to whichever loop we are currently in.
-                if self.basket_placed < BASKET_PLACE_ROUNDS:
-                    self.basket_placed += 1
-                    Logger.success(
-                        self,
-                        f"Basket→table done {self.basket_placed}/{BASKET_PLACE_ROUNDS}.",
-                    )
-                else:
-                    self.wm_placed += 1
-                    Logger.success(
-                        self,
-                        f"WM→table done {self.wm_placed}/{WM_PLACE_ROUNDS}.",
-                    )
-                self.subtask_manager.hri.publish_display_capture(
-                    "Placed clothes on table",
-                    data={"basket_placed": self.basket_placed, "wm_placed": self.wm_placed},
-                )
-                self.set_state(self.next_state_after_place())
-            else:
-                Logger.error(self, "Place clothes failed. Ending task.")
-                self.set_state(DoingLaundryTM.TaskStates.END)
-
-        elif self.current_state == DoingLaundryTM.TaskStates.NAVIGATE_TO_LAUNDRY_MACHINE:
-            Logger.info(self, "Navigating to laundry machine.")
-            status, error = self.navigate_to("laundry", "washing_machine")
-            if status == Status.EXECUTION_SUCCESS:
-                Logger.success(self, "Reached laundry machine.")
-                self.set_state(DoingLaundryTM.TaskStates.PICK_CLOTHES_WM)
-            else:
-                Logger.error(self, f"Navigation to laundry machine failed: {error}. Retrying...")
-
-        elif self.current_state == DoingLaundryTM.TaskStates.PICK_CLOTHES_WM:
-            Logger.info(
-                self,
-                f"Picking clothes from washing machine ({self.wm_placed + 1}/{WM_PLACE_ROUNDS}).",
-            )
-            self.subtask_manager.hri.say("Picking clothes from the washing machine.", wait=False)
-            result = self.subtask_manager.manipulation.pick_object("clothes")
-
-            if result == Status.EXECUTION_SUCCESS:
-                Logger.success(self, "Clothes picked from washing machine.")
-                self.subtask_manager.hri.publish_display_capture(
-                    "Picked clothes from washing machine", data={"round": self.wm_placed + 1}
-                )
-                self.clothes_pick_attempts = 0
-                # Close the door now while we are still in front of the machine,
-                # but only once we have finished all WM pick rounds.
-                if (self.wm_placed + 1) >= WM_PLACE_ROUNDS:
-                    self.set_state(DoingLaundryTM.TaskStates.CLOSE_LAUNDRY_MACHINE)
-                else:
-                    self.set_state(DoingLaundryTM.TaskStates.NAVIGATE_TO_TABLE_WITH_CLOTHES)
-            else:
-                self.clothes_pick_attempts += 1
-                if self.clothes_pick_attempts >= ATTEMPT_LIMIT:
-                    Logger.error(self, "Clothes pick from WM failed. Ending.")
-                    self.set_state(DoingLaundryTM.TaskStates.END)
-                else:
-                    Logger.warn(
-                        self,
-                        f"WM clothes pick failed (attempt {self.clothes_pick_attempts}), retrying.",
-                    )
-
-        elif self.current_state == DoingLaundryTM.TaskStates.CLOSE_LAUNDRY_MACHINE:
-            Logger.info(self, "Closing laundry machine door.")
-            self.subtask_manager.hri.say("Closing the laundry machine door.", wait=False)
-            self.subtask_manager.manipulation.close_gripper()
-            Logger.success(self, "Laundry machine door closed.")
-            self.subtask_manager.hri.publish_display_capture("Laundry machine door closed")
-            self.set_state(DoingLaundryTM.TaskStates.NAVIGATE_TO_TABLE_WITH_CLOTHES)
-
-        elif self.current_state == DoingLaundryTM.TaskStates.NAVIGATE_TO_TABLE_WITH_CLOTHES:
-            Logger.info(self, "Navigating back to the laundry table with clothes.")
-            status, error = self.navigate_holding("laundry", "table")
-            if status == Status.EXECUTION_SUCCESS:
-                self.set_state(DoingLaundryTM.TaskStates.PLACE_CLOTHES_TABLE)
-            else:
-                Logger.error(self, f"Navigation back to table failed: {error}. Retrying...")
-
-        elif self.current_state == DoingLaundryTM.TaskStates.END:
-            Logger.state(self, "Ending task")
-            self.subtask_manager.hri.say("Laundry task finished. I will rest now.")
-            self.running_task = False
+        laundry = self.laundry
+        if self.start_at != "start":
+            # A snapshot's stamp comes from another run's clock
+            laundry.state.started_at = laundry.clock()
+        log = RunLog(
+            self.log_dir,
+            snapshot=lambda: asdict(laundry.state),
+            on_leaf=self.sm.hri.publish_display_step,
+            step=self.step,
+        )
+        runner = TreeRunner(laundry.build_tree(self.start_at), log)
+        runner.run(spin=lambda: rclpy.spin_once(self, timeout_sec=0.0))
+        self.sm.hri.publish_display_step("end")
+        self.sm.hri.say("Laundry task finished. I will rest now.")
+        if laundry.state.holding is None:
+            self.sm.manipulation.move_to_position("nav_pose")
+        CLog.fsm(self, "TIMER", f"Total {laundry.elapsed():.1f}s — log in {log.dir}")
+        for name, seconds in log.report():
+            CLog.fsm(self, "TIMER", f"{name}: {seconds:.1f}s")
 
 
 def main(args=None):
     rclpy.init(args=args)
     node = DoingLaundryTM()
     try:
-        while rclpy.ok() and node.running_task:
-            rclpy.spin_once(node, timeout_sec=0.1)
-            node.run()
+        node.run()
     except KeyboardInterrupt:
         pass
     finally:
