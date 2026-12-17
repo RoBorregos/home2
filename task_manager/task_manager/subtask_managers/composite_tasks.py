@@ -1,18 +1,34 @@
 """Subtasks that combine several areas (vision, manipulation, navigation, hri)."""
 
+import time
+
 import rclpy
 from geometry_msgs.msg import PointStamped
 from rclpy.duration import Duration
+from rclpy.qos import qos_profile_sensor_data
+from sensor_msgs.msg import Image
 from tf2_ros import Buffer, TransformException, TransformListener
 from tf2_geometry_msgs import do_transform_point  # noqa: F401 (registers transform type)
 
 from frida_constants.manipulation_constants import GRIPPER_GRASP_STATE_TOPIC
-from frida_constants.vision_constants import CAMERA_FRAME
+from frida_constants.vision_constants import CAMERA_FRAME, CAMERA_TOPIC, DETECTIONS_IMAGE_TOPIC
 from frida_interfaces.msg import GripperGraspState
 from task_manager.utils.colored_logger import CLog
+from task_manager.utils.detection_view import (
+    a,
+    draw_boxes,
+    spoken,
+    to_msg,
+    to_rgb,
+    unique_detections,
+)
 from task_manager.utils.grasp_confirmation import count_by_class, picked_ok
 from task_manager.utils.shelf_pick_logic import MIN_REACHABLE_SHELF_Z
 from task_manager.utils.status import Status
+
+PERCEPTION_VIEW_TOPIC = "/task_manager/perception_view"
+SHELF_LEVEL_TOL_M = 0.15
+PLURALS = {"dish": "dishes", "food": "food", "cleaning_supply": "cleaning supplies"}
 
 
 class CompositeTasks:
@@ -32,6 +48,7 @@ class CompositeTasks:
         # The grasp bit is trusted only once the gripper sensor has published
         self.grasp_sensor = False
         node.create_subscription(GripperGraspState, GRIPPER_GRASP_STATE_TOPIC, self._gripper_cb, 10)
+        self._view_pub = node.create_publisher(Image, PERCEPTION_VIEW_TOPIC, 1)
 
     def enable_tf(self):
         """Start the TF listener; call early so the buffer is filled before the first lookup."""
@@ -123,7 +140,95 @@ class CompositeTasks:
         """Say each object name; every announced instance scores recognize points."""
         for name in names:
             if name and name != "unknown":
-                self.hri.say(f"I see a {name}.")
+                self.hri.say(f"I see {a(name)}.")
+
+    # ── Showing perception on the display ──
+
+    def snapshot_frame(self, timeout: float = 1.5):
+        """Next camera frame as RGB, or None; take it right after detecting so the boxes match."""
+        if self.vision.mock_data:
+            return None
+        got = []
+        sub = self.node.create_subscription(
+            Image, CAMERA_TOPIC, got.append, qos_profile_sensor_data
+        )
+        end = time.monotonic() + timeout
+        while not got and time.monotonic() < end:
+            rclpy.spin_once(self.node, timeout_sec=0.05)
+        self.node.destroy_subscription(sub)
+        if not got:
+            CLog.vision(self.node, "VIEW", "No camera frame to freeze.", level="warn")
+            return None
+        return to_rgb(got[0])
+
+    def _show(self, rgb, boxes=(), caption=""):
+        self._view_pub.publish(to_msg(draw_boxes(rgb, list(boxes), caption)))
+
+    def show_objects(self, detections, frame, budget_s: float = 40.0, referee_wait_s: float = 3.0):
+        """Frozen frame with one box per "I see a X"; past the budget the rest are only named."""
+        dets = unique_detections(detections)
+        if not dets:
+            return []
+        if frame is not None:
+            # Switch first so the display is subscribed before the first box goes out
+            self._show(frame)
+            self.hri.publish_display_topic(PERCEPTION_VIEW_TOPIC)
+            if referee_wait_s > 0:
+                # Never blocks: no answer within the wait just moves on
+                self.hri.confirm(
+                    "Referee, please look at my screen. Are you ready?",
+                    retries=1,
+                    wait_between_retries=referee_wait_s,
+                )
+        start = time.monotonic()
+        for i, det in enumerate(dets):
+            if time.monotonic() - start > budget_s:
+                rest = ", ".join(a(d.classname) for d in dets[i:])
+                self.hri.say(f"I also see {rest}.")
+                break
+            seen = f"I see {a(det.classname)}"
+            if frame is not None:
+                box = (det.x1, det.y1, det.x2, det.y2, spoken(det.classname))
+                self._show(frame, [box], f"{i + 1}/{len(dets)}  {seen}")
+            self.hri.say(f"{seen}.")
+        if frame is not None:
+            self.hri.publish_display_topic(DETECTIONS_IMAGE_TOPIC)
+        CLog.vision(
+            self.node, "VIEW", f"Announced {len(dets)} objects in {time.monotonic() - start:.1f}s."
+        )
+        return [d.classname for d in dets]
+
+    def explain_shelf(self, name: str, level: int, height: float, shelf_objects: list[str]):
+        """Say why the object goes on this level and box its neighbors of the same category."""
+        category = self.hri.deterministic_categorization(name)
+        group = PLURALS.get(category, f"{category}s").replace("_", " ")
+        same = [
+            o
+            for o in shelf_objects
+            if o != name and self.hri.deterministic_categorization(o) == category
+        ]
+        reason = f", next to the other {group}" if same else ""
+        boxes = []
+        frame = None
+        if not self.vision.mock_data:
+            _, dets = self.vision.detect_objects(timeout=2.0)
+            frame = self.snapshot_frame()
+            for d in dets or []:
+                if (
+                    d.classname == name
+                    or self.hri.deterministic_categorization(d.classname) != category
+                ):
+                    continue
+                point = self.detection_point(d)
+                # Boxes on other boards would point at the wrong level
+                if point is not None and abs(point[2] - height) <= SHELF_LEVEL_TOL_M:
+                    boxes.append((d.x1, d.y1, d.x2, d.y2, spoken(d.classname)))
+        if frame is not None:
+            caption = f"{spoken(name)} -> shelf {level}" + (f" (with the {group})" if same else "")
+            self._show(frame, boxes, caption)
+            self.hri.publish_display_topic(PERCEPTION_VIEW_TOPIC)
+        self.hri.say(f"The {spoken(name)} goes on shelf {level}{reason}.", wait=False)
+        return frame is not None
 
     # ── Gripper ──
 
@@ -240,10 +345,17 @@ class CompositeTasks:
             idx = next((int(i) for i, names in to_add.items() if name in names), None)
         # The right level is still announced; unreachable ones give way to the nearest reachable
         order = [i for i, (h, _) in enumerate(shelf) if h >= MIN_REACHABLE_SHELF_Z]
+        shown = False
         if idx is not None and idx < len(shelf):
-            self.hri.say(f"The {name} goes on shelf {idx + 1}.", wait=False)
+            shown = self.explain_shelf(name, idx + 1, shelf[idx][0], shelf[idx][1])
             order.sort(key=lambda i: abs(shelf[i][0] - shelf[idx][0]))
-        targets = [shelf[i][0] for i in order]
+        status = self._place_on_levels(name, shelf, [shelf[i][0] for i in order], attempts)
+        if shown:
+            self.hri.publish_display_topic(DETECTIONS_IMAGE_TOPIC)
+        return status
+
+    def _place_on_levels(self, name: str, shelf, targets: list[float], attempts: int) -> Status:
+        """Try each board height in order until a place succeeds."""
         rescanned = False
         for height in targets:
             for attempt in range(1, attempts + 1):
