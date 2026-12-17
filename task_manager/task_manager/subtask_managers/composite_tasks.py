@@ -204,16 +204,20 @@ class CompositeTasks:
             level = self.manipulation.last_shelf_level
             if status == Status.EXECUTION_SUCCESS and not self._grasp_holds(use_grasp_detector):
                 status = Status.EXECUTION_ERROR
-            if status == Status.EXECUTION_SUCCESS and vision_confirm and level:
-                # A held object is closer than the camera's minimum depth, so a rescan skips it
-                rescan = self.shelf_scan(rescan=True)
-                if rescan and level <= len(rescan) and level <= len(before):
-                    was = count_by_class(before[level - 1][1])
-                    now = count_by_class(rescan[level - 1][1])
-                    if not picked_ok(was, now, target):
-                        # Retrying opens the gripper, which would drop an object that may be held
-                        CLog.manip(self.node, "PICK", f"{name} grasp unconfirmed.", level="warn")
-                        return Status.EXECUTION_ERROR
+            if status == Status.EXECUTION_SUCCESS and vision_confirm and 0 < level <= len(before):
+                was = count_by_class(before[level - 1][1])
+                # Vision can only confirm a target that was seen before the pick
+                if was.get(target, 0) > 0:
+                    # A held object is closer than the camera's minimum depth, so a rescan skips it
+                    rescan = self.shelf_scan(rescan=True)
+                    if rescan and level <= len(rescan):
+                        now = count_by_class(rescan[level - 1][1])
+                        if not picked_ok(was, now, target):
+                            # Retrying opens the gripper, which would drop an object that may be held
+                            CLog.manip(
+                                self.node, "PICK", f"{name} grasp unconfirmed.", level="warn"
+                            )
+                            return Status.EXECUTION_ERROR
             if status == Status.EXECUTION_SUCCESS:
                 return status
             CLog.manip(self.node, "PICK", f"Shelf pick {name} failed {attempt}/{attempts}.")
