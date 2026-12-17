@@ -42,3 +42,18 @@ def test_interleaved_then_fallback():
     assert [s for *_, s in _statuses(c)] == ["done", "skipped", "done", "current"]
     c.finish(say1, False)
     assert _statuses(c)[3][2] == "failed"
+
+
+def test_raised_handler_and_batch_end():
+    a, b, c = _pa(0, 0, "go_to"), _pa(0, 1, "pick_object"), _pa(1, 0, "count")
+    cl = PlanChecklist(lambda x: "", first_cmd=3)  # second batch starts at command 3
+    cl.reset([a, b, c])
+    cl.start(a)  # handler raises: no finish()
+    cl.start(c)  # b never ran
+    assert [s for *_, s in _statuses(cl)] == ["failed", "skipped", "current"]
+    cl.close()
+    assert _statuses(cl) == [
+        (3, "go_to", "failed"),
+        (3, "pick_object", "skipped"),
+        (4, "count", "failed"),
+    ]

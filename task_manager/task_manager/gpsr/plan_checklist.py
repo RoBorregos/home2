@@ -14,8 +14,9 @@ PENDING, CURRENT, DONE, FAILED, SKIPPED = "pending", "current", "done", "failed"
 
 
 class PlanChecklist:
-    def __init__(self, describe: Callable[[Any], str]):
+    def __init__(self, describe: Callable[[Any], str], first_cmd: int = 1):
         self._describe = describe  # action -> short human text, e.g. "pick the apple"
+        self._first_cmd = first_cmd  # display number of source_cmd 0 (later batches)
         self._items: dict[tuple[int, int], dict] = {}
 
     def reset(self, actions: Sequence[PlanAction]) -> None:
@@ -31,7 +32,7 @@ class PlanChecklist:
             self._items[key] = {
                 "step": getattr(pa.action, "action", "?"),
                 "target": self._describe(pa.action),
-                "cmd": pa.source_cmd + 1,
+                "cmd": pa.source_cmd + self._first_cmd,
                 "status": status,
             }
 
@@ -39,18 +40,25 @@ class PlanChecklist:
         key = (pa.source_cmd, pa.source_idx)
         if key not in self._items:
             return
-        # Steps before this one that never ran were skipped (fallback resume).
+        # Steps before this one: never ran -> skipped (fallback resume); still
+        # current -> its handler raised, so it never reported back.
         for k, item in self._items.items():
             if k == key:
                 break
-            if item["status"] == PENDING:
-                item["status"] = SKIPPED
+            if item["status"] in (PENDING, CURRENT):
+                item["status"] = SKIPPED if item["status"] == PENDING else FAILED
         self._items[key]["status"] = CURRENT
 
     def finish(self, pa: PlanAction, success: bool) -> None:
         item = self._items.get((pa.source_cmd, pa.source_idx))
         if item is not None:
             item["status"] = DONE if success else FAILED
+
+    def close(self) -> None:
+        """Batch over: nothing is running and nothing left will run."""
+        for item in self._items.values():
+            if item["status"] in (PENDING, CURRENT):
+                item["status"] = SKIPPED if item["status"] == PENDING else FAILED
 
     def to_json(self) -> str:
         return json.dumps(list(self._items.values()))
