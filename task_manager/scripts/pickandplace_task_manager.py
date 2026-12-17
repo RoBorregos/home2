@@ -15,6 +15,7 @@ from pathlib import Path
 import rclpy
 from ament_index_python.packages import get_package_share_directory
 from rclpy.node import Node
+from std_msgs.msg import String
 
 from task_manager.utils.bt import Action, ForEach, RunLog, TreeRunner, optional, sequence
 from task_manager.utils.colored_logger import CLog
@@ -23,6 +24,24 @@ from task_manager.utils.subtask_manager import SubtaskManager
 from task_manager.utils.task import Task
 
 OK = Status.EXECUTION_SUCCESS
+PPC_STEP_TOPIC = "/pickandplace/display/task_step"
+# Leaf names the PPC display doesn't know; ensure_gripper_empty is left out so the display keeps its phase
+DISPLAY_ALIASES = {"wait_start": "wait_for_button", "navigate_to_table": "cleanup_loop"}
+DISPLAY_STEPS = {
+    "wait_for_button",
+    "start",
+    "perceive_table",
+    "cleanup_loop",
+    "pick_object",
+    "navigate_to_placement",
+    "place_object",
+    "navigate_to_item_source",
+    "pick_breakfast_item",
+    "navigate_to_dining",
+    "pour_into_bowl",
+    "place_breakfast_item",
+    "end",
+}
 
 
 @dataclass
@@ -262,6 +281,8 @@ class PickAndPlaceTM(Node):
         mock_areas = [a.strip() for a in mock.split(",") if a.strip()]
         self.sm = SubtaskManager(self, task=Task.PICK_AND_PLACE, mock_areas=mock_areas)
         self.sm.composite.enable_tf()
+        # Own publisher: hri.publish_display_step is mockable and goes silent under mock_areas
+        self.display_pub = self.create_publisher(String, PPC_STEP_TOPIC, 10)
         state = PPCState()
         if state_file:
             state = PPCState.from_dict(json.loads(Path(state_file).read_text()))
@@ -275,6 +296,12 @@ class PickAndPlaceTM(Node):
         )
         CLog.fsm(self, "STATE", f"PPC ready (start_at={self.start_at}, mock={mock_areas}).")
 
+    def show_step(self, leaf: str):
+        """Publish a leaf as a PPC display step; unknown leaves are skipped."""
+        step = DISPLAY_ALIASES.get(leaf, leaf)
+        if step in DISPLAY_STEPS:
+            self.display_pub.publish(String(data=step))
+
     def run(self):
         ppc = self.ppc
         if self.start_at != "start":
@@ -283,12 +310,12 @@ class PickAndPlaceTM(Node):
         log = RunLog(
             self.log_dir,
             snapshot=lambda: asdict(ppc.state),
-            on_leaf=self.sm.hri.publish_display_step,
+            on_leaf=self.show_step,
             step=self.step,
         )
         runner = TreeRunner(ppc.build_tree(self.start_at), log, ppc.out_of_time)
         runner.run(spin=lambda: rclpy.spin_once(self, timeout_sec=0.0))
-        self.sm.hri.publish_display_step("end")
+        self.show_step("end")
         self.sm.manipulation.move_to_position("nav_pose")
         CLog.fsm(self, "TIMER", f"Total {ppc.elapsed():.1f}s — log in {log.dir}")
         for name, seconds in log.report():
