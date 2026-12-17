@@ -25,7 +25,6 @@ from task_manager.utils.task import Task
 
 OK = Status.EXECUTION_SUCCESS
 PPC_STEP_TOPIC = "/pickandplace/display/task_step"
-# Leaf names the PPC display doesn't know; ensure_gripper_empty is left out so the display keeps its phase
 DISPLAY_ALIASES = {"wait_start": "wait_for_button", "navigate_to_table": "cleanup_loop"}
 DISPLAY_STEPS = {
     "wait_for_button",
