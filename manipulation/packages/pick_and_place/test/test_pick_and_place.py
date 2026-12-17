@@ -17,6 +17,7 @@ from types import SimpleNamespace
 import pytest
 import yaml
 from contextlib import contextmanager
+from dataclasses import replace
 from scipy.spatial.transform import Rotation
 
 from fakes import (
@@ -161,6 +162,18 @@ def test_cartesian_approach_backs_off_and_closes_in_along_the_grasp_axis():
     )
     assert arm.close_settles == [0.0]
     assert "move_to_pose" not in arm.calls
+
+
+@pytest.mark.parametrize("rate", [None, 1000.0])
+def test_cartesian_approach_skips_a_drive_through_the_wrist_singularity(rate):
+    """A wrist flip mid-drive is xArm C24, which aborts the whole task."""
+    profile = replace(
+        load_profiles(PROFILES_PATH)[PICK_STRATEGY_GEOMETRIC], max_drive_joint_speed=0.5
+    )
+    arm = FakeArm(drive_rates=[rate])
+    with pytest.raises(PickAttemptFailed, match="singularity|no IK"):
+        CartesianApproachPick(profile).attempt(arm, candidate())
+    assert "move_to_pregrasp" not in arm.calls
 
 
 @pytest.mark.parametrize("mode1_restored", [True, False])
