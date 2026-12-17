@@ -1,0 +1,24 @@
+{
+  "time_limit_s": 420.0,
+  "entrance": ["entrance", ""],
+  "seats": ["living_room", "sofa"],
+  "wait_area": ["living_room", ""],
+  "seat_angles": [0, -45, -90, -135, 45, 90, 135, 180],
+  "follow_host": false,
+  "steps": {
+    "wait_for_door": {"estimate": 12, "priority": "MUST"},
+    "start": {"estimate": 20, "priority": "MUST"},
+    "wait_for_guest": {"estimate": 5, "priority": "MUST"},
+    "greeting": {"estimate": 25, "priority": "HIGH"},
+    "save_face": {"estimate": 8, "priority": "HIGH"},
+    "navigate_to_living_room": {"estimate": 20, "priority": "MUST"},
+    "find_seat": {"estimate": 12, "priority": "HIGH"},
+    "navigate_to_wait_area": {"estimate": 20, "priority": "MUST"},
+    "show_video_take_bag": {"estimate": 10, "priority": "LOW"},
+    "take_bag": {"estimate": 25, "priority": "HIGH"},
+    "introduction": {"estimate": 15, "priority": "MUST"},
+    "follow_person": {"estimate": 60, "priority": "LOW"},
+    "take_bag_deliver": {"estimate": 10, "priority": "HIGH"},
+    "end": {"estimate": 5, "priority": "MUST"}
+  }
+}

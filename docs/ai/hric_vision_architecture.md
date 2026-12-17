@@ -1,4 +1,4 @@
-# HRIC vision architecture — models → nodes → interfaces → subtask manager → FSM
+# HRIC vision architecture — models → nodes → interfaces → subtask manager → behaviour tree
 
 Audited 2026-07-02 against `hric_task_manager.py`, `vision_tasks.py`, `hric_launch.py`
 and every vision node. This is the *actual* wiring, not the intended one — mismatches
@@ -43,9 +43,9 @@ home2-zed ──CAMERA_TOPIC(raw)──┬─▶ image_orienter ──IMAGE_ORIE
 this is safe only because `describe_person` runs in SAVE_FACE (camera upright); any future
 moondream call while carrying the bag (camera at 180°) would query upside-down frames.
 
-## 3. FSM state → subtask call → interface → node → model
+## 3. Tree step → subtask call → interface → node → model
 
-| FSM state | vision_tasks call | ROS interface (frida_interfaces) | Node | Model used |
+| Tree step | vision_tasks call | ROS interface (frida_interfaces) | Node | Model used |
 |---|---|---|---|---|
 | init / all navigate states | `deactivate_face_recognition()` | topic `/vision/face_recognition/active` (Bool, hardcoded string) | face_recognition | — (pauses InsightFace) |
 | init, FIND_SEAT | `camera_upside_down(bool)` | topic CAMERA_ROTATION_TOPIC (Int16) | image_orienter, tracker, hric_commands | — |
@@ -69,7 +69,7 @@ Non-vision areas per state (for context): HRI (`say`, `ask_and_confirm` STT/LLM,
 
 ```mermaid
 flowchart LR
-    subgraph TM["home2-integration: hric_task_manager (FSM)"]
+    subgraph TM["home2-integration: hric_task_manager (behaviour tree)"]
         WFG[WAIT_FOR_GUEST] --> GR[GREETING] --> SF[SAVE_FACE]
         SF -->|guest1| NLR1[NAV_TO_LIVING_ROOM] --> FS[FIND_SEAT]
         SF -->|guest2| TB[TAKE_BAG] --> NLR1

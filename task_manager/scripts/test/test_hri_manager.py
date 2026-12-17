@@ -516,12 +516,11 @@ class TestHriManager(Node):
         hric.SubtaskManager = lambda node, task, mock_areas=None: SubtaskManager(node, task, mocked)
 
         node = hric.HRIC_TM()
-        node.subtask_manager.hri.start_button_clicked = True
-        node.time_limit = HRIC_BUDGET_TIME_LIMIT  # read when the budget starts, after the button
+        node.sm.hri.start_button_clicked = True
+        # Read when the budget starts, after the button
+        node.hric.time_limit = HRIC_BUDGET_TIME_LIMIT
         try:
-            while rclpy.ok() and node.running_task:
-                rclpy.spin_once(node, timeout_sec=0.1)
-                node.run()
+            node.run()
         finally:
             node.destroy_node()
 
