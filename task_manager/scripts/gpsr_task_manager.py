@@ -192,6 +192,11 @@ class GPSRTM(Node):
         text = self.subtask_manager.hri.parse_plan_to_text([action])
         return text.removeprefix("My plan is to ").rstrip(".").replace("_", " ")
 
+    def _show_new_checklist(self, actions) -> None:
+        self._checklist = PlanChecklist(self._describe_action, self.executed_commands + 1)
+        self._checklist.reset(actions)
+        self._publish_checklist()
+
     def _publish_checklist(self) -> None:
         self._plan_pub.publish(String(data=self._checklist.to_json()))
 
@@ -329,9 +334,7 @@ class GPSRTM(Node):
             f"Merged {len(self.batched_commands)} commands → "
             f"{len(plan.actions)} interleaved actions"
         )
-        self._checklist = PlanChecklist(self._describe_action)
-        self._checklist.reset(plan.actions)
-        self._publish_checklist()
+        self._show_new_checklist(plan.actions)
         spoken = self._spoken_merged_plan(plan)
         self.subtask_manager.hri.say(f"I will now execute the merged plan: {spoken}")
         self.subtask_manager.hri.publish_display_step("executing", GPSR_TASK_STEP_TOPIC)
@@ -385,6 +388,8 @@ class GPSRTM(Node):
             time.sleep(0.1)
 
         self.get_logger().info(f"Batch tree finished with status={root.status}")
+        self._checklist.close()
+        self._publish_checklist()
         self._location_cache.clear()
         self._areas = None
 
@@ -520,6 +525,9 @@ class GPSRTM(Node):
                 if self.interleave_enabled:
                     self.batched_commands.append(CommandListLLM(commands=self.commands))
                     self._publish_command_index(self.executed_commands + len(self.batched_commands))
+                    # Preview while the rest are heard: commands in order, unmerged.
+                    preview = merge(self.batched_commands).fallback
+                    self._show_new_checklist([pa for per_cmd in preview for pa in per_cmd])
                     plan_text = self.subtask_manager.hri.parse_plan_to_text(self.commands)
                     self.subtask_manager.hri.say(plan_text)
                     if (
