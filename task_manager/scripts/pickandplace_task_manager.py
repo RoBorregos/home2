@@ -70,6 +70,9 @@ class PickAndPlace:
         self.clock = clock
         if not state.breakfast:
             state.breakfast = [Item(b["object"]) for b in spec["breakfast"]]
+        # Frozen view of the table: detections plus the frame they came from
+        self.table_dets: list = []
+        self.table_frame = None
 
     def elapsed(self) -> float:
         return 0.0 if self.state.started_at is None else self.clock() - self.state.started_at
@@ -113,11 +116,20 @@ class PickAndPlace:
     def perceive_table(self) -> Status:
         self.go(self.spec["table"])
         status, dets = self.sm.composite.detect_on_surface()
+        self.table_frame = self.sm.composite.snapshot_frame()
         # Objects on furniture behind the table are in view too; only the table's count
-        near = [d for d in dets or [] if self.on_table(d)]
-        self.state.objects = [Item(d.classname) for d in near]
-        self.sm.composite.announce_objects([o.name for o in self.state.objects])
+        self.table_dets = [d for d in dets or [] if self.on_table(d)]
+        self.state.objects = [Item(d.classname) for d in self.table_dets]
         return status
+
+    def announce_objects(self) -> Status:
+        self.sm.composite.show_objects(
+            self.table_dets,
+            self.table_frame,
+            budget_s=self.spec.get("announce_budget_s", 40.0),
+            referee_wait_s=self.spec.get("referee_wait_s", 3.0),
+        )
+        return OK
 
     def on_table(self, detection) -> bool:
         point = self.sm.composite.detection_point(detection)
@@ -231,6 +243,7 @@ class PickAndPlace:
             "start": [Action("wait_start", self.wait_start)],
             "cleanup": [
                 optional(Action("perceive_table", self.perceive_table)),
+                optional(Action("announce_objects", self.announce_objects)),
                 ForEach("cleanup_loop", self.next_object, self.clean, self.done),
             ],
             "breakfast": [ForEach("breakfast", self.next_breakfast, self.serve, self.done)],
