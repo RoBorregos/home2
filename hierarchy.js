@@ -205,6 +205,7 @@ var hierarchy =
       ] ]
     ] ],
     [ "task_manager.gpsr.merger.PlanAction", "classtask__manager_1_1gpsr_1_1merger_1_1PlanAction.html", null ],
+    [ "task_manager.gpsr.plan_checklist.PlanChecklist", "classtask__manager_1_1gpsr_1_1plan__checklist_1_1PlanChecklist.html", null ],
     [ "vamp::binding::Helper< Robot, Input >::PlannerHelper< Planner, Settings >", "structvamp_1_1binding_1_1Helper_1_1PlannerHelper.html", null ],
     [ "planning_interface::PlannerManager", null, [
       [ "vamp_moveit_plugin::VampPlannerManager", "classvamp__moveit__plugin_1_1VampPlannerManager.html", null ]

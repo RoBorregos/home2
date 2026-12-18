@@ -7,6 +7,13 @@ var namespacetask__manager_1_1gpsr =
     ] ],
     [ "leaf_behaviours", "namespacetask__manager_1_1gpsr_1_1leaf__behaviours.html", "namespacetask__manager_1_1gpsr_1_1leaf__behaviours" ],
     [ "merger", "namespacetask__manager_1_1gpsr_1_1merger.html", "namespacetask__manager_1_1gpsr_1_1merger" ],
+    [ "plan_checklist", "namespacetask__manager_1_1gpsr_1_1plan__checklist.html", "namespacetask__manager_1_1gpsr_1_1plan__checklist" ],
+    [ "test_plan_checklist", "namespacetask__manager_1_1gpsr_1_1test__plan__checklist.html", [
+      [ "_pa", "namespacetask__manager_1_1gpsr_1_1test__plan__checklist.html#ad5e68e7f236acdd9b6b2738552d28f3e", null ],
+      [ "_statuses", "namespacetask__manager_1_1gpsr_1_1test__plan__checklist.html#a0183e8c44f3479cc3e202399d4d4416e", null ],
+      [ "test_interleaved_then_fallback", "namespacetask__manager_1_1gpsr_1_1test__plan__checklist.html#a224950e567c0d36b5c9e85cb85f336ed", null ],
+      [ "test_raised_handler_and_batch_end", "namespacetask__manager_1_1gpsr_1_1test__plan__checklist.html#a753ed8e8a79bdece47420129484604aa", null ]
+    ] ],
     [ "timeouts", "namespacetask__manager_1_1gpsr_1_1timeouts.html", [
       [ "timeout_for", "namespacetask__manager_1_1gpsr_1_1timeouts.html#a8b20408a73ee06ee3788361108cdcd2c", null ],
       [ "ACTION_TIMEOUTS", "namespacetask__manager_1_1gpsr_1_1timeouts.html#a9d242f0bd48955f26370b38db34533f9", null ],

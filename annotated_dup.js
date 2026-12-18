@@ -465,6 +465,9 @@ var annotated_dup =
           [ "_Segment", "classtask__manager_1_1gpsr_1_1merger_1_1__Segment.html", null ],
           [ "InterleavedPlan", "classtask__manager_1_1gpsr_1_1merger_1_1InterleavedPlan.html", null ],
           [ "PlanAction", "classtask__manager_1_1gpsr_1_1merger_1_1PlanAction.html", null ]
+        ] ],
+        [ "plan_checklist", "namespacetask__manager_1_1gpsr_1_1plan__checklist.html", [
+          [ "PlanChecklist", "classtask__manager_1_1gpsr_1_1plan__checklist_1_1PlanChecklist.html", "classtask__manager_1_1gpsr_1_1plan__checklist_1_1PlanChecklist" ]
         ] ]
       ] ],
       [ "subtask_managers", "namespacetask__manager_1_1subtask__managers.html", [

@@ -19,6 +19,7 @@ var namespacefrida__constants_1_1hri__constants =
     [ "FIND_CLOSEST_SERVICE", "namespacefrida__constants_1_1hri__constants.html#a0795f01b17671ccc4a7411b5e9faf4c9", null ],
     [ "GPSR_COMMAND_INDEX_TOPIC", "namespacefrida__constants_1_1hri__constants.html#a38822034ad302c559f887912bec561a0", null ],
     [ "GPSR_COMMANDS", "namespacefrida__constants_1_1hri__constants.html#aae7202a78fec255321e754d7a99ad996", null ],
+    [ "GPSR_PLAN_TOPIC", "namespacefrida__constants_1_1hri__constants.html#a65197fafe2963b27eaba4673786f2517", null ],
     [ "GPSR_TASK_STEP_TOPIC", "namespacefrida__constants_1_1hri__constants.html#a8991597884d20fbe00d82139b7026ebf", null ],
     [ "GRAMMAR_SERVICE", "namespacefrida__constants_1_1hri__constants.html#a030ffe3f2fb1fc6cb72b2f14441d6e97", null ],
     [ "HOTWORD_SERVICE_NAME", "namespacefrida__constants_1_1hri__constants.html#a56cb7bea1e6304de74676a11d4effdf9", null ],

@@ -170,6 +170,12 @@ Protected Member Functions</h2></td></tr>
 <tr class="separator:a07ab2e2b3988fb097bba3b52f18c556e"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:aa13116b088076bf52cf212f7d95d5799"><td class="memItemLeft" align="right" valign="top">None&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classgpsr__task__manager_1_1GPSRTM.html#aa13116b088076bf52cf212f7d95d5799">_publish_command_index</a> (self, int index)</td></tr>
 <tr class="separator:aa13116b088076bf52cf212f7d95d5799"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a1b06c0c4ab57f1a47cdac1f57c33289c"><td class="memItemLeft" align="right" valign="top">str&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classgpsr__task__manager_1_1GPSRTM.html#a1b06c0c4ab57f1a47cdac1f57c33289c">_describe_action</a> (self, action)</td></tr>
+<tr class="separator:a1b06c0c4ab57f1a47cdac1f57c33289c"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:af3fc9485ca6cbf8eafa308fd5cc47ba2"><td class="memItemLeft" align="right" valign="top">None&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classgpsr__task__manager_1_1GPSRTM.html#af3fc9485ca6cbf8eafa308fd5cc47ba2">_show_new_checklist</a> (self, actions)</td></tr>
+<tr class="separator:af3fc9485ca6cbf8eafa308fd5cc47ba2"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a8f60f4b1646560d6950d4a4dc3f9b735"><td class="memItemLeft" align="right" valign="top">None&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classgpsr__task__manager_1_1GPSRTM.html#a8f60f4b1646560d6950d4a4dc3f9b735">_publish_checklist</a> (self)</td></tr>
+<tr class="separator:a8f60f4b1646560d6950d4a4dc3f9b735"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:aee48ccf8d934ec0125720a8ee989327c"><td class="memItemLeft" align="right" valign="top">def&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classgpsr__task__manager_1_1GPSRTM.html#aee48ccf8d934ec0125720a8ee989327c">_get_areas</a> (self)</td></tr>
 <tr class="separator:aee48ccf8d934ec0125720a8ee989327c"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a10dd40f4c8f60af5fc77007605832648"><td class="memItemLeft" align="right" valign="top">def&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classgpsr__task__manager_1_1GPSRTM.html#a10dd40f4c8f60af5fc77007605832648">_resolve_xy</a> (self, str location_name)</td></tr>
@@ -193,6 +199,10 @@ Protected Member Functions</h2></td></tr>
 Protected Attributes</h2></td></tr>
 <tr class="memitem:ad30e63900a84e4d2773d36f7fb9294dd"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classgpsr__task__manager_1_1GPSRTM.html#ad30e63900a84e4d2773d36f7fb9294dd">_command_index_pub</a></td></tr>
 <tr class="separator:ad30e63900a84e4d2773d36f7fb9294dd"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:ac716600fa3e6a71230d0d9559ecfc560"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classgpsr__task__manager_1_1GPSRTM.html#ac716600fa3e6a71230d0d9559ecfc560">_plan_pub</a></td></tr>
+<tr class="separator:ac716600fa3e6a71230d0d9559ecfc560"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a5f69733179878856115b5aa9b9f2d544"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classgpsr__task__manager_1_1GPSRTM.html#a5f69733179878856115b5aa9b9f2d544">_checklist</a></td></tr>
+<tr class="separator:a5f69733179878856115b5aa9b9f2d544"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a48f1f4495f57eee139f278f12c04bfed"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classgpsr__task__manager_1_1GPSRTM.html#a48f1f4495f57eee139f278f12c04bfed">_areas</a></td></tr>
 <tr class="separator:a48f1f4495f57eee139f278f12c04bfed"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table>
@@ -289,6 +299,42 @@ Protected Attributes</h2></td></tr>
 </table>
 </div><div class="memdoc">
 <pre class="fragment">Look up the robot's (x, y) in the map frame, or None on failure.</pre> 
+</div>
+</div>
+<a id="a1b06c0c4ab57f1a47cdac1f57c33289c" name="a1b06c0c4ab57f1a47cdac1f57c33289c"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a1b06c0c4ab57f1a47cdac1f57c33289c">&#9670;&#160;</a></span>_describe_action()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"> str gpsr_task_manager.GPSRTM._describe_action </td>
+          <td>(</td>
+          <td class="paramtype">&#160;</td>
+          <td class="paramname"><em>self</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">&#160;</td>
+          <td class="paramname"><em>action</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">protected</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
 </div>
 </div>
 <a id="af6b2fd61bf7b5bee3ac6dd7ba4ef1cb7" name="af6b2fd61bf7b5bee3ac6dd7ba4ef1cb7"></a>
@@ -471,6 +517,32 @@ locator degrades to unknown coordinates (LARGE_M) rather than raising.
 
 </div>
 </div>
+<a id="a8f60f4b1646560d6950d4a4dc3f9b735" name="a8f60f4b1646560d6950d4a4dc3f9b735"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a8f60f4b1646560d6950d4a4dc3f9b735">&#9670;&#160;</a></span>_publish_checklist()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"> None gpsr_task_manager.GPSRTM._publish_checklist </td>
+          <td>(</td>
+          <td class="paramtype">&#160;</td>
+          <td class="paramname"><em>self</em></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">protected</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="aa13116b088076bf52cf212f7d95d5799" name="aa13116b088076bf52cf212f7d95d5799"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#aa13116b088076bf52cf212f7d95d5799">&#9670;&#160;</a></span>_publish_command_index()</h2>
 
@@ -542,6 +614,42 @@ locator degrades to unknown coordinates (LARGE_M) rather than raising.
 </div><div class="memdoc">
 <pre class="fragment">Resolve a free-text location to (x, y) using query_location +
 the live areas table (see _get_areas). Memoized per planning session.</pre> 
+</div>
+</div>
+<a id="af3fc9485ca6cbf8eafa308fd5cc47ba2" name="af3fc9485ca6cbf8eafa308fd5cc47ba2"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#af3fc9485ca6cbf8eafa308fd5cc47ba2">&#9670;&#160;</a></span>_show_new_checklist()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"> None gpsr_task_manager.GPSRTM._show_new_checklist </td>
+          <td>(</td>
+          <td class="paramtype">&#160;</td>
+          <td class="paramname"><em>self</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">&#160;</td>
+          <td class="paramname"><em>actions</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">protected</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
 </div>
 </div>
 <a id="a6a3da4aa7a6a30bcab90839cac3d63d2" name="a6a3da4aa7a6a30bcab90839cac3d63d2"></a>
@@ -733,6 +841,28 @@ robot used before this rewrite existed.
 
 </div>
 </div>
+<a id="a5f69733179878856115b5aa9b9f2d544" name="a5f69733179878856115b5aa9b9f2d544"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a5f69733179878856115b5aa9b9f2d544">&#9670;&#160;</a></span>_checklist</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">gpsr_task_manager.GPSRTM._checklist</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">protected</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="ad30e63900a84e4d2773d36f7fb9294dd" name="ad30e63900a84e4d2773d36f7fb9294dd"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ad30e63900a84e4d2773d36f7fb9294dd">&#9670;&#160;</a></span>_command_index_pub</h2>
 
@@ -744,6 +874,28 @@ robot used before this rewrite existed.
       <table class="memname">
         <tr>
           <td class="memname">gpsr_task_manager.GPSRTM._command_index_pub</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">protected</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="ac716600fa3e6a71230d0d9559ecfc560" name="ac716600fa3e6a71230d0d9559ecfc560"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ac716600fa3e6a71230d0d9559ecfc560">&#9670;&#160;</a></span>_plan_pub</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">gpsr_task_manager.GPSRTM._plan_pub</td>
         </tr>
       </table>
   </td>
