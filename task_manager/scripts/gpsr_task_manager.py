@@ -18,7 +18,7 @@ from frida_constants.vision_constants import IMAGE_ORIENTED_TOPIC
 from rclpy.duration import Duration
 from rclpy.node import Node
 from rclpy.task import Future
-from std_msgs.msg import Int32
+from std_msgs.msg import Int32, String
 from tf2_ros import Buffer, TransformListener
 import py_trees
 
