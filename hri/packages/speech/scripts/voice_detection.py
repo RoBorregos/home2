@@ -82,9 +82,7 @@ class VoiceDetection(Node):
                 "ENABLE_VAD=False. Passing all audio through without filtering."
             )
 
-        self.get_logger().info(
-            f"VoiceDetection ready (Silero {'v5' if self.vad.is_v5 else 'v4'})"
-        )
+        self.get_logger().info("VoiceDetection ready")
         self.get_logger().debug(
             f"VoiceDetection | in: {audio_topic} | out: {vad_topic}"
         )

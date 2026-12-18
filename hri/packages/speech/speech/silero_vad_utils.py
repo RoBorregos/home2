@@ -1,4 +1,4 @@
-"""Streaming Silero VAD."""
+"""Streaming Silero VAD v5."""
 
 from __future__ import annotations
 
@@ -9,23 +9,17 @@ import onnxruntime as ort
 from ament_index_python.packages import get_package_share_directory
 
 FRAME_SAMPLES = 512
-_V5_CONTEXT = 64
+CONTEXT_SAMPLES = 64
 SRC_SPEECH_DIR = "/workspace/src/hri/packages/speech"
+MODEL_FILE = os.path.join("assets", "downloads", "silero_vad.onnx")
 
 
 def default_silero_path() -> str:
-    # Prefer v5 from download-model.sh, fall back to the bundled v4
-    names = [os.path.join("downloads", "silero_vad.onnx"), "silero_vad.onnx"]
-    roots = [os.path.join(SRC_SPEECH_DIR, "assets")]
-    try:
-        roots.append(os.path.join(get_package_share_directory("speech"), "assets"))
-    except Exception:
-        pass
-    candidates = [os.path.join(root, name) for name in names for root in roots]
-    for path in candidates:
-        if os.path.isfile(path):
-            return path
-    return candidates[0]
+    # Downloaded by docker/hri/scripts/download-model.sh
+    path = os.path.join(SRC_SPEECH_DIR, MODEL_FILE)
+    if os.path.isfile(path):
+        return path
+    return os.path.join(get_package_share_directory("speech"), MODEL_FILE)
 
 
 class SileroVAD:
@@ -37,33 +31,20 @@ class SileroVAD:
         self.session = ort.InferenceSession(
             model_path, sess_options=opts, providers=["CPUExecutionProvider"]
         )
-        names = {i.name for i in self.session.get_inputs()}
-        self.is_v5 = "state" in names
-        self.sample_rate = sample_rate
         self._sr = np.array(sample_rate, dtype=np.int64)
         self.reset()
 
     def reset(self) -> None:
-        if self.is_v5:
-            self._state = np.zeros((2, 1, 128), dtype=np.float32)
-            self._context = np.zeros(_V5_CONTEXT, dtype=np.float32)
-        else:
-            self._h = np.zeros((2, 1, 64), dtype=np.float32)
-            self._c = np.zeros((2, 1, 64), dtype=np.float32)
+        self._state = np.zeros((2, 1, 128), dtype=np.float32)
+        self._context = np.zeros(CONTEXT_SAMPLES, dtype=np.float32)
 
     def __call__(self, frame: np.ndarray) -> float:
         frame = np.asarray(frame, dtype=np.float32)
         if frame.shape[0] != FRAME_SAMPLES:
             raise ValueError(f"Silero expects {FRAME_SAMPLES} samples per frame")
-        if self.is_v5:
-            x = np.concatenate([self._context, frame])[None, :]
-            out, self._state = self.session.run(
-                None, {"input": x, "state": self._state, "sr": self._sr}
-            )
-            self._context = x[0, -_V5_CONTEXT:]
-        else:
-            out, self._h, self._c = self.session.run(
-                None,
-                {"input": frame[None, :], "h": self._h, "c": self._c, "sr": self._sr},
-            )
+        x = np.concatenate([self._context, frame])[None, :]
+        out, self._state = self.session.run(
+            None, {"input": x, "state": self._state, "sr": self._sr}
+        )
+        self._context = x[0, -CONTEXT_SAMPLES:]
         return float(np.asarray(out).reshape(-1)[0])
