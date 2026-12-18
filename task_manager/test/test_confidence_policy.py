@@ -136,6 +136,30 @@ def test_logistic_model():
     assert model.predict({"conf_min": 1.0, "exact_match": True}) > 0.85
 
 
+def test_missing_feature_is_neutral():
+    model = cp.CalibratedModel(
+        {
+            "type": "logistic",
+            "features": ["conf_min", "avg_logprob"],
+            "coef": [2.0, 1.0],
+            "intercept": 0.0,
+            "mean": [0.5, -0.3],
+            "scale": [1.0, 1.0],
+        }
+    )
+    assert model.predict({"conf_min": 0.5}) == pytest.approx(0.5)
+
+
+def test_shipped_model_loads_and_ranks():
+    path = os.path.join(
+        os.path.dirname(__file__), "..", "..", "frida_constants", "data", "confidence_model.json"
+    )
+    model = cp.CalibratedModel.load(path)
+    good = features("Coca-Cola", "I want a coke", [0.95] * 4, stt_meta={"avg_logprob": -0.1})
+    bad = features("gold", "my favorite drink is gold", [0.9, 0.9, 0.9, 0.9, 0.2])
+    assert model.predict(good) > model.predict(bad)
+
+
 @pytest.mark.parametrize(
     "conf,binary,three_way",
     [

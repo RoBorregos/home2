@@ -353,15 +353,18 @@ class HRITasks:
             except Exception:
                 model_path = ""
         self.confidence_model = confidence_policy.CalibratedModel.load(model_path)
-        if CONFIDENCE_POLICY != "legacy" and self.confidence_model is None:
+        if self.confidence_policy() != "legacy" and self.confidence_model is None:
             Logger.warn(
                 self.node,
-                f"Confidence policy '{CONFIDENCE_POLICY}' needs a model at {model_path}, using legacy",
+                f"Confidence policy '{self.confidence_policy()}' needs a model at {model_path}, using legacy",
             )
         # Ordered STT output of the last hear() call (the word_confidences dict collapses repeated words)
         self.last_stt_words = []
         self.last_stt_confidences = []
         self.last_stt_meta = {}
+
+    def confidence_policy(self) -> str:
+        return CONFIDENCE_POLICY.get(self.task_name, CONFIDENCE_POLICY["default"])
 
     def setup_services(self):
         """Initialize services and actions"""
@@ -970,7 +973,7 @@ class HRITasks:
         self.decision_logger.log(
             {
                 "task": self.task_name,
-                "policy": CONFIDENCE_POLICY,
+                "policy": self.confidence_policy(),
                 "question": question,
                 "query": query,
                 "transcription": transcription,
@@ -1126,7 +1129,7 @@ class HRITasks:
                     )
                     decision, p_correct = confidence_policy.decide(
                         features,
-                        CONFIDENCE_POLICY,
+                        self.confidence_policy(),
                         CONFIDENCE_THRESHOLDS.get(self.task_name, CONFIDENCE_THRESHOLDS["default"]),
                         self.confidence_model,
                         SKIP_CONFIRMATION_SIMILARITY_THRESHOLD,

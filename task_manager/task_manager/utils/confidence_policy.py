@@ -3,8 +3,7 @@
 """
 Confidence-calibrated clarification policy for HRITasks.ask_and_confirm (issue #1384).
 
-Pure python (no rclpy) so it can be unit tested and reused by the offline analysis scripts in
-research/confidence_calibration/.
+Pure python (no rclpy) so it can be unit tested outside the containers.
 
 Decisions:
     ACCEPT  -> return the extracted value without asking.
@@ -133,7 +132,7 @@ def compute_features(
 
 class CalibratedModel:
     """
-    p(correct | features) exported by research/confidence_calibration/analyze.py.
+    p(correct | features), stored in frida_constants/data/confidence_model.json.
 
     JSON format:
         {"type": "isotonic", "feature": "conf_min", "x": [...], "y": [...]}
@@ -178,8 +177,12 @@ class CalibratedModel:
         if spec["type"] == "logistic":
             vec = self.feature_vector(features, spec["features"])
             z = spec["intercept"]
-            for v, c, m, s in zip(vec, spec["coef"], spec["mean"], spec["scale"]):
-                z += c * (v - m) / (s or 1.0)
+            for name, v, c, m, s in zip(
+                spec["features"], vec, spec["coef"], spec["mean"], spec["scale"]
+            ):
+                # A missing feature (e.g. STT scores from an old speech interface) adds nothing
+                if name in features:
+                    z += c * (v - m) / (s or 1.0)
             p = 1.0 / (1.0 + math.exp(-z))
             post = spec.get("post_isotonic")
             return self.interpolate(p, post["x"], post["y"]) if post else p

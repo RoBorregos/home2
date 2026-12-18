@@ -109,7 +109,7 @@ COKE_BAD = ("I want a coke", ["I", "want", "a", "coke"], [0.95, 0.95, 0.95, 0.1]
 @pytest.fixture
 def policy(monkeypatch):
     def set_policy(name, fix=True):
-        monkeypatch.setattr(hri_tasks, "CONFIDENCE_POLICY", name)
+        monkeypatch.setattr(hri_tasks, "CONFIDENCE_POLICY", {"default": name})
         monkeypatch.setattr(hri_tasks, "CONFIDENCE_FIX_MATCHING", fix)
 
     return set_policy
@@ -236,3 +236,10 @@ def test_behind_schedule_accepts_without_confirming(tmp_path, policy):
     assert ask(hri, priority=hri_tasks.Priority.HIGH) == (Status.EXECUTION_SUCCESS, "coke")
     assert hri.confirms == 0
     assert hri_tasks.ASK_TO_REPEAT_TEXT not in hri.said
+
+
+def test_three_way_only_for_hric_by_default(tmp_path):
+    hri = make_hri(tmp_path, [], [])
+    assert hri.confidence_policy() == "three_way"
+    hri.task_name = "gpsr"
+    assert hri.confidence_policy() == "legacy"
