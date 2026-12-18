@@ -10,18 +10,20 @@ from datetime import datetime
 import rclpy
 from frida_constants.hri_constants import (
     GPSR_COMMAND_INDEX_TOPIC,
+    GPSR_PLAN_TOPIC,
     GPSR_TASK_STEP_TOPIC,
     ANSWER_PUBLISHER,
 )
 from frida_constants.vision_constants import IMAGE_ORIENTED_TOPIC
 from rclpy.duration import Duration
 from rclpy.node import Node
-from std_msgs.msg import Int32
+from std_msgs.msg import Int32, String
 from tf2_ros import Buffer, TransformListener
 import py_trees
 
 from task_manager.gpsr.bt_builder import build_tree, render_tree_ascii
 from task_manager.gpsr.merger import merge
+from task_manager.gpsr.plan_checklist import PlanChecklist
 from task_manager.gpsr.timeouts import GLOBAL_BUDGET_S
 from task_manager.subtask_managers.gpsr_single_tasks import GPSRSingleTask
 from task_manager.subtask_managers.gpsr_tasks import GPSRTask
@@ -80,6 +82,8 @@ class GPSRTM(Node):
         self.gpsr_tasks = GPSRTask(self.subtask_manager)
         self.gpsr_individual_tasks = GPSRSingleTask(self.subtask_manager)
         self._command_index_pub = self.create_publisher(Int32, GPSR_COMMAND_INDEX_TOPIC, 10)
+        self._plan_pub = self.create_publisher(String, GPSR_PLAN_TOPIC, 10)
+        self._checklist = PlanChecklist(self._describe_action)
         self.current_state = (
             # GPSRTM.TaskStates.START
             GPSRTM.TaskStates.WAITING_FOR_BUTTON
@@ -184,6 +188,18 @@ class GPSRTM(Node):
         msg.data = index
         self._command_index_pub.publish(msg)
 
+    def _describe_action(self, action) -> str:
+        text = self.subtask_manager.hri.parse_plan_to_text([action])
+        return text.removeprefix("My plan is to ").rstrip(".").replace("_", " ")
+
+    def _show_new_checklist(self, actions) -> None:
+        self._checklist = PlanChecklist(self._describe_action, self.executed_commands + 1)
+        self._checklist.reset(actions)
+        self._publish_checklist()
+
+    def _publish_checklist(self) -> None:
+        self._plan_pub.publish(String(data=self._checklist.to_json()))
+
     def _get_areas(self):
         """Areas table (poses) for distance estimation, fetched once per
         planning session.
@@ -248,6 +264,8 @@ class GPSRTM(Node):
     def _on_action_start(self, plan_action):
         kind = getattr(plan_action.action, "action", "?")
         self.subtask_manager.hri.publish_display_step(f"executing:{kind}", GPSR_TASK_STEP_TOPIC)
+        self._checklist.start(plan_action)
+        self._publish_checklist()
 
     def _capture_command(self, command, status, result):
         """Snapshot + result of each executed command as evidence for referees."""
@@ -261,6 +279,8 @@ class GPSRTM(Node):
     def _on_action_complete(self, plan_action, status, result):
         if status == Status.EXECUTION_SUCCESS:
             self._completed.add((plan_action.source_cmd, plan_action.source_idx))
+        self._checklist.finish(plan_action, status == Status.EXECUTION_SUCCESS)
+        self._publish_checklist()
         self._capture_command(plan_action.action, status, result)
         try:
             self.subtask_manager.hri.add_command_history(plan_action.action, result, status)
@@ -314,6 +334,7 @@ class GPSRTM(Node):
             f"Merged {len(self.batched_commands)} commands → "
             f"{len(plan.actions)} interleaved actions"
         )
+        self._show_new_checklist(plan.actions)
         spoken = self._spoken_merged_plan(plan)
         self.subtask_manager.hri.say(f"I will now execute the merged plan: {spoken}")
         self.subtask_manager.hri.publish_display_step("executing", GPSR_TASK_STEP_TOPIC)
@@ -329,6 +350,8 @@ class GPSRTM(Node):
         def _announce_fallback():
             try:
                 self.subtask_manager.hri.publish_display_step("executing", GPSR_TASK_STEP_TOPIC)
+                self._checklist.reset([pa for per_cmd in plan.fallback for pa in per_cmd])
+                self._publish_checklist()
                 # Also log the full fallback text to the answers topic for visibility
                 self.subtask_manager.hri.publish_display_step(fallback_text, ANSWER_PUBLISHER)
             except Exception as e:  # noqa: BLE001
@@ -365,6 +388,8 @@ class GPSRTM(Node):
             time.sleep(0.1)
 
         self.get_logger().info(f"Batch tree finished with status={root.status}")
+        self._checklist.close()
+        self._publish_checklist()
         self._location_cache.clear()
         self._areas = None
 
@@ -500,6 +525,9 @@ class GPSRTM(Node):
                 if self.interleave_enabled:
                     self.batched_commands.append(CommandListLLM(commands=self.commands))
                     self._publish_command_index(self.executed_commands + len(self.batched_commands))
+                    # Preview while the rest are heard: commands in order, unmerged.
+                    preview = merge(self.batched_commands).fallback
+                    self._show_new_checklist([pa for per_cmd in preview for pa in per_cmd])
                     plan_text = self.subtask_manager.hri.parse_plan_to_text(self.commands)
                     self.subtask_manager.hri.say(plan_text)
                     if (
