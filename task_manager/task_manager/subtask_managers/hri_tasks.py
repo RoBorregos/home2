@@ -620,8 +620,8 @@ class HRITasks:
             timeout (float): The maximum time to stop the transcription.
             hotwords (str): Hotwords passed to faster-whisper to improve transcription accuracy.
             initial_prompt (str): Initial prompt to improve the transcription accuracy. It could be used to prime the model with the context of the question or the expected answer.
-            silence_time (float): The time to wait after the last interpreted word to stop the transcription. i.e. if no words are heard for this time, the transcription will stop.
-            start_silence_time (float): The minimum duration of the transcription before hearing any words. Useful to handle initial silence in audio.
+            silence_time (float): Silence after the user stops talking before the transcription ends. Values up to VAD_SILENCE_LIMIT end as soon as voice_detection reports the end of speech; use the timeout to keep listening through pauses.
+            start_silence_time (float): How long to wait for the user to start talking before giving up.
             play_chime (bool): If True (default), play the listening chime when starting to listen. Set to False to listen silently (e.g. when polling for the "stop" keyword while following a person).
         """
         # Cancel other actions if they are running
@@ -945,7 +945,7 @@ class HRITasks:
             retries: the amount of times to try before returning false
             min_wait_between_retries: the minimum amount of time to wait between retries
             initial_prompt: prompt sent to the STT model to prime transcription accuracy with expected context
-            silence_time: the time to wait for silence before considering the speech complete
+            silence_time: silence after the user stops talking before the speech is complete (see hear_streaming)
             max_audio_length: the maximum length of seconds to listen to the user
             priority: with a time budget, non-MUST dialogs stop retrying (and skip the
                 confirmation when behind schedule) to save time for more important steps

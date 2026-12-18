@@ -19,8 +19,10 @@ class WhisperServicer(speech_pb2_grpc.SpeechStreamServicer):
         log_transcriptions=False,
         language="en",
         task="transcribe",
+        vad_threshold=0.5,
     ):
         self.log_transcriptions = log_transcriptions
+        self.vad_threshold = vad_threshold
         self.model = model
         self.transcriber = transcriber
         self.language = None if language == "auto" else language
@@ -45,6 +47,7 @@ class WhisperServicer(speech_pb2_grpc.SpeechStreamServicer):
                 task=self.task,
                 same_output_threshold=10,
                 transcriber=self.transcriber,
+                vad_threshold=self.vad_threshold,
             )
             print("Hotwords set for transcription:", client.hotwords)
 
@@ -85,6 +88,25 @@ class WhisperServicer(speech_pb2_grpc.SpeechStreamServicer):
                 except Exception as e:
                     print(f"Error processing chunk: {str(e)}")
                     continue
+
+            # The client closed its side: re-transcribe the whole utterance with full context
+            if context.is_active():
+                final = client.final_transcription()
+                if final is not None and final[0].strip():
+                    text, words = final
+                    print("Final transcription:", text)
+                    yield speech_pb2.TextResponse(
+                        text=text,
+                        words=[
+                            speech_pb2.WordInfo(
+                                word=w["word"],
+                                confidence=w["confidence"],
+                                start=w["start"],
+                                end=w["end"],
+                            )
+                            for w in words
+                        ],
+                    )
         except Exception as e:
             print("Transcription ended")
             if len(str(e)) > 0:
@@ -127,7 +149,14 @@ def load_warmup_audio(path):
     return np.interp(positions, np.arange(len(audio)), audio).astype(np.float32)
 
 
-def serve(port, model, log_transcriptions, language="en", task="transcribe"):
+def serve(
+    port,
+    model,
+    log_transcriptions,
+    language="en",
+    task="transcribe",
+    vad_threshold=0.5,
+):
     # Create the gRPC server
 
     server = grpc.server(futures.ThreadPoolExecutor(max_workers=10))
@@ -154,7 +183,10 @@ def serve(port, model, log_transcriptions, language="en", task="transcribe"):
         print(f"Warmup file {warmup_file} not found, skipping warmup")
 
     speech_pb2_grpc.add_SpeechStreamServicer_to_server(
-        WhisperServicer(model, transcriber, log_transcriptions, language, task), server
+        WhisperServicer(
+            model, transcriber, log_transcriptions, language, task, vad_threshold
+        ),
+        server,
     )
 
     # Bind to a port
@@ -185,9 +217,22 @@ if __name__ == "__main__":
         help="Transcribe speech as spoken, or translate to English with a compatible model",
     )
     parser.add_argument(
+        "--vad_threshold",
+        type=float,
+        default=0.5,
+        help="Silero speech probability needed before audio reaches Whisper",
+    )
+    parser.add_argument(
         "--log_transcriptions",
         action="store_true",
         help="Enable logging of transcriptions and audio files",
     )
     args = parser.parse_args()
-    serve(args.port, args.model, args.log_transcriptions, args.language, args.task)
+    serve(
+        args.port,
+        args.model,
+        args.log_transcriptions,
+        args.language,
+        args.task,
+        args.vad_threshold,
+    )
