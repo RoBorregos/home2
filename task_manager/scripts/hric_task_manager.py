@@ -99,35 +99,43 @@ class HRIC_TM(Node):
         self.carrying_bag = False
         self.should_follow_person = False
 
-        # Expected chain of states after the start button. Estimates (s) = one try per
-        # question in the sim_hric.sh timing report + ~15 s per navigation; re-measure on the
+        # Expected chain of states after the start button. Estimates (s) = mean + 1 sd of 12
+        # dry runs with calibrated delays (docs/task_manager/hric_timing.md); re-measure on the
         # real robot. Priority = what to protect when time runs out (MUST never skipped,
         # LOW first to go; retries/waits inside a step also keep time for same-priority steps).
+        # Arrangement picked with hri/benchmarks/sim_guest/hric_mc.py over 577 candidates.
         s = HRIC_TM.TaskStates
         guest = [
-            Step(s.WAIT_FOR_DOOR, 12, Priority.MUST),
-            Step(s.START, 20, Priority.MUST),
-            Step(s.WAIT_FOR_GUEST, 5, Priority.MUST),
-            Step(s.GREETING, 25, Priority.HIGH),
-            Step(s.SAVE_FACE, 8, Priority.HIGH),
+            Step(s.WAIT_FOR_DOOR, 15, Priority.MUST),
+            Step(s.START, 38, Priority.MUST),
+            Step(s.WAIT_FOR_GUEST, 8, Priority.MUST),
+            Step(s.GREETING, 37, Priority.HIGH),
+            Step(s.SAVE_FACE, 10, Priority.HIGH),
         ]
         self.chain = [
             *guest,
-            Step(s.NAVIGATE_TO_LIVING_ROOM, 20, Priority.MUST),
-            Step(s.FIND_SEAT, 12, Priority.HIGH),
-            Step(s.NAVIGATE_TO_WAIT_AREA, 20, Priority.MUST),
+            Step(s.NAVIGATE_TO_LIVING_ROOM, 34, Priority.MUST),
+            Step(s.FIND_SEAT, 15, Priority.HIGH),
+            Step(s.NAVIGATE_TO_WAIT_AREA, 21, Priority.LOW),
             *guest,
             Step(s.SHOW_VIDEO_TAKE_BAG, 10, Priority.LOW),
-            Step(s.TAKE_BAG, 25, Priority.HIGH),
-            Step(s.NAVIGATE_TO_LIVING_ROOM, 20, Priority.MUST),
-            Step(s.FIND_SEAT, 12, Priority.HIGH),
-            Step(s.INTRODUCTION, 15, Priority.MUST),
-            Step(s.FOLLOW_PERSON, 60, Priority.LOW),
-            Step(s.LEAVE_BAG, 10, Priority.HIGH),
+            Step(s.TAKE_BAG, 34, Priority.HIGH),
+            Step(s.NAVIGATE_TO_LIVING_ROOM, 39, Priority.MUST),
+            Step(s.FIND_SEAT, 15, Priority.HIGH),
+            Step(s.INTRODUCTION, 33, Priority.MUST),
+            Step(s.FOLLOW_PERSON, 65, Priority.HIGH),
+            Step(s.LEAVE_BAG, 49, Priority.HIGH),
             Step(s.END, 5, Priority.MUST),
         ]
-        # Whole steps dropped when the budget can't afford them, and where to go instead
-        self.skip_to = {s.SHOW_VIDEO_TAKE_BAG: s.TAKE_BAG, s.FOLLOW_PERSON: s.LEAVE_BAG}
+        # Whole steps dropped when the budget can't afford them, and where to go instead.
+        # The bag drop only scores at the host's destination, so no FOLLOW means no LEAVE_BAG.
+        self.skip_to = {
+            s.NAVIGATE_TO_WAIT_AREA: s.WAIT_FOR_DOOR,  # wait for the 2nd doorbell at the seats
+            s.SHOW_VIDEO_TAKE_BAG: s.TAKE_BAG,
+            s.TAKE_BAG: s.NAVIGATE_TO_LIVING_ROOM,
+            s.FOLLOW_PERSON: s.END,
+            s.LEAVE_BAG: s.END,
+        }
         self.time_limit = self.declare_parameter("time_limit", TASK_TIME_LIMIT).value
         self.budget = None  # created when the start button is pressed
 
@@ -545,6 +553,8 @@ class HRIC_TM(Node):
             self.subtask_manager.hri.say("Please take a seat where my arm points at.", wait=False)
             self.subtask_manager.manipulation.point(15)
             if self.current_guest_idx == FIRST_GUEST_IDX:
+                # Set here, the wait area may be skipped
+                self.current_guest_idx = SECOND_GUEST_IDX
                 self.current_state = HRIC_TM.TaskStates.NAVIGATE_TO_WAIT_AREA
             else:
                 self.current_state = HRIC_TM.TaskStates.INTRODUCTION
@@ -611,7 +621,6 @@ class HRIC_TM(Node):
 
         elif self.current_state == HRIC_TM.TaskStates.NAVIGATE_TO_WAIT_AREA:
             self._track_state_change(HRIC_TM.TaskStates.NAVIGATE_TO_WAIT_AREA)
-            self.current_guest_idx = SECOND_GUEST_IDX
             self.navigate_to("living_room", say=False)
             self.current_state = HRIC_TM.TaskStates.WAIT_FOR_DOOR
 
