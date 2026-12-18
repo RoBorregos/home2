@@ -502,15 +502,17 @@ class HRIC_TM(Node):
                 f"Bag taken from {self.get_current_guest().name}"
             )
             self.timeout(3)
-            guest_1 = self.guests[FIRST_GUEST_IDX]
-            self.subtask_manager.hri.say(
-                f"Please follow me to the living room. By the way, another guest named {guest_1.name} is already in the living room. {guest_1.description}.",
-                wait=False,
-            )
             self.current_state = HRIC_TM.TaskStates.NAVIGATE_TO_LIVING_ROOM
 
         elif self.current_state == HRIC_TM.TaskStates.NAVIGATE_TO_LIVING_ROOM:
             self._track_state_change(HRIC_TM.TaskStates.NAVIGATE_TO_LIVING_ROOM)
+            if self.current_guest_idx == SECOND_GUEST_IDX:
+                # Said here and not after the bag, so the description still scores if TAKE_BAG is skipped
+                guest_1 = self.guests[FIRST_GUEST_IDX]
+                self.subtask_manager.hri.say(
+                    f"Please follow me to the living room. By the way, another guest named {guest_1.name} is already in the living room. {guest_1.description}.",
+                    wait=False,
+                )
             self.navigate_to("living_room", "sofa", say=self.current_guest_idx == FIRST_GUEST_IDX)
             self.current_state = HRIC_TM.TaskStates.FIND_SEAT
 
@@ -602,7 +604,10 @@ class HRIC_TM(Node):
             )
             self.subtask_manager.manipulation.follow_face(False)
 
-            self.current_state = HRIC_TM.TaskStates.FOLLOW_PERSON
+            # Following the host only leads to the bag drop: without the bag there is nothing left
+            self.current_state = (
+                HRIC_TM.TaskStates.FOLLOW_PERSON if self.carrying_bag else HRIC_TM.TaskStates.END
+            )
 
         elif self.current_state == HRIC_TM.TaskStates.NAVIGATE_TO_WAIT_AREA:
             self._track_state_change(HRIC_TM.TaskStates.NAVIGATE_TO_WAIT_AREA)
