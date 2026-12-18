@@ -117,7 +117,7 @@ class HRIC_TM(Node):
             Step(s.NAVIGATE_TO_LIVING_ROOM, 34, Priority.MUST),
             Step(s.FIND_SEAT, 15, Priority.HIGH),
             *guest,
-            Step(s.SHOW_VIDEO_TAKE_BAG, 10, Priority.LOW),
+            Step(s.SHOW_VIDEO_TAKE_BAG, 4, Priority.LOW),
             Step(s.TAKE_BAG, 34, Priority.HIGH),
             Step(s.NAVIGATE_TO_LIVING_ROOM, 39, Priority.MUST),
             Step(s.FIND_SEAT, 15, Priority.HIGH),
@@ -445,20 +445,21 @@ class HRIC_TM(Node):
                 "I'll take your bag for the host. My display shows how to hand it to me.",
                 wait=True,
             )
-            self.timeout(6)
+            # No wait for the video: it keeps playing while TAKE_BAG talks and moves the arm
             self.current_state = HRIC_TM.TaskStates.TAKE_BAG
 
         elif self.current_state == HRIC_TM.TaskStates.TAKE_BAG:
             self._track_state_change(HRIC_TM.TaskStates.TAKE_BAG)
             self.subtask_manager.vision.deactivate_face_recognition()
-            # Show the hand detection (annotated by hric_commands) on the display
-            self.subtask_manager.hri.publish_display_topic(IMAGE_TOPIC_HRIC)
 
             self.subtask_manager.hri.say("Please hold out the bag so I can see it.", wait=False)
             self.subtask_manager.manipulation.move_to_position("hand_bag_pose")
             self.subtask_manager.hri.say(
                 "I'll reach for your hand. Keep it still, I won't close my gripper yet."
             )
+            # Show the hand detection (annotated by hric_commands) on the display, after the
+            # bag video had the time to play
+            self.subtask_manager.hri.publish_display_topic(IMAGE_TOPIC_HRIC)
 
             hand_reached = False
             for attempt in range(ATTEMPT_LIMIT):
