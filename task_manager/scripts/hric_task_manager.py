@@ -145,6 +145,8 @@ class HRIC_TM(Node):
     def _track_state_change(self, new_state: str):
         """Track state changes and time spent in each state"""
         if self.previous_state != new_state:
+            # Retries re-enter the same state; only a new state starts the attempts over
+            self.current_attempts = 0
             step_name = new_state.lower()
             if new_state == HRIC_TM.TaskStates.LEAVE_BAG:
                 step_name = "take_bag_deliver"
@@ -156,11 +158,9 @@ class HRIC_TM(Node):
         # If we have a previous state, calculate time spent
         if self.previous_state and self.state_start_time:
             time_spent = (current_time - self.state_start_time).total_seconds()
-            if self.previous_state in self.state_times:
-                self.state_times[self.previous_state] += time_spent
-            else:
-                self.current_attempts = 0
-                self.state_times[self.previous_state] = time_spent
+            self.state_times[self.previous_state] = (
+                self.state_times.get(self.previous_state, 0) + time_spent
+            )
 
             Logger.info(self, f"State '{self.previous_state}' took {time_spent:.2f} seconds")
 
