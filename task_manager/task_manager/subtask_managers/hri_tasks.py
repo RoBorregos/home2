@@ -362,6 +362,7 @@ class HRITasks:
         self.last_stt_words = []
         self.last_stt_confidences = []
         self.last_stt_meta = {}
+        self.last_clip_id = ""
 
     def confidence_policy(self) -> str:
         return CONFIDENCE_POLICY.get(self.task_name, CONFIDENCE_POLICY["default"])
@@ -628,6 +629,7 @@ class HRITasks:
             for key in ("avg_logprob", "no_speech_prob")
             if hasattr(result, key)
         }
+        self.last_clip_id = getattr(result, "clip_id", "")
 
         if execution_status == Status.EXECUTION_SUCCESS:
             Logger.info(
@@ -968,11 +970,13 @@ class HRITasks:
         options,
         confirm_answer=None,
         corrected_to=None,
+        outcome=None,
     ):
         """One record of the ask_and_confirm decision log (#1384), see confidence_policy.DecisionLogger."""
         self.decision_logger.log(
             {
                 "task": self.task_name,
+                "clip_id": self.last_clip_id,
                 "policy": self.confidence_policy(),
                 "question": question,
                 "query": query,
@@ -987,6 +991,7 @@ class HRITasks:
                 "p_correct": p_correct,
                 "confirm_answer": confirm_answer,
                 "corrected_to": corrected_to,
+                "outcome": outcome,
                 "attempt_idx": attempt_idx,
             }
         )
@@ -1061,6 +1066,7 @@ class HRITasks:
                 self.say(question)
             repeat_requested = False
             self.last_stt_words, self.last_stt_confidences, self.last_stt_meta = [], [], {}
+            self.last_clip_id = ""
             hear_status, interpreted_text, word_confidences = self.hear(
                 hotwords=hotwords,
                 initial_prompt=initial_prompt,
@@ -1159,6 +1165,7 @@ class HRITasks:
                         p_correct,
                         current_attempt,
                         options,
+                        outcome=target_info,
                     )
                     return Status.EXECUTION_SUCCESS, target_info
 
@@ -1233,6 +1240,7 @@ class HRITasks:
                     options,
                     confirm_answer,
                     corrected_to,
+                    outcome=target_info if confirmed else None,
                 )
                 if confirmed:
                     return Status.EXECUTION_SUCCESS, target_info

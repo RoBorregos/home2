@@ -11,6 +11,7 @@ string[] words
 float32[] confidences
 float32 avg_logprob
 float32 no_speech_prob
+string clip_id
 ---
 #feedback
 string current_transcription

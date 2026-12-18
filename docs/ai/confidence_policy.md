@@ -37,7 +37,8 @@ missing, the calibrated policies fall back to `legacy` with a warning.
 ## Decision log
 Every attempt is written to `logs/hri_decisions/<task>_<date>.jsonl`: question, transcription, extracted value,
 words and confidences, STT scores, features, decision, `p_correct`, the confirmation answer and, if the user
-corrected the value, `corrected_to`. These logs are the data to recalibrate the model and τ with real people.
+corrected the value, `corrected_to`. `outcome` is the value returned to the task (null if the attempt failed) and
+`clip_id` links to the audio (see `hri_dataset.md`). These logs are the data to recalibrate the model and τ with real people.
 
 ## Why 0.90 / 0.30
 Benchmark on the Jetson AGX Orin (2026-12-17): 216 HRIC name/drink answers synthesized with 12 Kokoro voices (6
