@@ -4,7 +4,14 @@ import json
 from types import SimpleNamespace
 
 from task_manager.gpsr.merger import PlanAction
-from task_manager.gpsr.plan_checklist import PlanChecklist
+from task_manager.gpsr.plan_checklist import (
+    CURRENT,
+    DONE,
+    FAILED,
+    PENDING,
+    SKIPPED,
+    PlanChecklist,
+)
 
 
 def _pa(cmd, idx, action):
@@ -29,19 +36,19 @@ def test_interleaved_then_fallback():
     c.start(go1)
     c.finish(go1, True)
     c.start(say1)  # global timeout interrupts it: never finishes
-    assert _statuses(c)[2] == (2, "say_with_context", "current")
+    assert _statuses(c)[2] == (2, "say_with_context", CURRENT)
 
     c.reset([go0, pick0, go1, say1])  # sequential fallback re-lists by command
     assert _statuses(c) == [
-        (1, "go_to", "done"),
-        (1, "pick_object", "pending"),
-        (2, "go_to", "done"),
-        (2, "say_with_context", "failed"),
+        (1, "go_to", DONE),
+        (1, "pick_object", PENDING),
+        (2, "go_to", DONE),
+        (2, "say_with_context", FAILED),
     ]
     c.start(say1)  # pick0 was skipped over
-    assert [s for *_, s in _statuses(c)] == ["done", "skipped", "done", "current"]
+    assert [s for *_, s in _statuses(c)] == [DONE, SKIPPED, DONE, CURRENT]
     c.finish(say1, False)
-    assert _statuses(c)[3][2] == "failed"
+    assert _statuses(c)[3][2] == FAILED
 
 
 def test_raised_handler_and_batch_end():
@@ -50,10 +57,10 @@ def test_raised_handler_and_batch_end():
     cl.reset([a, b, c])
     cl.start(a)  # handler raises: no finish()
     cl.start(c)  # b never ran
-    assert [s for *_, s in _statuses(cl)] == ["failed", "skipped", "current"]
+    assert [s for *_, s in _statuses(cl)] == [FAILED, SKIPPED, CURRENT]
     cl.close()
     assert _statuses(cl) == [
-        (3, "go_to", "failed"),
-        (3, "pick_object", "skipped"),
-        (4, "count", "failed"),
+        (3, "go_to", FAILED),
+        (3, "pick_object", SKIPPED),
+        (4, "count", FAILED),
     ]
