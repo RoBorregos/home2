@@ -107,5 +107,17 @@ VOWEL_FREQ_HIGH = 255
 # HRI Subtask Manager
 SKIP_CONFIRMATION_SIMILARITY_THRESHOLD = 0.7
 SKIP_CONFIRMATION_CONFIDENCE_THRESHOLD = 0.7
+
+# Confidence-calibrated clarification policy (#1384), see docs/ai/confidence_policy.md
+# Per task: "legacy" (0.7/0.7 rule above), "binary" (accept/confirm), "three_way" (accept/repeat/confirm)
+CONFIDENCE_POLICY = {"hric": "three_way", "default": "legacy"}
+# Fall back to fuzzy/whole-transcription confidence when the extracted value is normalized ("coke" -> "Coca-Cola")
+CONFIDENCE_FIX_MATCHING = True
+CONFIDENCE_LOG_ENABLED = True
+# p(correct) model, relative paths are resolved from frida_constants/data
+CONFIDENCE_MODEL_PATH = "confidence_model.json"
+# accept if p >= accept, ask to repeat if p < repeat, confirm otherwise
+CONFIDENCE_THRESHOLDS = {"default": {"accept": 0.9, "repeat": 0.3}}
+ASK_TO_REPEAT_TEXT = "Sorry, I couldn't hear you, could you repeat?"
 TIMEOUT = 5.0
 LOCATION_HOTWORDS_RETRY = 30.0  # s before asking nav for areas again after it failed
