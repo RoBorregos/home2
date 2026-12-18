@@ -36,7 +36,6 @@ from task_manager.utils.subtask_manager import SubtaskManager, Task
 ATTEMPT_LIMIT = 3
 MAX_COMMANDS = 3
 BATCH_SIZE = 3
-INTERPRET_TIMEOUT = 15.0
 
 PLAN_REWRITE_INSTRUCTION = (
     "Rewrite this robot plan as one short spoken announcement, first person, "
@@ -320,12 +319,12 @@ class GPSRTM(Node):
             self.subtask_manager.hri.check_coherence(text, is_async=True),
         )
 
-    def _await_result(self, future, timeout: float = INTERPRET_TIMEOUT):
-        """Result of a future started earlier, or None if it did not finish in time."""
+    def _await_result(self, future):
+        """Result of a future started earlier, waiting as long as the sync path would."""
         if not isinstance(future, Future):
             return future  # mocked or service-check result
-        rclpy.spin_until_future_complete(self, future, timeout_sec=timeout)
-        return future.result() if future.done() else None
+        rclpy.spin_until_future_complete(self, future)
+        return future.result()
 
     def _execute_interleaved_batch(self):
         """Plan + tick the py_trees tree for the current batch."""
@@ -512,7 +511,8 @@ class GPSRTM(Node):
                 else None
             )
             self._pending_interpretations.clear()
-            coherent = self._await_result(pending[1]) if pending else None
+            interpret_future, coherence_future = pending or (None, None)
+            coherent = self._await_result(coherence_future) if pending else None
             # service_check answers (Status, False) when the service is down: ask again below
             if not isinstance(coherent, bool):
                 coherent = (
@@ -530,16 +530,16 @@ class GPSRTM(Node):
                 )
                 self.current_hear_attempt += 1
             else:
-                interpreted = None
+                interpret_status, interpreted_commands = None, []
                 if pending:
-                    if isinstance(pending[0], Future) and not pending[0].done():
+                    if isinstance(interpret_future, Future) and not interpret_future.done():
                         self.subtask_manager.hri.say(
                             "I am planning how to perform your command, please wait a moment",
                             wait=False,
                         )
-                    interpreted = self._await_result(pending[0])
-                if interpreted is not None and interpreted[0] == Status.EXECUTION_SUCCESS:
-                    s, self.commands = interpreted
+                    interpret_status, interpreted_commands = self._await_result(interpret_future)
+                if interpret_status == Status.EXECUTION_SUCCESS:
+                    s, self.commands = interpret_status, interpreted_commands
                 else:
                     if pending:
                         self.get_logger().warning(
