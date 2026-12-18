@@ -84,6 +84,7 @@ def make_hri(tmp_path, utterances, extracted, confirm_answers=("yes",) * 10):
     def hear(**kwargs):
         transcription, words, confidences = utterances.pop(0)
         hri.last_stt_words, hri.last_stt_confidences = words, confidences
+        hri.last_clip_id = f"clip{len(utterances)}"
         return Status.EXECUTION_SUCCESS, transcription, dict(zip(words, confidences))
 
     def confirm(*args, **kwargs):
@@ -218,6 +219,23 @@ def test_correction_while_confirming_is_logged_as_wrong_value(tmp_path, policy):
     assert rec["extracted_value"] == "coke"
     assert rec["confirm_answer"] == "no"
     assert rec["corrected_to"] == "sprite"
+
+
+def test_records_link_to_their_clip_and_log_the_outcome(tmp_path, policy):
+    policy("legacy")
+    hri = make_hri(
+        tmp_path,
+        [COKE_BAD, COKE_BAD, COKE],
+        ["coke", "coke", "coke"],
+        confirm_answers=["no", "sprite", "yes"],
+    )
+    ask(hri)
+    ask(hri)
+    assert [(r["clip_id"], r["outcome"]) for r in records(hri)] == [
+        ("clip2", None),
+        ("clip1", "sprite"),
+        ("clip0", "coke"),
+    ]
 
 
 def test_hotword_answer_skips_extraction_and_is_logged(tmp_path, policy):

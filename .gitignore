@@ -45,3 +45,5 @@ gpsr_runs/
 hri/benchmarks/*/results/*
 !hri/benchmarks/*/results/.gitkeep
 logs/evidence/
+logs/hri_decisions/
+logs/hri_dataset/
