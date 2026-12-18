@@ -54,6 +54,12 @@ class Guest:
         """Return the string representation of the class"""
         return f"Name: {self.name}, Drink: {self.drink}"
 
+    def intro(self) -> str:
+        """Introduction text; an unknown drink is left out, saying it would be wrong info (-40)"""
+        if self.drink == "Unknown":
+            return f"{self.name}."
+        return f"{self.name}, their favorite drink is {self.drink}."
+
 
 class HRIC_TM(Node):
     """Human Robot Interaction Challenge Task Manager"""
@@ -571,7 +577,7 @@ class HRIC_TM(Node):
             self.subtask_manager.vision.follow_by_name(guest_2.name)
             self.subtask_manager.manipulation.follow_face(True)
             self.subtask_manager.hri.say(
-                f"{guest_2.name}, let me introduce you to {guest_1.name}, their favorite drink is {guest_1.drink}.",
+                f"{guest_2.name}, let me introduce you to {guest_1.intro()}",
                 wait=True,
             )
             self.subtask_manager.hri.publish_display_capture(
@@ -609,7 +615,7 @@ class HRIC_TM(Node):
             self.subtask_manager.manipulation.follow_face(True)
             self.timeout(2)
             self.subtask_manager.hri.say(
-                f"{guest_1.name}, let me introduce you to {guest_2.name}, their favorite drink is {guest_2.drink}.",
+                f"{guest_1.name}, let me introduce you to {guest_2.intro()}",
                 wait=True,
             )
             self.subtask_manager.manipulation.follow_face(False)

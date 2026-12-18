@@ -68,14 +68,17 @@ def score(path, limit=420.0):
         if said.startswith("Please follow me to the living room"):
             add("attribute_correct", 40, 1)  # 2 attributes x 20
         intro = re.search(
-            r"(?:introduce you to|[Tt]his is) (.+?),? (?:and )?their favorite drink is (.+?)\.?$",
+            r"(?:introduce you to|[Tt]his is) (.+?)(?:,? (?:and )?their favorite drink is (.+?))?\.?$",
             said,
         )
         if intro and len(info) == 2:
-            name, drink = intro[1].strip().lower(), intro[2].strip().lower()
+            name, drink = intro[1].strip().lower(), (intro[2] or "").strip().lower()
             idx = 0 if name == info[0][0] else 1  # who is being introduced
             for got, want in ((name, EXPECT[idx][0]), (drink, EXPECT[idx][1])):
-                add("intro_info", 30, 4) if want in got else add("wrong_info", -40, 4)
+                if got:  # a drink left out scores 0
+                    add("intro_info", 30, 4) if want in got else add(
+                        "wrong_info", -40, 4
+                    )
             add("intro_gaze", 50, 2)
         if said.startswith("Please hand me the bag"):
             add("bag_handover", 50, 1)
