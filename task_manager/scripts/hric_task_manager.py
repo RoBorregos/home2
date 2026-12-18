@@ -130,11 +130,11 @@ class HRIC_TM(Node):
         ]
         # Whole steps dropped when the budget can't afford them, and where to go instead.
         # The bag drop only scores at the host's destination, so no FOLLOW means no LEAVE_BAG.
+        # LEAVE_BAG itself is never skipped: nothing scores after it, trying is free.
         self.skip_to = {
             s.SHOW_VIDEO_TAKE_BAG: s.TAKE_BAG,
             s.TAKE_BAG: s.NAVIGATE_TO_LIVING_ROOM,
             s.FOLLOW_PERSON: s.END,
-            s.LEAVE_BAG: s.END,
         }
         self.time_limit = self.declare_parameter("time_limit", TASK_TIME_LIMIT).value
         self.budget = None  # created when the start button is pressed
