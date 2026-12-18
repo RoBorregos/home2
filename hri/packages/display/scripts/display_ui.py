@@ -10,6 +10,7 @@ The `task` ROS parameter selects the view, mirroring the Next.js routes:
 default (/), gpsr, hric, laundry, ppc, restaurant, storing_groceries.
 """
 
+import html
 import json
 import re
 import signal
@@ -80,6 +81,7 @@ ORANGE = "#e8895a"
 PURPLE = "#9d5fd6"
 EMERALD = "#34d399"
 AMBER = "#fbbf24"
+RED = "#f87171"
 
 MESSAGE_COLORS = {
     "heard": BLUE,
@@ -173,6 +175,22 @@ def evidence_root() -> Path:
         return _WORKSPACE_SRC / "logs" / "evidence"
     return Path.home() / ".frida" / "evidence"
 
+
+GPSR_PLAN_TOPIC = "/gpsr/display/plan"
+# One color per source command (1-3) so interleaved steps are told apart.
+GPSR_CMD_COLORS = [BLUE_HOVER, PURPLE, ORANGE]
+# status -> (icon, text color, extra row style)
+GPSR_PLAN_STATUS = {
+    "done": ("\u2705", EMERALD, ""),
+    "current": (
+        "\u25b6",
+        TEXT_LIGHT,
+        "background-color: rgba(59,111,224,60); font-weight: bold;",
+    ),
+    "pending": ("\u25cb", TEXT_GRAY, ""),
+    "failed": ("\u274c", RED, ""),
+    "skipped": ("\u23ed", "rgba(180,180,180,110)", "text-decoration: line-through;"),
+}
 
 # (key, label, icon) — same order as FSM_STEPS in gpsr/page.tsx.
 GPSR_FSM_STEPS = [
@@ -285,7 +303,7 @@ HRIC_TASK_STEPS = [
     ("navigate_to_entrance", "Navigate to Entrance", "\U0001f9ed", MODE_CAMERA),
     ("introduction", "Introduction", "\U0001f9cd", MODE_BOTH),
     ("take_bag_deliver", "Deliver Bag", "\U0001f91d", MODE_BOTH),
-    ("end", "Finished", "✅", MODE_GALLERY),
+    ("end", "Finished", "\U00002705", MODE_GALLERY),
 ]
 
 
@@ -301,6 +319,7 @@ class DisplaySignals(QObject):
     frame_received = pyqtSignal(QImage)
     task_step_changed = pyqtSignal(str)
     command_index_changed = pyqtSignal(int)
+    plan_changed = pyqtSignal(list)  # GPSR checklist items
     heard_buffered = pyqtSignal(str)  # "heard" text held back while listening
     capture_added = pyqtSignal(str, QImage)  # label, snapshot
     keyword_detected = pyqtSignal(str)  # also shown on the overlay while listening
@@ -445,6 +464,7 @@ class DisplayRosNode(Node):
             self.create_subscription(
                 Int32, "/gpsr/display/command_index", self._on_command_index, 10
             )
+            self.create_subscription(String, GPSR_PLAN_TOPIC, self._on_plan, 10)
 
         self.button_pub = self.create_publisher(Empty, "/hri/display/button_press", 10)
         self.speaker_test_pub = self.create_publisher(
@@ -539,6 +559,15 @@ class DisplayRosNode(Node):
 
     def _on_command_index(self, msg: Int32):
         self.signals.command_index_changed.emit(msg.data)
+
+    def _on_plan(self, msg: String):
+        try:
+            items = json.loads(msg.data)
+        except ValueError:
+            self.get_logger().warn(f"Bad GPSR plan JSON: {msg.data!r}")
+            return
+        if isinstance(items, list):
+            self.signals.plan_changed.emit(items)
 
     def _on_change_video(self, msg: String):
         if msg.data == self.video_topic:
@@ -1152,6 +1181,48 @@ class CommandCounter(QWidget):
             )
 
 
+class PlanChecklistPanel(QScrollArea):
+    """GPSR plan steps with done/current/pending/failed marks, colored by command."""
+
+    def __init__(self, signals: DisplaySignals):
+        super().__init__()
+        self.setWidgetResizable(True)
+        self.setFixedWidth(380)
+        content = QWidget()
+        self._layout = QVBoxLayout(content)
+        self._layout.setAlignment(Qt.AlignTop)
+        self.setWidget(content)
+        signals.plan_changed.connect(self.set_items)
+        self.hide()  # until the first plan arrives
+
+    def set_items(self, items: list):
+        while self._layout.count():
+            self._layout.takeAt(0).widget().deleteLater()
+        title = QLabel("Plan")
+        title.setStyleSheet("font-size: 18px; font-weight: bold; padding: 4px;")
+        self._layout.addWidget(title)
+        current = None
+        for item in items:
+            cmd = item.get("cmd", 1)
+            icon, color, extra = GPSR_PLAN_STATUS.get(
+                item.get("status"), GPSR_PLAN_STATUS["pending"]
+            )
+            text = html.escape(str(item.get("target") or item.get("step", "?")))
+            row = QLabel(f"{icon}  <b>C{cmd}</b>  {text}")
+            row.setWordWrap(True)
+            cmd_color = GPSR_CMD_COLORS[(int(cmd) - 1) % len(GPSR_CMD_COLORS)]
+            row.setStyleSheet(
+                f"color: {color}; border-left: 5px solid {cmd_color};"
+                f"border-radius: 4px; padding: 6px 8px; font-size: 15px; {extra}"
+            )
+            self._layout.addWidget(row)
+            if item.get("status") == "current":
+                current = row
+        self.setVisible(bool(items))
+        if current is not None:
+            QTimer.singleShot(0, lambda: self.ensureWidgetVisible(current))
+
+
 def horizontal_separator():
     line = QFrame()
     line.setFrameShape(QFrame.HLine)
@@ -1332,7 +1403,9 @@ class SteppedWindow(BaseWindow):
 
     MODES = (MODE_BUTTON, MODE_CAMERA, MODE_LOGS, MODE_BOTH, MODE_GALLERY)
 
-    def __init__(self, ros_node: DisplayRosNode, title: str, steps, extra_right=()):
+    def __init__(
+        self, ros_node: DisplayRosNode, title: str, steps, extra_right=(), side=None
+    ):
         super().__init__(ros_node, title)
         signals = ros_node.signals
         self.steps = steps
@@ -1374,7 +1447,13 @@ class SteppedWindow(BaseWindow):
         )
         self.stack.addWidget(gallery_page)
 
-        root.addWidget(self.stack, 1)
+        if side is None:
+            root.addWidget(self.stack, 1)
+        else:
+            body = QHBoxLayout()
+            body.addWidget(side)
+            body.addWidget(self.stack, 1)
+            root.addLayout(body, 1)
 
         fab_size = 84
         self.restore_fab = QPushButton("\U0001f525", self._central)
@@ -1442,6 +1521,7 @@ class GpsrWindow(SteppedWindow):
             "\U0001f916 GPSR",
             GPSR_FSM_STEPS,
             extra_right=(self.command_badge, self.command_counter),
+            side=PlanChecklistPanel(ros_node.signals),
         )
         ros_node.signals.command_index_changed.connect(self.command_counter.set_index)
 
