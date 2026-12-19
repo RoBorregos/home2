@@ -13,6 +13,10 @@ FOLLOW_TIMEOUT_S = 160.0
 
 GLOBAL_BUDGET_S = 300.0
 
+# Shared wait for the coherence + interpretation started during confirmation;
+# past it GPSR interprets synchronously (BAML direct, not through llm_utils).
+PARALLEL_INTERPRET_TIMEOUT_S = 30.0
+
 ACTION_TIMEOUTS = {
     "go_to": NAVIGATE_TIMEOUT_S,
     "pick_object": PICK_TIMEOUT_S,

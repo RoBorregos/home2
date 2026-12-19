@@ -17,6 +17,7 @@ from frida_constants.hri_constants import (
 from frida_constants.vision_constants import IMAGE_ORIENTED_TOPIC
 from rclpy.duration import Duration
 from rclpy.node import Node
+from rclpy.task import Future
 from std_msgs.msg import Int32, String
 from tf2_ros import Buffer, TransformListener
 import py_trees
@@ -24,7 +25,7 @@ import py_trees
 from task_manager.gpsr.bt_builder import build_tree, render_tree_ascii
 from task_manager.gpsr.merger import merge
 from task_manager.gpsr.plan_checklist import PlanChecklist
-from task_manager.gpsr.timeouts import GLOBAL_BUDGET_S
+from task_manager.gpsr.timeouts import GLOBAL_BUDGET_S, PARALLEL_INTERPRET_TIMEOUT_S
 from task_manager.subtask_managers.gpsr_single_tasks import GPSRSingleTask
 from task_manager.subtask_managers.gpsr_tasks import GPSRTask
 
@@ -105,6 +106,8 @@ class GPSRTM(Node):
         self.declare_parameter("interleave_enabled", True)
         self.declare_parameter("batch_size", BATCH_SIZE)
         self.declare_parameter("test_mode", False)
+        # Interpret the command while the user is asked to confirm it
+        self.declare_parameter("parallel_interpret", True)
         self.declare_parameter(
             "test_commands",
             [
@@ -121,6 +124,11 @@ class GPSRTM(Node):
             self.get_parameter("batch_size").get_parameter_value().integer_value or BATCH_SIZE
         )
         self.test_mode = bool(self.get_parameter("test_mode").get_parameter_value().bool_value)
+        self.parallel_interpret = bool(
+            self.get_parameter("parallel_interpret").get_parameter_value().bool_value
+        )
+        # command text -> (interpreter future, coherence future), started before confirmation
+        self._pending_interpretations: dict[str, tuple] = {}
         self.test_nl_commands = list(
             self.get_parameter("test_commands").get_parameter_value().string_array_value
         )
@@ -322,6 +330,23 @@ class GPSRTM(Node):
             self.get_logger().warning(f"merged-plan rewrite still contains 'then say': {rewritten}")
         return rewritten
 
+    def _start_interpretation(self, text: str) -> None:
+        if text in self._pending_interpretations:
+            return
+        self.get_logger().info(f"Interpreting in parallel with confirmation: {text}")
+        self._pending_interpretations[text] = (
+            self.subtask_manager.hri.command_interpreter(text, is_async=True),
+            self.subtask_manager.hri.check_coherence(text, is_async=True),
+        )
+
+    def _await_result(self, future, deadline: float):
+        """Result of a future started earlier, or None if it is not done by `deadline`."""
+        if not isinstance(future, Future):
+            return future  # mocked or service-check result
+        remaining = max(0.0, deadline - time.monotonic())
+        rclpy.spin_until_future_complete(self, future, timeout_sec=remaining)
+        return future.result() if future.done() else None
+
     def _execute_interleaved_batch(self):
         """Plan + tick the py_trees tree for the current batch."""
         self._completed.clear()
@@ -485,6 +510,8 @@ class GPSRTM(Node):
                     user_command = self.test_nl_commands.pop(0)
                     s = Status.EXECUTION_SUCCESS
                     self.get_logger().info(f"TEST MODE: Using hardcoded command: {user_command}")
+                    if self.parallel_interpret:
+                        self._start_interpretation(user_command)
                 else:
                     self.get_logger().info("TEST MODE: No more hardcoded commands. Waiting...")
                     time.sleep(1.0)
@@ -501,22 +528,58 @@ class GPSRTM(Node):
                     always_confirm=True,
                     max_audio_length=20.0,
                     hotwords=self.subtask_manager.hri.names_hotwords,
+                    on_answer=self._start_interpretation if self.parallel_interpret else None,
+                )
+
+            pending = (
+                self._pending_interpretations.get(user_command)
+                if s == Status.EXECUTION_SUCCESS
+                else None
+            )
+            self._pending_interpretations.clear()
+            interpret_future, coherence_future = pending or (None, None)
+            # If llm_utils dies mid-request these futures never resolve
+            deadline = time.monotonic() + PARALLEL_INTERPRET_TIMEOUT_S
+            coherent = self._await_result(coherence_future, deadline) if pending else None
+            # service_check answers (Status, False) when the service is down: ask again below
+            if not isinstance(coherent, bool):
+                coherent = (
+                    s == Status.EXECUTION_SUCCESS
+                    and self.subtask_manager.hri.check_coherence(user_command)
                 )
 
             if s != Status.EXECUTION_SUCCESS:
                 self.subtask_manager.hri.say("I am sorry, I could not understand you.")
                 self.current_hear_attempt += 1
-            elif not self.subtask_manager.hri.check_coherence(user_command):
+            elif not coherent:
                 self.subtask_manager.hri.say(
                     "I didn't catch that correctly or the command was incomplete. Please tell me again.",
                     wait=True,
                 )
                 self.current_hear_attempt += 1
             else:
-                self.subtask_manager.hri.say(
-                    "I am planning how to perform your command, please wait a moment", wait=False
-                )
-                s, self.commands = self.subtask_manager.hri.command_interpreter(user_command)
+                interpreted = None
+                if pending:
+                    if isinstance(interpret_future, Future) and not interpret_future.done():
+                        self.subtask_manager.hri.say(
+                            "I am planning how to perform your command, please wait a moment",
+                            wait=False,
+                        )
+                    interpreted = self._await_result(interpret_future, deadline)
+                interpret_status, interpreted_commands = interpreted or (None, [])
+                if interpret_status == Status.EXECUTION_SUCCESS:
+                    s, self.commands = interpret_status, interpreted_commands
+                else:
+                    if pending:
+                        self.get_logger().warning(
+                            "Parallel interpretation unavailable, interpreting synchronously"
+                        )
+                    else:
+                        self.subtask_manager.hri.say(
+                            "I am planning how to perform your command, please wait a moment",
+                            wait=False,
+                        )
+                    s, self.commands = self.subtask_manager.hri.command_interpreter(user_command)
 
                 self.get_logger().info(
                     f"Interpreted command: {user_command} -> {str(self.commands)}"

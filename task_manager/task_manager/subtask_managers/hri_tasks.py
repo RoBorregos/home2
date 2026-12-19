@@ -10,7 +10,7 @@ import re
 import time
 
 # from datetime import datetime
-from typing import List, Union
+from typing import Callable, List, Optional, Union
 
 import rclpy
 from ament_index_python.packages import get_package_share_directory
@@ -370,11 +370,22 @@ class HRITasks:
 
     @mockable(return_value=True)
     @service_check("is_coherent_service", (Status.SERVICE_CHECK, False), TIMEOUT)
-    def check_coherence(self, text: str) -> bool:
-        """Check if the command is coherent and possible for the robot."""
+    def check_coherence(self, text: str, is_async: bool = False) -> bool | Future:
+        """Check if the command is coherent and possible for the robot.
+
+        If is_async is True, returns a Future that resolves to the bool instead of waiting.
+        """
         Logger.info(self.node, f"Checking coherence: {text}")
         request = IsCoherent.Request(text=text)
         future = self.is_coherent_service.call_async(request)
+        if is_async:
+            result = Future()
+            future.add_done_callback(
+                lambda f: result.set_result(
+                    f.result().is_coherent if f.result() is not None else False
+                )
+            )
+            return result
         rclpy.spin_until_future_complete(self.node, future)
         if future.result() is not None:
             return future.result().is_coherent
@@ -932,6 +943,7 @@ class HRITasks:
         silence_time: float = 1.0,
         max_audio_length: float = 13.0,
         priority: Priority = Priority.MUST,
+        on_answer: Optional[Callable[[str], None]] = None,
     ):
         """
         Method to confirm a specific question. It includes auto-retry.
@@ -949,6 +961,9 @@ class HRITasks:
             max_audio_length: the maximum length of seconds to listen to the user
             priority: with a time budget, non-MUST dialogs stop retrying (and skip the
                 confirmation when behind schedule) to save time for more important steps
+            on_answer: called with each answer right before it is confirmed (and again after a
+                correction), so work that depends on it can start while the robot asks for
+                confirmation
         Returns:
             Status: the status of the execution
             str: answer to the question
@@ -1050,6 +1065,9 @@ class HRITasks:
                 if not always_confirm and skip_confirmation:
                     return Status.EXECUTION_SUCCESS, target_info
 
+                if on_answer is not None and target_info and target_found:
+                    on_answer(target_info)
+
                 # Determine the confirmation question
                 if callable(confirm_question):
                     confirmation_text = confirm_question(interpreted_text, target_info)
@@ -1083,6 +1101,8 @@ class HRITasks:
                     except Exception as e:
                         print("Failed matching result:", e)
                         break
+                    if on_answer is not None and target_info and target_found:
+                        on_answer(target_info)
                     if callable(confirm_question):
                         confirmation_text = confirm_question(confirmation, target_info)
 
@@ -1190,7 +1210,13 @@ class HRITasks:
             command_interpreter_future = self.command_interpreter_service.call_async(request)
 
             def callback(f):
-                parsed = b.parse.GenerateCommandList(f.result().unparsed_response)
+                # A raise here would leave `future` pending forever
+                try:
+                    parsed = b.parse.GenerateCommandList(f.result().unparsed_response)
+                except Exception as e:
+                    Logger.warn(self.node, f"command_interpreter async failed: {e}")
+                    future.set_result((Status.EXECUTION_ERROR, []))
+                    return
 
                 future.set_result(
                     (
