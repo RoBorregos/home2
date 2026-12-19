@@ -1,0 +1,6 @@
+{
+  "nav": {"move_to_location": 15},
+  "manipulation": {"move_to_position": 2, "go_to_hand": {"delay": 4, "fail": 2}, "place_on_floor": 10},
+  "vision": {"detect_person": {"delay": 1, "fail": 1}, "save_face_name": {"delay": 2, "fail": 3}, "find_seat": 1,
+             "detect_hand": {"delay": 1, "fail": 3}, "isPerson": {"delay": 0.5, "fail": 2, "return": true}}
+}

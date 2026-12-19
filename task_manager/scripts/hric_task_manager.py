@@ -54,6 +54,12 @@ class Guest:
         """Return the string representation of the class"""
         return f"Name: {self.name}, Drink: {self.drink}"
 
+    def intro(self) -> str:
+        """Introduction text; an unknown drink is left out, saying it would be wrong info (-40)"""
+        if self.drink == "Unknown":
+            return f"{self.name}."
+        return f"{self.name}, their favorite drink is {self.drink}."
+
 
 class HRIC_TM(Node):
     """Human Robot Interaction Challenge Task Manager"""
@@ -70,7 +76,6 @@ class HRIC_TM(Node):
         NAVIGATE_TO_LIVING_ROOM = "NAVIGATE_TO_LIVING_ROOM"
         FIND_SEAT = "FIND_SEAT"
         INTRODUCTION = "INTRODUCTION"
-        NAVIGATE_TO_WAIT_AREA = "NAVIGATE_TO_WAIT_AREA"
         FOLLOW_PERSON = "FOLLOW_PERSON"
         LEAVE_BAG = "LEAVE_BAG"
         END = "END"
@@ -99,35 +104,44 @@ class HRIC_TM(Node):
         self.carrying_bag = False
         self.should_follow_person = False
 
-        # Expected chain of states after the start button. Estimates (s) = one try per
-        # question in the sim_hric.sh timing report + ~15 s per navigation; re-measure on the
+        # Expected chain of states after the start button. Estimates (s) = mean + 1 sd of 12
+        # dry runs with calibrated delays (docs/task_manager/hric_timing.md); re-measure on the
         # real robot. Priority = what to protect when time runs out (MUST never skipped,
         # LOW first to go; retries/waits inside a step also keep time for same-priority steps).
+        # Arrangement picked with hri/benchmarks/sim_guest/hric_mc.py over 577 candidates.
+        # No wait area: the robot waits for the 2nd doorbell at the seats (same room), saving ~18 s.
         s = HRIC_TM.TaskStates
         guest = [
-            Step(s.WAIT_FOR_DOOR, 12, Priority.MUST),
-            Step(s.START, 20, Priority.MUST),
-            Step(s.WAIT_FOR_GUEST, 5, Priority.MUST),
-            Step(s.GREETING, 25, Priority.HIGH),
-            Step(s.SAVE_FACE, 8, Priority.HIGH),
+            Step(s.WAIT_FOR_DOOR, 15, Priority.MUST),
+            Step(s.START, 38, Priority.MUST),
+            Step(s.WAIT_FOR_GUEST, 8, Priority.MUST),
+            Step(s.GREETING, 37, Priority.HIGH),
+            Step(s.SAVE_FACE, 10, Priority.HIGH),
         ]
         self.chain = [
             *guest,
-            Step(s.NAVIGATE_TO_LIVING_ROOM, 20, Priority.MUST),
-            Step(s.FIND_SEAT, 12, Priority.HIGH),
-            Step(s.NAVIGATE_TO_WAIT_AREA, 20, Priority.MUST),
+            Step(s.NAVIGATE_TO_LIVING_ROOM, 34, Priority.MUST),
+            Step(s.FIND_SEAT, 15, Priority.HIGH),
             *guest,
-            Step(s.SHOW_VIDEO_TAKE_BAG, 10, Priority.LOW),
-            Step(s.TAKE_BAG, 25, Priority.HIGH),
-            Step(s.NAVIGATE_TO_LIVING_ROOM, 20, Priority.MUST),
-            Step(s.FIND_SEAT, 12, Priority.HIGH),
-            Step(s.INTRODUCTION, 15, Priority.MUST),
-            Step(s.FOLLOW_PERSON, 60, Priority.LOW),
-            Step(s.LEAVE_BAG, 10, Priority.HIGH),
+            Step(s.SHOW_VIDEO_TAKE_BAG, 4, Priority.LOW),
+            Step(s.TAKE_BAG, 34, Priority.HIGH),
+            Step(s.NAVIGATE_TO_LIVING_ROOM, 39, Priority.MUST),
+            Step(s.FIND_SEAT, 15, Priority.HIGH),
+            Step(s.INTRODUCTION, 33, Priority.MUST),
+            # LOW: as HIGH, every HIGH retry/wait before them would keep 100 s for the bag drop.
+            # Nothing scores after them, so they run whenever they fit (estimate = mean + 1 sd).
+            Step(s.FOLLOW_PERSON, 55, Priority.LOW),
+            Step(s.LEAVE_BAG, 49, Priority.LOW),
             Step(s.END, 5, Priority.MUST),
         ]
-        # Whole steps dropped when the budget can't afford them, and where to go instead
-        self.skip_to = {s.SHOW_VIDEO_TAKE_BAG: s.TAKE_BAG, s.FOLLOW_PERSON: s.LEAVE_BAG}
+        # Whole steps dropped when the budget can't afford them, and where to go instead.
+        # The bag drop only scores at the host's destination, so no FOLLOW means no LEAVE_BAG.
+        # LEAVE_BAG itself is never skipped: nothing scores after it, trying is free.
+        self.skip_to = {
+            s.SHOW_VIDEO_TAKE_BAG: s.TAKE_BAG,
+            s.TAKE_BAG: s.NAVIGATE_TO_LIVING_ROOM,
+            s.FOLLOW_PERSON: s.END,
+        }
         self.time_limit = self.declare_parameter("time_limit", TASK_TIME_LIMIT).value
         self.budget = None  # created when the start button is pressed
 
@@ -145,6 +159,8 @@ class HRIC_TM(Node):
     def _track_state_change(self, new_state: str):
         """Track state changes and time spent in each state"""
         if self.previous_state != new_state:
+            # Retries re-enter the same state; only a new state starts the attempts over
+            self.current_attempts = 0
             step_name = new_state.lower()
             if new_state == HRIC_TM.TaskStates.LEAVE_BAG:
                 step_name = "take_bag_deliver"
@@ -156,11 +172,9 @@ class HRIC_TM(Node):
         # If we have a previous state, calculate time spent
         if self.previous_state and self.state_start_time:
             time_spent = (current_time - self.state_start_time).total_seconds()
-            if self.previous_state in self.state_times:
-                self.state_times[self.previous_state] += time_spent
-            else:
-                self.current_attempts = 0
-                self.state_times[self.previous_state] = time_spent
+            self.state_times[self.previous_state] = (
+                self.state_times.get(self.previous_state, 0) + time_spent
+            )
 
             Logger.info(self, f"State '{self.previous_state}' took {time_spent:.2f} seconds")
 
@@ -202,7 +216,9 @@ class HRIC_TM(Node):
         self.subtask_manager.manipulation.follow_person(False)
         self._move_arm_cleared("front_stare_carry_bag" if self.carrying_bag else "front_low_stare")
         self.subtask_manager.hri.say(
-            "I lost you. Please come back and stand in front of me.", wait=True
+            "I lost you. Please come back and stand in front of me.",
+            wait=True,
+            short="I lost you again, please come back.",
         )
         for attempt in range(ATTEMPT_LIMIT):
             if self.subtask_manager.vision.track_person(True) == Status.EXECUTION_SUCCESS:
@@ -212,7 +228,8 @@ class HRIC_TM(Node):
                 return True
             if attempt < ATTEMPT_LIMIT - 1:
                 self.subtask_manager.hri.say(
-                    "I cannot see you yet. Please stand right in front of me."
+                    "I cannot see you yet. Please stand right in front of me.",
+                    short="I still can't see you.",
                 )
         return False
 
@@ -410,7 +427,8 @@ class HRIC_TM(Node):
             self.subtask_manager.hri.say(
                 "Please stand still and look at me so I can remember your face."
                 if self.current_attempts == 0
-                else "Please come closer and look at my camera."
+                else "Please come closer and look at my camera.",
+                short="Look at my camera, please.",
             )
             result = self.subtask_manager.vision.save_face_name(self.get_current_guest().name)
 
@@ -433,20 +451,21 @@ class HRIC_TM(Node):
                 "I'll take your bag for the host. My display shows how to hand it to me.",
                 wait=True,
             )
-            self.timeout(6)
+            # No wait for the video: it keeps playing while TAKE_BAG talks and moves the arm
             self.current_state = HRIC_TM.TaskStates.TAKE_BAG
 
         elif self.current_state == HRIC_TM.TaskStates.TAKE_BAG:
             self._track_state_change(HRIC_TM.TaskStates.TAKE_BAG)
             self.subtask_manager.vision.deactivate_face_recognition()
-            # Show the hand detection (annotated by hric_commands) on the display
-            self.subtask_manager.hri.publish_display_topic(IMAGE_TOPIC_HRIC)
 
             self.subtask_manager.hri.say("Please hold out the bag so I can see it.", wait=False)
             self.subtask_manager.manipulation.move_to_position("hand_bag_pose")
             self.subtask_manager.hri.say(
                 "I'll reach for your hand. Keep it still, I won't close my gripper yet."
             )
+            # Show the hand detection (annotated by hric_commands) on the display, after the
+            # bag video had the time to play
+            self.subtask_manager.hri.publish_display_topic(IMAGE_TOPIC_HRIC)
 
             hand_reached = False
             for attempt in range(ATTEMPT_LIMIT):
@@ -456,7 +475,8 @@ class HRIC_TM(Node):
                     Logger.warn(self, f"Hand detection attempt {attempt + 1} failed")
                     if attempt < ATTEMPT_LIMIT - 1:
                         self.subtask_manager.hri.say(
-                            "I could not detect your hand. Please extend it."
+                            "I could not detect your hand. Please extend it.",
+                            short="Please extend your hand.",
                         )
                     continue
 
@@ -472,7 +492,9 @@ class HRIC_TM(Node):
                 else:
                     Logger.warn(self, f"go_to_hand attempt {attempt + 1} failed")
                     if attempt < ATTEMPT_LIMIT - 1:
-                        self.subtask_manager.hri.say("I can't reach your hand. Please come closer.")
+                        self.subtask_manager.hri.say(
+                            "I can't reach your hand. Please come closer.", short="Closer, please."
+                        )
 
             if not hand_reached:
                 self.subtask_manager.hri.say(
@@ -495,15 +517,17 @@ class HRIC_TM(Node):
                 f"Bag taken from {self.get_current_guest().name}"
             )
             self.timeout(3)
-            guest_1 = self.guests[FIRST_GUEST_IDX]
-            self.subtask_manager.hri.say(
-                f"Please follow me to the living room, where {guest_1.name} is waiting. {guest_1.description}.",
-                wait=False,
-            )
             self.current_state = HRIC_TM.TaskStates.NAVIGATE_TO_LIVING_ROOM
 
         elif self.current_state == HRIC_TM.TaskStates.NAVIGATE_TO_LIVING_ROOM:
             self._track_state_change(HRIC_TM.TaskStates.NAVIGATE_TO_LIVING_ROOM)
+            if self.current_guest_idx == SECOND_GUEST_IDX:
+                # Said here and not after the bag, so the description still scores if TAKE_BAG is skipped
+                guest_1 = self.guests[FIRST_GUEST_IDX]
+                self.subtask_manager.hri.say(
+                    f"Please follow me to the living room. By the way, another guest named {guest_1.name} is already in the living room. {guest_1.description}.",
+                    wait=False,
+                )
             self.navigate_to("living_room", "sofa", say=self.current_guest_idx == FIRST_GUEST_IDX)
             self.current_state = HRIC_TM.TaskStates.FIND_SEAT
 
@@ -536,7 +560,8 @@ class HRIC_TM(Node):
             self.subtask_manager.hri.say("Please take a seat where my arm points at.", wait=False)
             self.subtask_manager.manipulation.point(15)
             if self.current_guest_idx == FIRST_GUEST_IDX:
-                self.current_state = HRIC_TM.TaskStates.NAVIGATE_TO_WAIT_AREA
+                self.current_guest_idx = SECOND_GUEST_IDX
+                self.current_state = HRIC_TM.TaskStates.WAIT_FOR_DOOR
             else:
                 self.current_state = HRIC_TM.TaskStates.INTRODUCTION
 
@@ -552,7 +577,7 @@ class HRIC_TM(Node):
             self.subtask_manager.vision.follow_by_name(guest_2.name)
             self.subtask_manager.manipulation.follow_face(True)
             self.subtask_manager.hri.say(
-                f"{guest_2.name}, this is {guest_1.name}, their favorite drink is {guest_1.drink}.",
+                f"{guest_2.name}, let me introduce you to {guest_1.intro()}",
                 wait=True,
             )
             self.subtask_manager.hri.publish_display_capture(
@@ -590,18 +615,15 @@ class HRIC_TM(Node):
             self.subtask_manager.manipulation.follow_face(True)
             self.timeout(2)
             self.subtask_manager.hri.say(
-                f"{guest_1.name}, this is {guest_2.name}, their favorite drink is {guest_2.drink}.",
+                f"{guest_1.name}, let me introduce you to {guest_2.intro()}",
                 wait=True,
             )
             self.subtask_manager.manipulation.follow_face(False)
 
-            self.current_state = HRIC_TM.TaskStates.FOLLOW_PERSON
-
-        elif self.current_state == HRIC_TM.TaskStates.NAVIGATE_TO_WAIT_AREA:
-            self._track_state_change(HRIC_TM.TaskStates.NAVIGATE_TO_WAIT_AREA)
-            self.current_guest_idx = SECOND_GUEST_IDX
-            self.navigate_to("living_room", say=False)
-            self.current_state = HRIC_TM.TaskStates.WAIT_FOR_DOOR
+            # Following the host only leads to the bag drop: without the bag there is nothing left
+            self.current_state = (
+                HRIC_TM.TaskStates.FOLLOW_PERSON if self.carrying_bag else HRIC_TM.TaskStates.END
+            )
 
         elif self.current_state == HRIC_TM.TaskStates.FOLLOW_PERSON:
             self._track_state_change(HRIC_TM.TaskStates.FOLLOW_PERSON)
@@ -652,7 +674,8 @@ class HRIC_TM(Node):
                     break
                 if attempt < ATTEMPT_LIMIT - 1:
                     self.subtask_manager.hri.say(
-                        "I cannot see you yet. Please stand right in front of me."
+                        "I cannot see you yet. Please stand right in front of me.",
+                        short="I still can't see you.",
                     )
 
             if not tracking:
