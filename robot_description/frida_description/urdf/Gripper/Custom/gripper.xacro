@@ -15,10 +15,11 @@
 
 <link name="gripper">
   <inertial>
-    <origin xyz="-0.001867 0.013496 0.038407" rpy="0 0 0" />
-    <mass value="0.80064" />
-    <inertia ixx="0.00034711" ixy="2.2658E-06" ixz="1.5153E-06"
-               iyy="0.0020772" iyz="-7.1451E-06" izz="0.0022205" />
+    <!-- ZED excluded: its mass and mesh live in zed_camera_link (zed.xacro) -->
+    <origin xyz="-0.0023174 0.00098254 0.040376" rpy="0 0 0" />
+    <mass value="0.6452" />
+    <inertia ixx="0.00032385" ixy="2.2629E-06" ixz="1.5217E-06"
+               iyy="0.0016955" iyz="-5.926E-06" izz="0.0018387" />
   </inertial>
   <visual>
     <origin xyz="0 0 0" rpy="0 0 0" />
@@ -119,9 +120,10 @@
 
   <link name="zed"  />
   <joint name="ZED" type="fixed">
-    <!-- ponytail: ZED pose estimated from the gripper mesh (CS_Zed wasn't exported);
-         replace with the hand-eye calibration result (perception_3d/hand_eye_calibration.py). -->
-    <origin xyz="0 0.0634 0.0291" rpy="0 -0.7854 1.5708" />
+    <!-- ponytail: nominal CAD pose. CS_Zed (body center) is at 0 0.06528 0.03007;
+         zed_camera_link is the body's bottom, 15 mm down its Z. Replace with the
+         hand-eye calibration result (perception_3d/hand_eye_calibration.py). -->
+    <origin xyz="0 0.07572 0.0193" rpy="0 -0.7702 1.5708" />
     <parent link="gripper" />
     <child link="zed" />
     <axis xyz="0 0 1"/>
