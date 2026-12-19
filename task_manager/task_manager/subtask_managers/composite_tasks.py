@@ -7,12 +7,21 @@ from tf2_ros import Buffer, TransformException, TransformListener
 from tf2_geometry_msgs import do_transform_point  # noqa: F401 (registers transform type)
 
 from frida_constants.manipulation_constants import GRIPPER_GRASP_STATE_TOPIC
-from frida_constants.vision_constants import CAMERA_FRAME
+from frida_constants.navigation_constants import FOLLOW_RECOVERY_MAX_S
+from frida_constants.vision_constants import CAMERA_FRAME, IMAGE_TOPIC_HRIC, TRACKER_IMAGE_TOPIC
 from frida_interfaces.msg import GripperGraspState
 from task_manager.utils.colored_logger import CLog
 from task_manager.utils.grasp_confirmation import count_by_class, picked_ok
 from task_manager.utils.shelf_pick_logic import MIN_REACHABLE_SHELF_Z
 from task_manager.utils.status import Status
+
+FOLLOW_STOP_KEYWORDS = ["stop", "stop following", "halt", "you can stop"]
+FOLLOW_LISTEN_TIMEOUT = 5.0
+# Safety cap so a missed "stop" never traps the robot in follow mode
+FOLLOW_MAX_DURATION = 180.0
+# Re-lock only if nav gives up or the loss outlasts the smoother's full recovery
+FOLLOW_RELOCK_AFTER_S = FOLLOW_RECOVERY_MAX_S + 5.0
+FOLLOW_RELOCK_TRIES = 2
 
 
 class CompositeTasks:
@@ -260,3 +269,117 @@ class CompositeTasks:
                     if self.shelf_scan(rescan=True) is None:
                         return Status.EXECUTION_ERROR
         return Status.EXECUTION_ERROR
+
+    # ── People ──
+
+    def move_arm_cleared(self, named_position: str) -> Status:
+        """Clear the octomap before moving: voxels of a guest or a held bag block the plan."""
+        status = Status.EXECUTION_ERROR
+        for _ in range(2):
+            self.manipulation.clear_octomap()
+            status = self.manipulation.move_to_position(named_position)
+            if status == Status.EXECUTION_SUCCESS:
+                break
+        return status
+
+    def receive_from_hand(self, item: str, attempts: int = 5) -> Status:
+        """Reach for a person's hand and close the gripper on the item they hand over."""
+        self.hri.publish_display_topic(IMAGE_TOPIC_HRIC)
+        self.hri.say(f"Please hold out the {item} so I can see it.", wait=False)
+        self.manipulation.move_to_position("hand_bag_pose")
+        self.hri.say("I'll reach for your hand. Keep it still, I won't close my gripper yet.")
+
+        if self._reach_hand(attempts):
+            self.hri.say(f"Please hand me the {item}.", wait=False)
+        else:
+            self.hri.say(f"Place the {item} in my gripper.", wait=False)
+            self.move_arm_cleared("nav_pose")
+
+        # TODO: Detect if the item was placed in the gripper instead of waiting
+        self.wait(5)
+        for text in ("Careful with your hand, closing my gripper in 3", "2", "1"):
+            self.hri.say(text)
+            self.wait(0.5)
+        return self.manipulation.close_gripper()
+
+    def _reach_hand(self, attempts: int) -> bool:
+        for attempt in range(1, attempts + 1):
+            status, point = self.vision.detect_hand()
+            if status != Status.EXECUTION_SUCCESS:
+                problem = "I could not detect your hand. Please extend it."
+            elif (
+                self.manipulation.go_to_hand(point=point, hand_offset=0.2)
+                == Status.EXECUTION_SUCCESS
+            ):
+                return True
+            else:
+                problem = "I can't reach your hand. Please come closer."
+            CLog.manip(self.node, "HAND", f"Attempt {attempt}/{attempts} failed.", level="warn")
+            if attempt < attempts:
+                self.hri.say(problem)
+        return False
+
+    def _lock_person(self, attempts: int = 5) -> bool:
+        """Start the tracker on the person in front."""
+        for attempt in range(1, attempts + 1):
+            if self.vision.track_person(True) == Status.EXECUTION_SUCCESS:
+                return True
+            if attempt < attempts:
+                self.hri.say("I cannot see you yet. Please stand right in front of me.")
+        return False
+
+    def _set_follow(self, follow: bool):
+        self.nav.follow_person(follow)
+        self.manipulation.follow_person(follow)
+
+    def _relock_person(self, view_pose: str) -> bool:
+        """Pause the follow, ask the lost person to come back and resume once tracked."""
+        self._set_follow(False)
+        self.move_arm_cleared(view_pose)
+        self.hri.say("I lost you. Please come back and stand in front of me.", wait=True)
+        if not self._lock_person():
+            return False
+        self.hri.say("I found you again, let's continue.", wait=False)
+        self._set_follow(True)
+        return True
+
+    def follow_until_stopped(self, view_pose: str, end_pose: str) -> Status:
+        """Follow the person in front with base and arm until they say a stop keyword."""
+        self.hri.publish_display_topic(TRACKER_IMAGE_TOPIC)
+        self.move_arm_cleared(view_pose)
+        self.hri.say("Host, please stand in front of me so I can follow you.", wait=True)
+        self.wait(5)
+        if not self._lock_person():
+            self.hri.say("I can't see you, I'll skip following.")
+            self.vision.track_person(False)
+            return Status.TARGET_NOT_FOUND
+
+        self.hri.say("Following you now. Say stop when you want me to stop.", wait=True)
+        self._set_follow(True)
+        status = self._follow_loop(view_pose)
+        self._set_follow(False)
+        self.vision.track_person(False)
+        self.move_arm_cleared(end_pose)
+        self.hri.say("Okay, I will stop following you.", wait=False)
+        return status
+
+    def _follow_loop(self, view_pose: str) -> Status:
+        end = self.node.get_clock().now() + Duration(seconds=FOLLOW_MAX_DURATION)
+        relocks = 0
+        while True:
+            heard, _ = self.hri.interpret_keyword(
+                FOLLOW_STOP_KEYWORDS, timeout=FOLLOW_LISTEN_TIMEOUT, play_chime=False
+            )
+            if heard == Status.EXECUTION_SUCCESS:
+                return Status.EXECUTION_SUCCESS
+            if self.node.get_clock().now() > end:
+                CLog.nav(self.node, "FOLLOW", "Timed out without a stop keyword.", level="warn")
+                return Status.TIMEOUT
+            follow_status, lost_for = self.nav.follow_status(), self.nav.follow_lost_for()
+            if follow_status != "gave_up" and lost_for <= FOLLOW_RELOCK_AFTER_S:
+                continue
+            CLog.nav(self.node, "FOLLOW", f"Lost ({follow_status}, {lost_for:.0f}s).", level="warn")
+            relocks += 1
+            if relocks > FOLLOW_RELOCK_TRIES or not self._relock_person(view_pose):
+                self.hri.say("I could not find you again, so I will stop following.", wait=True)
+                return Status.TARGET_NOT_FOUND
