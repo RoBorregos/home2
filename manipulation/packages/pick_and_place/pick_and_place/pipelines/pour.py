@@ -7,7 +7,6 @@ The source object is grasped by calling the pick pipeline.
 """
 
 import copy
-import time
 from dataclasses import dataclass
 from typing import Optional, Tuple
 
@@ -104,7 +103,7 @@ def execute(
         return False, outcome
 
     # Let the contents finish draining before moving away.
-    time.sleep(5)
+    arm.sleep(5)
     with arm.phase("return/table_stare"):
         for _ in range(5):
             if arm.move_to_named_position("table_stare", velocity=0.3):
@@ -262,7 +261,7 @@ def _pour_motion(arm, pour_pose, outcome: PickOutcome, already_grasped: bool) ->
             log.error("Could not reach the pour pose")
             return False
 
-        time.sleep(3.0)
+        arm.sleep(3.0)
         return _tilt_to_pour(arm, pour_pose, pose)
     except PickHardwareError:
         # A motion fault mid-pour leaves the object clamped; release it so the
