@@ -49,6 +49,7 @@ home2/
 │   │       │   ├── registry.py            # MODEL_CONFIGS catalog + singleton loader
 │   │       │   ├── yolo.py                # @register("yolo") — v8/v11/v26
 │   │       │   ├── yolo_e.py              # @register("yolo_e") — YOLOE zero-shot
+│   │       │   ├── utensil_parts.py       # @register("utensil_parts") — utensil handle/head masks
 │   │       │   ├── embedding.py           # @register("embedding") — few-shot object gallery
 │   │       │   └── robocup2026_translation.json     # Raw label -> published label
 │   │       └── embedding_gallery/         # Few-shot object gallery tooling (see its README)
@@ -126,12 +127,14 @@ must therefore never start two `image_orienter` instances — the per-task launc
 | `yolo_generic` | `yolo26n.pt` | `yolo` | 0.5 |
 | `zero_shot` | `yoloe-11l-seg.pt` | `yolo_e` | 0.25 |
 | `embedding_box_proposer` | `yoloe-11l-seg-pf.pt` | `yolo_e` | 0.25 |
+| `utensil_parts` | `utensil_parts.pt` | `utensil_parts` | 0.25 |
 | `embedding_gallery` | DINOv2 ViT-B/14 + `gallery/` | `embedding` | per-object similarity floor |
 
 `ObjectDetect2D` loads the models listed under `models:` in `config/parameters.yaml`
 (currently `yolo_finetuned`). `embedding_gallery` runs in its own node, `GalleryDetect2D`.
 `embedding_box_proposer` is not a detector on its own: `embedding_gallery` calls it to get
-class-agnostic boxes.
+class-agnostic boxes. `utensil_parts` isn't either: the `ObjectAxis` service runs it inside a
+box that `ObjectDetect2D` already found.
 
 Adding a model with the same architecture is a two-step change: drop the `.pt` beside
 `registry.py` and add one dict entry. A model with conflicting dependencies, or one needing
@@ -204,7 +207,7 @@ handles projection and visualization. `vision_general` has the same pattern in
 
 | Node | Purpose | Key interfaces |
 | --- | --- | --- |
-| `ObjectDetect2D` | Runs the models listed under `models:` in `config/parameters.yaml` continuously and IoU-dedupes across them | pubs `/vision/detections`, `/vision/detections_3d`, `/vision/detections_image`; srvs `DetectionHandler`, `YoloDetect`, `SetTrashCategory`, `DetectPose`@`/vision/pose/detect` (the shared yolo11m-pose) |
+| `ObjectDetect2D` | Runs the models listed under `models:` in `config/parameters.yaml` continuously and IoU-dedupes across them | pubs `/vision/detections`, `/vision/detections_3d`, `/vision/detections_image`; srvs `DetectionHandler`, `YoloDetect`, `SetTrashCategory`, `DetectPose`@`/vision/pose/detect` (the shared yolo11m-pose), `ObjectAxis`@`/vision/object_axis` (utensil grasp point and ends) |
 | `ZeroShotDetect2D` | YOLOE open-vocabulary detection for classes not in the finetuned model | pubs `/vision/zero_shot_detections*`; srv `SetDetectorClasses` |
 
 Each node has a fixed activation topic (`/vision/object_detector/active`,
@@ -234,6 +237,19 @@ cd /workspace/src/vision/packages/object_detector_2d/scripts/embedding_gallery
 
 Options, accuracy and troubleshooting: [`embedding_gallery/README.md`](packages/object_detector_2d/scripts/embedding_gallery/README.md).
 The benchmark behind the defaults: [`benchmarks/embedding_gallery/`](benchmarks/embedding_gallery/README.md).
+
+#### Utensil grasp point (`utensil_parts`)
+
+A YOLO26n-seg trained to separate the `handle` and `head` of a utensil. `/vision/object_axis`
+crops around the best detection of `label`, runs the model and returns the middle of the handle
+(`grasp`) and both ends (`handle_end`, `head_end`), in pixels of `/vision/camera/image_oriented`.
+
+`success` is false when the label isn't in the latest image or one of the parts isn't found, so
+callers should retry. It works for spoons and forks, but isn't reliable for knives.
+
+The weights are custom: copy `utensil_parts.pt` to `docker/vision/trt_cache/`. The first start
+builds the TensorRT engine, which takes about 10 minutes on the Orin. After retraining, delete
+`utensil_parts.engine` too.
 
 ### `vision_general`
 
@@ -389,6 +405,9 @@ ros2 service call /vision/gpsr/count_by_pose frida_interfaces/srv/CountByPose \
 # Ask the detector for the closest object
 ros2 service call /vision/detection_handler frida_interfaces/srv/DetectionHandler \
     "{label: '', labels: [], closest_object: true}"
+
+# Grasp point and ends of a spoon
+ros2 service call /vision/object_axis frida_interfaces/srv/ObjectAxis "{label: 'spoon'}"
 
 # Rotate the camera image 180 degrees
 ros2 topic pub /vision/camera/rotation std_msgs/msg/Int16 '{data: 180}' -1
