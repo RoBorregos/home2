@@ -5,6 +5,7 @@ Decorators for subtask managers
 import functools
 import time
 from rclpy.action import ActionClient
+from rclpy.task import Future
 import rclpy.client
 from .logger import Logger
 
@@ -41,6 +42,15 @@ def mockable(return_value=None, delay=0, mock=False, _mock_callback=None):
     return decorator
 
 
+def _as_result(value, kwargs):
+    # Async callers chain on a Future, so a bare tuple would crash them.
+    if not kwargs.get("is_async"):
+        return value
+    future = Future()
+    future.set_result(value)
+    return future
+
+
 def service_check(client, return_value=None, timeout=3.0):
     """
     Check if the service is available before calling the
@@ -61,12 +71,12 @@ def service_check(client, return_value=None, timeout=3.0):
             if isinstance(service_client, rclpy.client.Client):
                 if not service_client.wait_for_service(timeout_sec=timeout):
                     self.node.get_logger().error(f"Service not available for: {client}.")
-                    return value
+                    return _as_result(value, kwargs)
 
             elif isinstance(service_client, ActionClient):
                 if not service_client.wait_for_server(timeout_sec=timeout):
                     self.node.get_logger().error(f"Action not available for: {client}.")
-                    return value
+                    return _as_result(value, kwargs)
             return func(self, *args, **kwargs)
 
         return wrapper

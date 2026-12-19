@@ -7,6 +7,7 @@ Task Manager for testing the subtask managers
 import csv
 import json
 import os
+import random
 import subprocess
 import sys
 import time
@@ -87,6 +88,7 @@ NLP_RESULTS_DIR = os.getenv("NLP_RESULTS_DIR") or OUTPUT_DIR
 
 # Choose which tests to perform (used only when TEST_NLP is unset)
 TEST_ASK_AND_CONFIRM = False
+TEST_COUNTDOWN = False
 TEST_INDIVIDUAL_FUNCTIONS = False
 TEST_CATEGORIZE_SHELVES = False
 TEST_ASYNC_LLM = False
@@ -234,6 +236,9 @@ class TestHriManager(Node):
 
         if TEST_ASK_AND_CONFIRM:
             self.test_ask_and_confirm()
+
+        if TEST_COUNTDOWN:
+            self.test_countdown()
 
         if TEST_INDIVIDUAL_FUNCTIONS:
             self.individual_functions()
@@ -528,6 +533,23 @@ class TestHriManager(Node):
     def test_take_order(self):
         self.get_logger().info("Running take_order test")
         self.hri_manager.take_order(retries=3)
+
+    def test_countdown(self):
+        """Ten rounds in random order: half stay silent (proceed=True), half say "stop" (False)."""
+        cases = [True, False] * 5
+        random.shuffle(cases)
+        passed = 0
+        for i, expected in enumerate(cases, 1):
+            action = "stay silent" if expected else "say stop"
+            self.hri_manager.say(f"Test {i}: {action}.", wait=True)
+            proceed = self.hri_manager.announce_and_count("I will bring you the cup.")
+            msg = f"Test {i} ({action}): announce_and_count -> {proceed} (expected {expected})"
+            if proceed == expected:
+                passed += 1
+                self.get_logger().info(msg)
+            else:
+                self.get_logger().error(msg)
+        self.get_logger().info(f"Countdown test: {passed}/{len(cases)} passed")
 
     def test_ask_and_confirm(self):
         s, name = self.hri_manager.ask_and_confirm(

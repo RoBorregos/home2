@@ -20,6 +20,7 @@ class AudioFeedbackNode(Node):
         self.get_logger().debug("Initializing Audio Feedback node.")
 
         self.create_subscription(String, "/AudioState", self.audio_state_callback, 10)
+        self.create_subscription(Empty, "/countdown_tick", self.tick_callback, 10)
         self.create_subscription(
             Empty, SPEAKER_TEST_TOPIC, self.speaker_test_callback, 10
         )
@@ -33,6 +34,10 @@ class AudioFeedbackNode(Node):
             self.chime_path = os.path.join(
                 current_dir, "..", "assets", "listening_chime.wav"
             )
+
+        self.tick_path = os.path.join(
+            os.path.dirname(self.chime_path), "countdown_tick.wav"
+        )
 
         if not os.path.exists(self.chime_path):
             self.get_logger().error(f"Chime file not found at {self.chime_path}")
@@ -49,6 +54,9 @@ class AudioFeedbackNode(Node):
                 self.get_logger().error(
                     f"Cannot play chime: file not found at {self.chime_path}"
                 )
+
+    def tick_callback(self, _msg):
+        subprocess.Popen(["aplay", "-q", self.tick_path])
 
     def speaker_test_callback(self, _msg):
         """Play the chime several times so the speaker volume can be checked."""
