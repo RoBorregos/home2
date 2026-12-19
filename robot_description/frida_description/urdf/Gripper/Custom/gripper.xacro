@@ -120,9 +120,7 @@
 
   <link name="zed"  />
   <joint name="ZED" type="fixed">
-    <!-- ponytail: nominal CAD pose. CS_Zed (body center) is at 0 0.06528 0.03007;
-         zed_camera_link is the body's bottom, 15 mm down its Z. Replace with the
-         hand-eye calibration result (perception_3d/hand_eye_calibration.py). -->
+    <!-- Nominal CAD pose, pending hand-eye calibration -->
     <origin xyz="0 0.07572 0.0193" rpy="0 -0.7702 1.5708" />
     <parent link="gripper" />
     <child link="zed" />
