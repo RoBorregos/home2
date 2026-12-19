@@ -384,6 +384,7 @@ var hierarchy =
       [ "follow_person_node.FollowPersonNode", "classfollow__person__node_1_1FollowPersonNode.html", null ],
       [ "follow_person_v2.FollowFaceNode", "classfollow__person__v2_1_1FollowFaceNode.html", null ],
       [ "frida_motion_planning.motion_planning_server.MotionPlanningServer", "classfrida__motion__planning_1_1motion__planning__server_1_1MotionPlanningServer.html", null ],
+      [ "gpsr_confirm_benchmark.Bench", "classgpsr__confirm__benchmark_1_1Bench.html", null ],
       [ "gpsr_task_manager.GPSRTM", "classgpsr__task__manager_1_1GPSRTM.html", null ],
       [ "grasp_detection_example.GraspDetectionClient", "classgrasp__detection__example_1_1GraspDetectionClient.html", null ],
       [ "grasp_generator.GraspGenerator", "classgrasp__generator_1_1GraspGenerator.html", null ],

@@ -109,8 +109,8 @@ Public Member Functions</h2></td></tr>
 <tr class="separator:af6198b105e940c993a532a8388b561f8"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a17aa6828b6f09a9f61e846cea2e60b88"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classtask__manager_1_1utils_1_1status_1_1Status.html">Status</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classtask__manager_1_1subtask__managers_1_1hri__tasks_1_1HRITasks.html#a17aa6828b6f09a9f61e846cea2e60b88">say</a> (self, str text, bool wait=True, float speed=1.15, <a class="el" href="classtask__manager_1_1utils_1_1time__budget_1_1Priority.html">Priority</a> priority=<a class="el" href="classtask__manager_1_1utils_1_1time__budget_1_1Priority.html#ac138ac810ad85f931d596710f247bcbf">Priority.MUST</a>)</td></tr>
 <tr class="separator:a17aa6828b6f09a9f61e846cea2e60b88"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:a20782dd42cdb74ea1f903692992afa56"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classtask__manager_1_1subtask__managers_1_1hri__tasks_1_1HRITasks.html#a20782dd42cdb74ea1f903692992afa56">check_coherence</a> (self, str text)</td></tr>
-<tr class="separator:a20782dd42cdb74ea1f903692992afa56"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a18ea00517312c0385f571c8a9a7a1c95"><td class="memItemLeft" align="right" valign="top">bool|Future&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classtask__manager_1_1subtask__managers_1_1hri__tasks_1_1HRITasks.html#a18ea00517312c0385f571c8a9a7a1c95">check_coherence</a> (self, str text, bool is_async=False)</td></tr>
+<tr class="separator:a18ea00517312c0385f571c8a9a7a1c95"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a3645a215289e1cbe97c6196c6a09b216"><td class="memItemLeft" align="right" valign="top">str|Future&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classtask__manager_1_1subtask__managers_1_1hri__tasks_1_1HRITasks.html#a3645a215289e1cbe97c6196c6a09b216">extract_data</a> (self, query, complete_text, context=&quot;&quot;, is_async=False)</td></tr>
 <tr class="separator:a3645a215289e1cbe97c6196c6a09b216"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a7882253cb328b9856c80e650d0b9497c"><td class="memItemLeft" align="right" valign="top">None&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classtask__manager_1_1subtask__managers_1_1hri__tasks_1_1HRITasks.html#a7882253cb328b9856c80e650d0b9497c">execute_command</a> (self, str command, str complement, str characteristic)</td></tr>
@@ -131,8 +131,8 @@ Public Member Functions</h2></td></tr>
 <tr class="separator:aa1b31eabd97610051e90e4217988bd47"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:adb53eb6b04d5c1465fdae5acc6b2f325"><td class="memItemLeft" align="right" valign="top">def&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classtask__manager_1_1subtask__managers_1_1hri__tasks_1_1HRITasks.html#adb53eb6b04d5c1465fdae5acc6b2f325">confirm</a> (self, str question, bool use_keyword=True, int retries=3, float wait_between_retries=10, str query=&quot;&quot;, str context=&quot;&quot;, str target=&quot;&quot;, str hotwords=&quot;&quot;)</td></tr>
 <tr class="separator:adb53eb6b04d5c1465fdae5acc6b2f325"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:a14e9ec5cb34660c7fa68e0bf418ed08c"><td class="memItemLeft" align="right" valign="top">def&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classtask__manager_1_1subtask__managers_1_1hri__tasks_1_1HRITasks.html#a14e9ec5cb34660c7fa68e0bf418ed08c">ask_and_confirm</a> (self, str question, str query, str context=&quot;&quot;, Union[str, callable] confirm_question=<a class="el" href="namespacetask__manager_1_1subtask__managers_1_1hri__tasks.html#acb3de2e45c2ebfe133179c42b0b983e1">confirm_query</a>, bool use_keyword=True, hotwords=&quot;&quot;, int retries=3, float min_wait_between_retries=5, bool skip_extract_data=False, bool skip_confirmation=False, bool always_confirm=False, list[str] options=None, dict remap=None, str <a class="el" href="classtask__manager_1_1subtask__managers_1_1hri__tasks_1_1HRITasks.html#a254e622abfcc0b799388add32b2ead19">initial_prompt</a>=&quot;&quot;, float silence_time=1.0, float max_audio_length=13.0, <a class="el" href="classtask__manager_1_1utils_1_1time__budget_1_1Priority.html">Priority</a> priority=<a class="el" href="classtask__manager_1_1utils_1_1time__budget_1_1Priority.html#ac138ac810ad85f931d596710f247bcbf">Priority.MUST</a>)</td></tr>
-<tr class="separator:a14e9ec5cb34660c7fa68e0bf418ed08c"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a9124f4fde40b4e409341211b32718906"><td class="memItemLeft" align="right" valign="top">def&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classtask__manager_1_1subtask__managers_1_1hri__tasks_1_1HRITasks.html#a9124f4fde40b4e409341211b32718906">ask_and_confirm</a> (self, str question, str query, str context=&quot;&quot;, Union[str, callable] confirm_question=<a class="el" href="namespacetask__manager_1_1subtask__managers_1_1hri__tasks.html#acb3de2e45c2ebfe133179c42b0b983e1">confirm_query</a>, bool use_keyword=True, hotwords=&quot;&quot;, int retries=3, float min_wait_between_retries=5, bool skip_extract_data=False, bool skip_confirmation=False, bool always_confirm=False, list[str] options=None, dict remap=None, str <a class="el" href="classtask__manager_1_1subtask__managers_1_1hri__tasks_1_1HRITasks.html#a254e622abfcc0b799388add32b2ead19">initial_prompt</a>=&quot;&quot;, float silence_time=1.0, float max_audio_length=13.0, <a class="el" href="classtask__manager_1_1utils_1_1time__budget_1_1Priority.html">Priority</a> priority=<a class="el" href="classtask__manager_1_1utils_1_1time__budget_1_1Priority.html#ac138ac810ad85f931d596710f247bcbf">Priority.MUST</a>, Optional[Callable[[str], None]] on_answer=None)</td></tr>
+<tr class="separator:a9124f4fde40b4e409341211b32718906"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:aa87abb42b344847655a079d3d296f24a"><td class="memItemLeft" align="right" valign="top">str&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classtask__manager_1_1subtask__managers_1_1hri__tasks_1_1HRITasks.html#aa87abb42b344847655a079d3d296f24a">interpret_keyword</a> (self, list[str] keywords, float timeout, bool play_chime=True)</td></tr>
 <tr class="separator:aa87abb42b344847655a079d3d296f24a"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a0cf67e4e5aa418a73274640f7d75ec4e"><td class="memItemLeft" align="right" valign="top">str&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classtask__manager_1_1subtask__managers_1_1hri__tasks_1_1HRITasks.html#a0cf67e4e5aa418a73274640f7d75ec4e">refactor_text</a> (self, str text)</td></tr>
@@ -946,8 +946,8 @@ produce a false door event.
 </pre> 
 </div>
 </div>
-<a id="a14e9ec5cb34660c7fa68e0bf418ed08c" name="a14e9ec5cb34660c7fa68e0bf418ed08c"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a14e9ec5cb34660c7fa68e0bf418ed08c">&#9670;&#160;</a></span>ask_and_confirm()</h2>
+<a id="a9124f4fde40b4e409341211b32718906" name="a9124f4fde40b4e409341211b32718906"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a9124f4fde40b4e409341211b32718906">&#9670;&#160;</a></span>ask_and_confirm()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -1058,7 +1058,13 @@ produce a false door event.
           <td class="paramkey"></td>
           <td></td>
           <td class="paramtype"><a class="el" href="classtask__manager_1_1utils_1_1time__budget_1_1Priority.html">Priority</a> &#160;</td>
-          <td class="paramname"><em>priority</em> = <code><a class="el" href="classtask__manager_1_1utils_1_1time__budget_1_1Priority.html#ac138ac810ad85f931d596710f247bcbf">Priority.MUST</a></code>&#160;</td>
+          <td class="paramname"><em>priority</em> = <code><a class="el" href="classtask__manager_1_1utils_1_1time__budget_1_1Priority.html#ac138ac810ad85f931d596710f247bcbf">Priority.MUST</a></code>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">Optional[Callable[[str], None]] &#160;</td>
+          <td class="paramname"><em>on_answer</em> = <code>None</code>&#160;</td>
         </tr>
         <tr>
           <td></td>
@@ -1082,6 +1088,9 @@ Args:
     max_audio_length: the maximum length of seconds to listen to the user
     priority: with a time budget, non-MUST dialogs stop retrying (and skip the
         confirmation when behind schedule) to save time for more important steps
+    on_answer: called with each answer right before it is confirmed (and again after a
+        correction), so work that depends on it can start while the robot asks for
+        confirmation
 Returns:
     Status: the status of the execution
     str: answer to the question
@@ -1152,14 +1161,14 @@ Returns:
 </pre> 
 </div>
 </div>
-<a id="a20782dd42cdb74ea1f903692992afa56" name="a20782dd42cdb74ea1f903692992afa56"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a20782dd42cdb74ea1f903692992afa56">&#9670;&#160;</a></span>check_coherence()</h2>
+<a id="a18ea00517312c0385f571c8a9a7a1c95" name="a18ea00517312c0385f571c8a9a7a1c95"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a18ea00517312c0385f571c8a9a7a1c95">&#9670;&#160;</a></span>check_coherence()</h2>
 
 <div class="memitem">
 <div class="memproto">
       <table class="memname">
         <tr>
-          <td class="memname"> bool task_manager.subtask_managers.hri_tasks.HRITasks.check_coherence </td>
+          <td class="memname"> bool | Future task_manager.subtask_managers.hri_tasks.HRITasks.check_coherence </td>
           <td>(</td>
           <td class="paramtype">&#160;</td>
           <td class="paramname"><em>self</em>, </td>
@@ -1168,7 +1177,13 @@ Returns:
           <td class="paramkey"></td>
           <td></td>
           <td class="paramtype">str&#160;</td>
-          <td class="paramname"><em>text</em>&#160;</td>
+          <td class="paramname"><em>text</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">bool &#160;</td>
+          <td class="paramname"><em>is_async</em> = <code>False</code>&#160;</td>
         </tr>
         <tr>
           <td></td>
@@ -1177,7 +1192,10 @@ Returns:
         </tr>
       </table>
 </div><div class="memdoc">
-<pre class="fragment">Check if the command is coherent and possible for the robot.</pre> 
+<pre class="fragment">Check if the command is coherent and possible for the robot.
+
+If is_async is True, returns a Future that resolves to the bool instead of waiting.
+</pre> 
 </div>
 </div>
 <a id="a209bbb22747ca2343e6cd3692e427eaf" name="a209bbb22747ca2343e6cd3692e427eaf"></a>

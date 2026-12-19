@@ -177,6 +177,9 @@ var annotated_dup =
     [ "gpsr_commands", "namespacegpsr__commands.html", [
       [ "GPSRCommands", "classgpsr__commands_1_1GPSRCommands.html", "classgpsr__commands_1_1GPSRCommands" ]
     ] ],
+    [ "gpsr_confirm_benchmark", "namespacegpsr__confirm__benchmark.html", [
+      [ "Bench", "classgpsr__confirm__benchmark_1_1Bench.html", "classgpsr__confirm__benchmark_1_1Bench" ]
+    ] ],
     [ "gpsr_task_manager", "namespacegpsr__task__manager.html", [
       [ "GPSRTM", "classgpsr__task__manager_1_1GPSRTM.html", "classgpsr__task__manager_1_1GPSRTM" ]
     ] ],

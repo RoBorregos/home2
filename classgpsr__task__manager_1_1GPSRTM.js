@@ -2,6 +2,7 @@ var classgpsr__task__manager_1_1GPSRTM =
 [
     [ "TaskStates", "classgpsr__task__manager_1_1GPSRTM_1_1TaskStates.html", null ],
     [ "__init__", "classgpsr__task__manager_1_1GPSRTM.html#a832d99db6d49331ce7301823d3c32d69", null ],
+    [ "_await_result", "classgpsr__task__manager_1_1GPSRTM.html#a69b2589a503b45d8a25b53144c843026", null ],
     [ "_capture_command", "classgpsr__task__manager_1_1GPSRTM.html#a5010127f6b3d5f08c9e74c6373e8524f", null ],
     [ "_current_robot_xy", "classgpsr__task__manager_1_1GPSRTM.html#a67a1de333eb8f3b25278fa033f5a8d3e", null ],
     [ "_describe_action", "classgpsr__task__manager_1_1GPSRTM.html#a1b06c0c4ab57f1a47cdac1f57c33289c", null ],
@@ -15,6 +16,7 @@ var classgpsr__task__manager_1_1GPSRTM =
     [ "_resolve_xy", "classgpsr__task__manager_1_1GPSRTM.html#a10dd40f4c8f60af5fc77007605832648", null ],
     [ "_show_new_checklist", "classgpsr__task__manager_1_1GPSRTM.html#af3fc9485ca6cbf8eafa308fd5cc47ba2", null ],
     [ "_spoken_merged_plan", "classgpsr__task__manager_1_1GPSRTM.html#a6a3da4aa7a6a30bcab90839cac3d63d2", null ],
+    [ "_start_interpretation", "classgpsr__task__manager_1_1GPSRTM.html#a1406f29091e18493c771afccfeb84771", null ],
     [ "_track_state_change", "classgpsr__task__manager_1_1GPSRTM.html#a07ab2e2b3988fb097bba3b52f18c556e", null ],
     [ "navigate_to", "classgpsr__task__manager_1_1GPSRTM.html#a09e8b727fb274ed853d6a26cb6b5abf0", null ],
     [ "run", "classgpsr__task__manager_1_1GPSRTM.html#a4b53e2251f2eb169b1460844ebd1c0ee", null ],
@@ -32,6 +34,7 @@ var classgpsr__task__manager_1_1GPSRTM =
     [ "gpsr_individual_tasks", "classgpsr__task__manager_1_1GPSRTM.html#ab341aae6715175be22703486a1e5596c", null ],
     [ "gpsr_tasks", "classgpsr__task__manager_1_1GPSRTM.html#af88171271d1838d11be866c1010d5bc4", null ],
     [ "interleave_enabled", "classgpsr__task__manager_1_1GPSRTM.html#addc26c9c06f74519ddb02aff7241ccef", null ],
+    [ "parallel_interpret", "classgpsr__task__manager_1_1GPSRTM.html#afc35563d3b7dc68065ea33d1b01f39d3", null ],
     [ "previous_state", "classgpsr__task__manager_1_1GPSRTM.html#a13ca1fa459fd737132eb7088aaae74b2", null ],
     [ "running_task", "classgpsr__task__manager_1_1GPSRTM.html#afc70d7546aa40e2479a67efc8d216df7", null ],
     [ "state_start_time", "classgpsr__task__manager_1_1GPSRTM.html#ad3f390573851429b1a32953517642108", null ],

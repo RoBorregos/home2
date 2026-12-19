@@ -7,6 +7,7 @@ var timeouts_8py =
     [ "FOLLOW_TIMEOUT_S", "timeouts_8py.html#aadd66796481be0e2776cb0cfc987dc57", null ],
     [ "GLOBAL_BUDGET_S", "timeouts_8py.html#a08e26b074bed6ba96327b8070c821a05", null ],
     [ "NAVIGATE_TIMEOUT_S", "timeouts_8py.html#a69e1a1c84004cc985fe3d59f01244417", null ],
+    [ "PARALLEL_INTERPRET_TIMEOUT_S", "timeouts_8py.html#ad013f441d791bebd88503d8f0ab71e84", null ],
     [ "PICK_TIMEOUT_S", "timeouts_8py.html#a020a32041627835b5d9bb1c993760dda", null ],
     [ "SAY_TIMEOUT_S", "timeouts_8py.html#a5c95af5a6b746a83cba84a4e7969155c", null ]
 ];

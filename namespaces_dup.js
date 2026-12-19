@@ -169,6 +169,7 @@ var namespaces_dup =
       [ "generate_launch_description", "namespacegpsr.html#a757ec7f17f46a7b35bae9fe8fb05a58c", null ]
     ] ],
     [ "gpsr_commands", "namespacegpsr__commands.html", "namespacegpsr__commands" ],
+    [ "gpsr_confirm_benchmark", "namespacegpsr__confirm__benchmark.html", "namespacegpsr__confirm__benchmark" ],
     [ "gpsr_hric", "namespacegpsr__hric.html", [
       [ "generate_launch_description", "namespacegpsr__hric.html#a64ac670998564d5d0724b7205fb21eb5", null ],
       [ "launch_function", "namespacegpsr__hric.html#a5c3734bed2acde025d2bfdf537162a09", null ]

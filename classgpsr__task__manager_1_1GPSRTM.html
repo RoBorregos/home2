@@ -147,6 +147,8 @@ Public Attributes</h2></td></tr>
 <tr class="separator:a1e9cf81e6d45c97d8f9dcc9f61ce5fb1"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a2d832bfdacf80f377b1cd1415f67f3d4"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classgpsr__task__manager_1_1GPSRTM.html#a2d832bfdacf80f377b1cd1415f67f3d4">test_mode</a></td></tr>
 <tr class="separator:a2d832bfdacf80f377b1cd1415f67f3d4"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:afc35563d3b7dc68065ea33d1b01f39d3"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classgpsr__task__manager_1_1GPSRTM.html#afc35563d3b7dc68065ea33d1b01f39d3">parallel_interpret</a></td></tr>
+<tr class="separator:afc35563d3b7dc68065ea33d1b01f39d3"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a57e7f3a5f51561e7b678eb6f6ad45078"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classgpsr__task__manager_1_1GPSRTM.html#a57e7f3a5f51561e7b678eb6f6ad45078">test_nl_commands</a></td></tr>
 <tr class="separator:a57e7f3a5f51561e7b678eb6f6ad45078"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a3cb27dbaaae7ee05ee8a3e201230ec78"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classgpsr__task__manager_1_1GPSRTM.html#a3cb27dbaaae7ee05ee8a3e201230ec78">tf_buffer</a></td></tr>
@@ -190,6 +192,10 @@ Protected Member Functions</h2></td></tr>
 <tr class="separator:ac84a10d0474100da37161ae7eb11debf"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a6a3da4aa7a6a30bcab90839cac3d63d2"><td class="memItemLeft" align="right" valign="top">str&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classgpsr__task__manager_1_1GPSRTM.html#a6a3da4aa7a6a30bcab90839cac3d63d2">_spoken_merged_plan</a> (self, plan)</td></tr>
 <tr class="separator:a6a3da4aa7a6a30bcab90839cac3d63d2"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a1406f29091e18493c771afccfeb84771"><td class="memItemLeft" align="right" valign="top">None&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classgpsr__task__manager_1_1GPSRTM.html#a1406f29091e18493c771afccfeb84771">_start_interpretation</a> (self, str text)</td></tr>
+<tr class="separator:a1406f29091e18493c771afccfeb84771"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a69b2589a503b45d8a25b53144c843026"><td class="memItemLeft" align="right" valign="top">def&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classgpsr__task__manager_1_1GPSRTM.html#a69b2589a503b45d8a25b53144c843026">_await_result</a> (self, future, float deadline)</td></tr>
+<tr class="separator:a69b2589a503b45d8a25b53144c843026"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:af6b2fd61bf7b5bee3ac6dd7ba4ef1cb7"><td class="memItemLeft" align="right" valign="top">def&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classgpsr__task__manager_1_1GPSRTM.html#af6b2fd61bf7b5bee3ac6dd7ba4ef1cb7">_execute_interleaved_batch</a> (self)</td></tr>
 <tr class="separator:af6b2fd61bf7b5bee3ac6dd7ba4ef1cb7"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a8db9899803b4978d55001f5bf5c7fc1c"><td class="memItemLeft" align="right" valign="top">def&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classgpsr__task__manager_1_1GPSRTM.html#a8db9899803b4978d55001f5bf5c7fc1c">_execute_sequential_fallback</a> (self, <a class="el" href="classgpsr__task__manager_1_1GPSRTM.html#a546d2e73ffba0ff4b5d555024072448b">batched_commands</a>)</td></tr>
@@ -227,6 +233,48 @@ Protected Attributes</h2></td></tr>
 </div>
 </div>
 <h2 class="groupheader">Member Function Documentation</h2>
+<a id="a69b2589a503b45d8a25b53144c843026" name="a69b2589a503b45d8a25b53144c843026"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a69b2589a503b45d8a25b53144c843026">&#9670;&#160;</a></span>_await_result()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">def gpsr_task_manager.GPSRTM._await_result </td>
+          <td>(</td>
+          <td class="paramtype">&#160;</td>
+          <td class="paramname"><em>self</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">&#160;</td>
+          <td class="paramname"><em>future</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float&#160;</td>
+          <td class="paramname"><em>deadline</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">protected</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<pre class="fragment">Result of a future started earlier, or None if it is not done by `deadline`.</pre> 
+</div>
+</div>
 <a id="a5010127f6b3d5f08c9e74c6373e8524f" name="a5010127f6b3d5f08c9e74c6373e8524f"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a5010127f6b3d5f08c9e74c6373e8524f">&#9670;&#160;</a></span>_capture_command()</h2>
 
@@ -696,6 +744,42 @@ robot used before this rewrite existed.
 </pre> 
 </div>
 </div>
+<a id="a1406f29091e18493c771afccfeb84771" name="a1406f29091e18493c771afccfeb84771"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a1406f29091e18493c771afccfeb84771">&#9670;&#160;</a></span>_start_interpretation()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"> None gpsr_task_manager.GPSRTM._start_interpretation </td>
+          <td>(</td>
+          <td class="paramtype">&#160;</td>
+          <td class="paramname"><em>self</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">str&#160;</td>
+          <td class="paramname"><em>text</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">protected</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="a07ab2e2b3988fb097bba3b52f18c556e" name="a07ab2e2b3988fb097bba3b52f18c556e"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a07ab2e2b3988fb097bba3b52f18c556e">&#9670;&#160;</a></span>_track_state_change()</h2>
 
@@ -1027,6 +1111,20 @@ robot used before this rewrite existed.
       <table class="memname">
         <tr>
           <td class="memname">gpsr_task_manager.GPSRTM.interleave_enabled</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="afc35563d3b7dc68065ea33d1b01f39d3" name="afc35563d3b7dc68065ea33d1b01f39d3"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#afc35563d3b7dc68065ea33d1b01f39d3">&#9670;&#160;</a></span>parallel_interpret</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">gpsr_task_manager.GPSRTM.parallel_interpret</td>
         </tr>
       </table>
 </div><div class="memdoc">
