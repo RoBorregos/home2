@@ -25,7 +25,7 @@ import py_trees
 from task_manager.gpsr.bt_builder import build_tree, render_tree_ascii
 from task_manager.gpsr.merger import merge
 from task_manager.gpsr.plan_checklist import PlanChecklist
-from task_manager.gpsr.timeouts import GLOBAL_BUDGET_S
+from task_manager.gpsr.timeouts import GLOBAL_BUDGET_S, PARALLEL_INTERPRET_TIMEOUT_S
 from task_manager.subtask_managers.gpsr_single_tasks import GPSRSingleTask
 from task_manager.subtask_managers.gpsr_tasks import GPSRTask
 
@@ -339,12 +339,13 @@ class GPSRTM(Node):
             self.subtask_manager.hri.check_coherence(text, is_async=True),
         )
 
-    def _await_result(self, future):
-        """Result of a future started earlier, waiting as long as the sync path would."""
+    def _await_result(self, future, deadline: float):
+        """Result of a future started earlier, or None if it is not done by `deadline`."""
         if not isinstance(future, Future):
             return future  # mocked or service-check result
-        rclpy.spin_until_future_complete(self, future)
-        return future.result()
+        remaining = max(0.0, deadline - time.monotonic())
+        rclpy.spin_until_future_complete(self, future, timeout_sec=remaining)
+        return future.result() if future.done() else None
 
     def _execute_interleaved_batch(self):
         """Plan + tick the py_trees tree for the current batch."""
@@ -537,7 +538,9 @@ class GPSRTM(Node):
             )
             self._pending_interpretations.clear()
             interpret_future, coherence_future = pending or (None, None)
-            coherent = self._await_result(coherence_future) if pending else None
+            # If llm_utils dies mid-request these futures never resolve
+            deadline = time.monotonic() + PARALLEL_INTERPRET_TIMEOUT_S
+            coherent = self._await_result(coherence_future, deadline) if pending else None
             # service_check answers (Status, False) when the service is down: ask again below
             if not isinstance(coherent, bool):
                 coherent = (
@@ -555,14 +558,15 @@ class GPSRTM(Node):
                 )
                 self.current_hear_attempt += 1
             else:
-                interpret_status, interpreted_commands = None, []
+                interpreted = None
                 if pending:
                     if isinstance(interpret_future, Future) and not interpret_future.done():
                         self.subtask_manager.hri.say(
                             "I am planning how to perform your command, please wait a moment",
                             wait=False,
                         )
-                    interpret_status, interpreted_commands = self._await_result(interpret_future)
+                    interpreted = self._await_result(interpret_future, deadline)
+                interpret_status, interpreted_commands = interpreted or (None, [])
                 if interpret_status == Status.EXECUTION_SUCCESS:
                     s, self.commands = interpret_status, interpreted_commands
                 else:
