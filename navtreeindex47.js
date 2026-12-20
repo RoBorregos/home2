@@ -1,5 +1,7 @@
 var NAVTREEINDEX47 =
 {
+"namespacepick__and__place_1_1pipelines_1_1classification.html#a04e9773210acbea052d57e8582bf8fee":[41,0,112,7,0,2],
+"namespacepick__and__place_1_1pipelines_1_1classification.html#a0b4826e5057f406c0e1e2f1e10208c41":[41,0,112,7,0,1],
 "namespacepick__and__place_1_1pipelines_1_1classification.html#a124f75a66977df309f3747a91339426c":[41,0,112,7,0,4],
 "namespacepick__and__place_1_1pipelines_1_1classification.html#a155381714eff6e142df43925bd233e29":[41,0,112,7,0,8],
 "namespacepick__and__place_1_1pipelines_1_1classification.html#a17a6ec35dfa5e0efbf015ca7b9f1ccdb":[41,0,112,7,0,3],
@@ -247,7 +249,5 @@ var NAVTREEINDEX47 =
 "namespacerandom__dance.html":[41,0,120],
 "namespacerandom__dance.html#a8bbebe78043a08027ef40579653add21":[41,0,120,1],
 "namespacerandom__dance.html#ac1529052cb9529d85902c8182845cddb":[41,0,120,0],
-"namespacereceptionist.html":[41,0,121],
-"namespacereceptionist.html#aaead6d431decb57c53f9d7c189fbb0f8":[41,0,121,0],
-"namespacereceptionist__task__manager.html":[41,0,122]
+"namespacereceptionist.html":[41,0,121]
 };

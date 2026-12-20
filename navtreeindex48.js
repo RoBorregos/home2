@@ -1,5 +1,7 @@
 var NAVTREEINDEX48 =
 {
+"namespacereceptionist.html#aaead6d431decb57c53f9d7c189fbb0f8":[41,0,121,0],
+"namespacereceptionist__task__manager.html":[41,0,122],
 "namespacereceptionist__task__manager.html#a190fa117b34e8f98afa854494e664047":[41,0,122,3],
 "namespacereceptionist__task__manager.html#ab6e6d47fc4ae90351efa864eacc5c880":[41,0,122,2],
 "namespacerecord__joints__node.html":[41,0,123],
@@ -247,7 +249,5 @@ var NAVTREEINDEX48 =
 "namespacetask__manager_1_1subtask__managers_1_1vision__tasks.html#ac6e675c9289634b4ed7ef6840b510f19":[41,0,146,1,9,2],
 "namespacetask__manager_1_1subtask__managers_1_1vision__tasks.html#acc2ee6161006865e51a5b980585f620b":[41,0,146,1,9,6],
 "namespacetask__manager_1_1subtask__managers_1_1vision__tasks.html#add8920b2469d6bc25ce6aceb7b0fe0b3":[41,0,146,1,9,3],
-"namespacetask__manager_1_1utils.html":[41,0,146,2],
-"namespacetask__manager_1_1utils_1_1bt.html":[41,0,146,2,0],
-"namespacetask__manager_1_1utils_1_1bt.html#a24cc3f8fd99bc735426293516f3ba8ef":[41,0,146,2,0,5]
+"namespacetask__manager_1_1utils.html":[41,0,146,2]
 };

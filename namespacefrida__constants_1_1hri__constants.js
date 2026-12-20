@@ -6,6 +6,7 @@ var namespacefrida__constants_1_1hri__constants =
     [ "ANSWER_PUBLISHER", "namespacefrida__constants_1_1hri__constants.html#a04fcaea874b8335fbca4fb97bbbf0bb0", null ],
     [ "CATEGORIZE_IDK_THRESHOLD", "namespacefrida__constants_1_1hri__constants.html#a1390ba9a5cabebe5bec26fd43de484c3", null ],
     [ "COMMAND_INTERPRETER_SERVICE", "namespacefrida__constants_1_1hri__constants.html#a1b90a05ff939b4a199c904ade172ace2", null ],
+    [ "COMMAND_INTERPRETER_TIMEOUT", "namespacefrida__constants_1_1hri__constants.html#a37c1c71ad9842fe7be6190809f5c43d6", null ],
     [ "CONVESATION_SERVICE", "namespacefrida__constants_1_1hri__constants.html#a0dea1a972213b590aaf0c24edf6bba9e", null ],
     [ "DEFAULT_HOTWORDS", "namespacefrida__constants_1_1hri__constants.html#ae34afe358408d95f63d076478b349b0b", null ],
     [ "DISPLAY_CAPTURE_TOPIC", "namespacefrida__constants_1_1hri__constants.html#aeb5838294ab9ecb470e096c7ebce5774", null ],

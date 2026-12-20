@@ -1,5 +1,7 @@
 var NAVTREEINDEX46 =
 {
+"namespacenav__main_1_1semantic_1_1route.html#a1e9da98462f9d8655d6dd7025d28ddb8":[41,0,102,2,1,2],
+"namespacenav__main_1_1semantic_1_1route.html#a2a0bdcdb27ca7b65d0653d4f8a44f90f":[41,0,102,2,1,0],
 "namespacenav__main_1_1semantic_1_1route.html#a3906ddb6cabbf27041021e9b617547fa":[41,0,102,2,1,6],
 "namespacenav__main_1_1semantic_1_1route.html#a3fcf4436ea3e9a28deb39c17aab31a17":[41,0,102,2,1,5],
 "namespacenav__main_1_1semantic_1_1route.html#a741d2f6d172dde8f03ac9dc6e773c275":[41,0,102,2,1,4],
@@ -247,7 +249,5 @@ var NAVTREEINDEX46 =
 "namespacepick__and__place_1_1pick__benchmark.html#ade91eafc5c833b1ca226dbb5ea97352d":[41,0,112,6,1],
 "namespacepick__and__place_1_1pick__benchmark.html#afd2bacd005192229d269016c7de8b723":[41,0,112,6,5],
 "namespacepick__and__place_1_1pipelines.html":[41,0,112,7],
-"namespacepick__and__place_1_1pipelines_1_1classification.html":[41,0,112,7,0],
-"namespacepick__and__place_1_1pipelines_1_1classification.html#a04e9773210acbea052d57e8582bf8fee":[41,0,112,7,0,2],
-"namespacepick__and__place_1_1pipelines_1_1classification.html#a0b4826e5057f406c0e1e2f1e10208c41":[41,0,112,7,0,1]
+"namespacepick__and__place_1_1pipelines_1_1classification.html":[41,0,112,7,0]
 };

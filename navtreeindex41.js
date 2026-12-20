@@ -1,5 +1,6 @@
 var NAVTREEINDEX41 =
 {
+"merger_8py.html#a9004f130d8c8dedd7ad74ed3684f2231":[43,0,6,2,0,3,16],
 "merger_8py.html#aafec8badcd26c6126412a456f872406c":[43,0,6,2,0,3,9],
 "merger_8py.html#ab98959c3199ace33d5a190dda69bc34e":[43,0,6,2,0,3,5],
 "merger_8py.html#ac23db6ebb9c83277ffa851ff040007bc":[43,0,6,2,0,3,18],
@@ -248,6 +249,5 @@ var NAVTREEINDEX41 =
 "namespacedemo__face.html#ae3adde7c73c08762a4607a57106cd131":[41,0,19,0],
 "namespacedemo__manager.html":[41,0,20],
 "namespacedemo__manager.html#a2beab80f142431eb61e00531f3e19774":[41,0,20,3],
-"namespacedemo__manager.html#a44da8b44a149c1ac1cf0220e7c0fc227":[41,0,20,4],
-"namespacedemo__manager.html#a51e78fe12c7e5ee07d540e5f4bd46cf2":[41,0,20,2]
+"namespacedemo__manager.html#a44da8b44a149c1ac1cf0220e7c0fc227":[41,0,20,4]
 };

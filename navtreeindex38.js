@@ -1,5 +1,6 @@
 var NAVTREEINDEX38 =
 {
+"index.html#autotoc_md362":[0,6,1],
 "index.html#autotoc_md363":[0,6,2],
 "inflate__body__spheres_8py.html":[43,0,3,1,8,3,1],
 "inflate__body__spheres_8py.html#a1f90a775b7c2e98642874f82cef30e18":[43,0,3,1,8,3,1,2],
@@ -248,6 +249,5 @@ var NAVTREEINDEX38 =
 "manipulation__constants_8py.html#afc80b7dd3c844ae6873add3579898cb9":[43,0,1,0,3,29],
 "manipulation__constants_8py.html#afd7fc0642dcb96c40b9672af4a342703":[43,0,1,0,3,44],
 "manipulation__constants_8py.html#afffe5f460bef1caeacbced59f9d8ef75":[43,0,1,0,3,107],
-"manipulation__constants__cpp_8hpp.html":[43,0,1,1,0,0],
-"manipulation__constants__cpp_8hpp.html#a0d42f28ddfcabce4357aee3dcc7db153":[43,0,1,1,0,0,1]
+"manipulation__constants__cpp_8hpp.html":[43,0,1,1,0,0]
 };
