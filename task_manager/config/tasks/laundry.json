@@ -1,0 +1,10 @@
+{
+  "room": "laundry",
+  "table": "table",
+  "washer": "washing_machine",
+  "attempts": 3,
+  "basket_loads": 2,
+  "washer_loads": 1,
+  "basket_standoff_m": 0.65,
+  "basket_side_distance_m": 0.45
+}
