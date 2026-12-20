@@ -540,9 +540,14 @@ class GPSRTM(Node):
             interpret_future, coherence_future = pending or (None, None)
             # If llm_utils dies mid-request these futures never resolve
             deadline = time.monotonic() + PARALLEL_INTERPRET_TIMEOUT_S
-            coherent = self._await_result(coherence_future, deadline) if pending else None
-            # service_check answers (Status, False) when the service is down: ask again below
-            if not isinstance(coherent, bool):
+            if pending:
+                coherent = self._await_result(coherence_future, deadline)
+                # Timed out, or service_check answered (Status, False): llm_utils is down or
+                # stuck, so asking it again could hang. The user already confirmed the text.
+                if not isinstance(coherent, bool):
+                    self.get_logger().warning("Parallel coherence check unavailable, skipping it")
+                    coherent = True
+            else:
                 coherent = (
                     s == Status.EXECUTION_SUCCESS
                     and self.subtask_manager.hri.check_coherence(user_command)
