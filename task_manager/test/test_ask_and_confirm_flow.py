@@ -74,7 +74,7 @@ def make_hri(tmp_path, utterances, extracted, confirm_answers=("yes",) * 10):
     hri.task_name = "hric"
     hri.decision_logger = cp.DecisionLogger("hric", root=tmp_path)
     hri.confidence_model = cp.CalibratedModel(
-        {"type": "isotonic", "feature": "conf_min", "x": [0.0, 1.0], "y": [0.0, 1.0]}
+        {"features": ["conf_min"], "coef": [8.0], "intercept": 0.0, "mean": [0.5], "scale": [1.0]}
     )
     hri.last_stt_words, hri.last_stt_confidences, hri.last_stt_meta = [], [], {}
     hri.said = []
@@ -108,9 +108,8 @@ COKE_BAD = ("I want a coke", ["I", "want", "a", "coke"], [0.95, 0.95, 0.95, 0.1]
 
 @pytest.fixture
 def policy(monkeypatch):
-    def set_policy(name, fix=True):
+    def set_policy(name):
         monkeypatch.setattr(hri_tasks, "CONFIDENCE_POLICY", {"default": name})
-        monkeypatch.setattr(hri_tasks, "CONFIDENCE_FIX_MATCHING", fix)
 
     return set_policy
 
@@ -121,22 +120,21 @@ def ask(hri, **kwargs):
     )
 
 
-def test_normalized_value_was_always_confirmed(tmp_path, policy):
-    policy("legacy", fix=False)
-    hri = make_hri(tmp_path, [COKE], ["Coca-Cola"])
-    assert ask(hri) == (Status.EXECUTION_SUCCESS, "Coca-Cola")
-    assert hri.confirms == 1  # old behavior: "coke" -> "Coca-Cola" has confidence 0
-
-
-def test_normalized_value_accepted_after_fix(tmp_path, policy):
+def test_normalized_value_is_accepted(tmp_path, policy):
     policy("legacy")
     hri = make_hri(tmp_path, [COKE], ["Coca-Cola"])
     assert ask(hri) == (Status.EXECUTION_SUCCESS, "Coca-Cola")
     assert hri.confirms == 0
     (rec,) = records(hri)
     assert rec["decision"] == cp.ACCEPT
-    assert rec["features"]["match_type"] == "whole"
-    assert rec["features"]["legacy_conf"] == 0
+    assert rec["features"]["match_type"] == "alias"
+
+
+def test_value_that_was_not_said_is_confirmed(tmp_path, policy):
+    policy("legacy")
+    hri = make_hri(tmp_path, [COKE], ["Mohammed"])
+    ask(hri)
+    assert hri.confirms == 1
 
 
 def test_always_confirm_overrides_policy(tmp_path, policy):
@@ -158,6 +156,35 @@ def test_three_way_repeats_then_accepts(tmp_path, policy):
     assert [r["attempt_idx"] for r in records(hri)] == [1, 2]
 
 
+def test_three_way_repeats_only_once(tmp_path, policy):
+    policy("three_way")
+    hri = make_hri(tmp_path, [COKE_BAD] * 5, ["coke"] * 5)
+    assert ask(hri, retries=5) == (Status.EXECUTION_SUCCESS, "coke")
+    assert hri.said.count(hri_tasks.ASK_TO_REPEAT_TEXT) == 1
+    assert hri.confirms == 1
+
+
+def test_three_way_confirms_when_the_budget_has_no_time_to_repeat(tmp_path, policy):
+    policy("three_way")
+    hri = make_hri(tmp_path, [COKE_BAD], ["coke"])
+    hri.budget = MagicMock()
+    hri.budget.allows.side_effect = lambda priority, cost, extra=False: not extra
+    hri.budget.behind.return_value = False
+    assert ask(hri, priority=hri_tasks.Priority.HIGH) == (Status.EXECUTION_SUCCESS, "coke")
+    assert hri_tasks.ASK_TO_REPEAT_TEXT not in hri.said
+    assert hri.confirms == 1
+
+
+def test_three_way_listens_after_asking_to_repeat(tmp_path, policy):
+    policy("three_way")
+    hri = make_hri(tmp_path, [COKE_BAD, COKE], ["coke", "coke"])
+    hri.budget = MagicMock()
+    hri.budget.allows.side_effect = [True, True, False]  # first ask, repeat, time is over
+    hri.budget.behind.return_value = False
+    assert ask(hri, priority=hri_tasks.Priority.HIGH) == (Status.EXECUTION_SUCCESS, "coke")
+    assert hri.confirms == 0
+
+
 def test_three_way_confirms_on_last_attempt(tmp_path, policy):
     policy("three_way")
     hri = make_hri(tmp_path, [COKE_BAD], ["coke"])
@@ -171,7 +198,7 @@ def test_three_way_confirms_in_the_middle(tmp_path, policy):
     hri = make_hri(tmp_path, [mid], ["coke"])
     ask(hri)
     assert hri.confirms == 1
-    assert records(hri)[0]["p_correct"] == pytest.approx(0.6)
+    assert records(hri)[0]["p_correct"] == pytest.approx(0.69, abs=0.01)
 
 
 def test_options_exact_match_accepts_and_closest_low_similarity_confirms(tmp_path, policy):

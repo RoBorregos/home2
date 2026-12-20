@@ -116,7 +116,7 @@ class ServeClientFasterWhisper(ServeClientBase):
 
         self.use_vad = use_vad
         self.word_confidences = []
-        self.segment_scores = {"avg_logprob": 0.0, "no_speech_prob": 0.0}
+        self.segment_scores = {}
 
         # threading
         self.trans_thread = threading.Thread(target=self.speech_to_text)

@@ -5,6 +5,7 @@ HRI Subtask manager
 """
 
 import json
+import math
 import os
 import re
 import time
@@ -33,8 +34,8 @@ from frida_constants.hri_constants import (
     RAG_SERVICE,
     RESPEAKER_LIGHT_TOPIC,
     ASK_TO_REPEAT_TEXT,
-    CONFIDENCE_FIX_MATCHING,
     CONFIDENCE_LOG_ENABLED,
+    CONFIDENCE_MAX_REPEATS,
     CONFIDENCE_MODEL_PATH,
     CONFIDENCE_POLICY,
     CONFIDENCE_THRESHOLDS,
@@ -626,7 +627,7 @@ class HRITasks:
         self.last_stt_meta = {
             key: getattr(result, key)
             for key in ("avg_logprob", "no_speech_prob")
-            if hasattr(result, key)
+            if not math.isnan(getattr(result, key, math.nan))
         }
 
         if execution_status == Status.EXECUTION_SUCCESS:
@@ -1040,13 +1041,16 @@ class HRITasks:
         current_attempt = 0
         attempt_cost = 0.0  # duration of the last attempt, the estimate for the next one
         start_time = self.node.get_clock().now()
+        repeats = 0
         repeat_requested = False
         while current_attempt < retries:
             if current_attempt:
                 attempt_cost = (self.node.get_clock().now() - start_time).nanoseconds / 1e9
-            # the first ask is the step itself, retries are extra work
-            if self.budget and not self.budget.allows(
-                priority, attempt_cost, extra=current_attempt > 0
+            # the first ask is the step itself, retries are extra work (a repeat was already checked)
+            if (
+                self.budget
+                and not repeat_requested
+                and not self.budget.allows(priority, attempt_cost, extra=current_attempt > 0)
             ):
                 Logger.warn(self.node, f"Out of time, skipping {priority.name} dialog: {question}")
                 break
@@ -1072,7 +1076,7 @@ class HRITasks:
                 target_info = interpreted_text
                 target_found = options is None
                 similarity = 1
-                foundExact = False
+                found_exact = False
                 decision = confidence_policy.CONFIRM
                 p_correct = None
                 features = {}
@@ -1112,7 +1116,7 @@ class HRITasks:
                         target_found = True
 
                     # If extracted data options provided look for exact or closest match
-                    target_info, target_found, similarity, foundExact = self._match_answer(
+                    target_info, target_found, similarity, found_exact = self._match_answer(
                         target_info, options
                     )
 
@@ -1123,7 +1127,7 @@ class HRITasks:
                         self.last_stt_words or list(word_confidences.keys()),
                         self.last_stt_confidences or list(word_confidences.values()),
                         similarity=similarity,
-                        exact_match=foundExact,
+                        exact_match=found_exact,
                         options_used=options is not None,
                         stt_meta=self.last_stt_meta,
                     )
@@ -1134,7 +1138,6 @@ class HRITasks:
                         self.confidence_model,
                         SKIP_CONFIRMATION_SIMILARITY_THRESHOLD,
                         SKIP_CONFIRMATION_CONFIDENCE_THRESHOLD,
-                        CONFIDENCE_FIX_MATCHING,
                     )
 
                     # Remap the target_info if a remap dictionary is provided
@@ -1162,8 +1165,14 @@ class HRITasks:
                     )
                     return Status.EXECUTION_SUCCESS, target_info
 
-                # Free "please repeat" (not a non-essential question), unless it is the last attempt
-                if decision == confidence_policy.REPEAT and current_attempt < retries:
+                # Free "please repeat" (not a non-essential question), only if there is another attempt left
+                attempt_cost = (self.node.get_clock().now() - start_time).nanoseconds / 1e9
+                can_repeat = (
+                    repeats < CONFIDENCE_MAX_REPEATS
+                    and current_attempt < retries
+                    and (not self.budget or self.budget.allows(priority, attempt_cost, extra=True))
+                )
+                if decision == confidence_policy.REPEAT and can_repeat:
                     self._log_decision(
                         question,
                         query,
@@ -1176,6 +1185,7 @@ class HRITasks:
                         options,
                     )
                     self.say(ASK_TO_REPEAT_TEXT)
+                    repeats += 1
                     repeat_requested = True
                     continue
 

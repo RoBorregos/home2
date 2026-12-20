@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 
 import collections
+import math
 import threading
 import time
 
@@ -199,9 +200,11 @@ class HearStreaming(Node):
                         {"word": w.word, "confidence": w.confidence}
                         for w in response.words
                     ]
+                    # Only the scores the server sent, a missing one is not 0.0
                     self.current_scores = {
-                        "avg_logprob": getattr(response, "avg_logprob", 0.0),
-                        "no_speech_prob": getattr(response, "no_speech_prob", 0.0),
+                        field.name: value
+                        for field, value in response.ListFields()
+                        if field.name in ("avg_logprob", "no_speech_prob")
                     }
             except grpc.RpcError as e:
                 if "locally cancelled" not in e.details().lower():
@@ -314,10 +317,8 @@ class HearStreaming(Node):
             result.words = [w["word"] for w in self.current_words]
             result.confidences = [w["confidence"] for w in self.current_words]
         if hasattr(result, "avg_logprob"):
-            result.avg_logprob = float(self.current_scores.get("avg_logprob", 0.0))
-            result.no_speech_prob = float(
-                self.current_scores.get("no_speech_prob", 0.0)
-            )
+            result.avg_logprob = self.current_scores.get("avg_logprob", math.nan)
+            result.no_speech_prob = self.current_scores.get("no_speech_prob", math.nan)
         self.get_logger().info(f"Final transcription: {result.transcription}")
         if self.current_words:
             self.get_logger().info(

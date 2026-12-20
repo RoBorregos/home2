@@ -80,8 +80,14 @@ class WhisperServicer(speech_pb2_grpc.SpeechStreamServicer):
                             for w in client.word_confidences
                         ]
 
+                        # proto_interfaces is installed in the image, it can be older than this file
+                        scores = {
+                            k: v
+                            for k, v in client.segment_scores.items()
+                            if k in speech_pb2.TextResponse.DESCRIPTOR.fields_by_name
+                        }
                         yield speech_pb2.TextResponse(
-                            text=text, words=word_infos, **client.segment_scores
+                            text=text, words=word_infos, **scores
                         )
 
                 except Exception as e:

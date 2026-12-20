@@ -9,6 +9,7 @@ float32 start_silence_time
 string transcription
 string[] words
 float32[] confidences
+# NaN when the STT server does not send them
 float32 avg_logprob
 float32 no_speech_prob
 ---

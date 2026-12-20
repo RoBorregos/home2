@@ -24,7 +24,10 @@ ACCEPT = "accept"
 REPEAT = "repeat"
 CONFIRM = "confirm"
 
-POLICIES = ("legacy", "binary", "three_way")
+POLICIES = ("legacy", "three_way")
+
+# Said word -> value the extraction LLM returns for it (normalized, without spaces)
+ALIASES = {"coke": "cocacola", "sidral": "sidralmundet", "oj": "orangejuice"}
 
 # Same layout as the display evidence folder (display_ui.evidence_root)
 _WORKSPACE_SRC = Path("/workspace/src")
@@ -48,7 +51,8 @@ def match_confidences(
 
     Returns (matched_confidences, match_type) where match_type is:
         exact -> every target word appears in the transcription
-        fuzzy -> the closest span of the transcription (e.g. "coke" for "Coca-Cola")
+        alias -> the known alias of the value was said (e.g. "coke" for "Coca-Cola")
+        fuzzy -> the closest span of the transcription
         whole -> nothing matched, fall back to the whole transcription
         none  -> there is no transcription confidence at all
     """
@@ -65,6 +69,10 @@ def match_confidences(
 
     if target_words and all(w in lookup for w in target_words):
         return [lookup[w] for w in target_words], "exact"
+
+    for alias, value in ALIASES.items():
+        if alias in lookup and value == "".join(target_words):
+            return [lookup[alias]], "alias"
 
     # Partial or normalized value: best contiguous span of the transcription
     target_str = " ".join(target_words)
@@ -85,12 +93,6 @@ def match_confidences(
     return [c for _, c in pairs], "whole"
 
 
-def legacy_matched_confidences(target: str, word_confidences: dict) -> list[float]:
-    """Matching used before #1384 (kept for the legacy policy and for comparisons)."""
-    normalized = {_normalize(w): c for w, c in word_confidences.items()}
-    return [normalized[w] for w in _normalize(target).split() if w in normalized]
-
-
 def compute_features(
     target: str,
     transcription: str,
@@ -103,7 +105,6 @@ def compute_features(
 ) -> dict:
     matched, match_type = match_confidences(target, words, confidences)
     whole = [c for w, c in zip(words, confidences) if _normalize(w)]
-    legacy = legacy_matched_confidences(target, dict(zip(words, confidences)))
 
     def mean(xs):
         return sum(xs) / len(xs) if xs else 0.0
@@ -116,7 +117,6 @@ def compute_features(
         "conf_prod": math.prod(matched) if matched else 0.0,
         "conf_whole_mean": mean(whole),
         "conf_whole_min": min(whole) if whole else 0.0,
-        "legacy_conf": mean(legacy),
         "similarity": float(similarity),
         "exact_match": bool(exact_match),
         "options_used": bool(options_used),
@@ -125,19 +125,15 @@ def compute_features(
         "n_target_words": len(_normalize(target).split()),
     }
     for key in ("avg_logprob", "no_speech_prob"):
-        if stt_meta and key in stt_meta:
+        if stt_meta and not math.isnan(stt_meta.get(key, math.nan)):
             features[key] = float(stt_meta[key])
     return features
 
 
 class CalibratedModel:
     """
-    p(correct | features), stored in frida_constants/data/confidence_model.json.
-
-    JSON format:
-        {"type": "isotonic", "feature": "conf_min", "x": [...], "y": [...]}
-        {"type": "logistic", "features": [...], "coef": [...], "intercept": b,
-         "mean": [...], "scale": [...], "post_isotonic": {"x": [...], "y": [...]} (optional)}
+    p(correct | features), a logistic regression stored in frida_constants/data/confidence_model.json:
+    {"features": [...], "coef": [...], "intercept": b, "mean": [...], "scale": [...]}
     """
 
     def __init__(self, spec: dict):
@@ -150,43 +146,14 @@ class CalibratedModel:
         with open(path) as f:
             return cls(json.load(f))
 
-    @staticmethod
-    def feature_vector(features: dict, names: list[str]) -> list[float]:
-        vec = []
-        for name in names:
-            value = features.get(name, 0.0)
-            vec.append(float(value) if not isinstance(value, str) else 0.0)
-        return vec
-
-    @staticmethod
-    def interpolate(x: float, xs: list[float], ys: list[float]) -> float:
-        if x <= xs[0]:
-            return ys[0]
-        if x >= xs[-1]:
-            return ys[-1]
-        for i in range(1, len(xs)):
-            if x <= xs[i]:
-                t = (x - xs[i - 1]) / (xs[i] - xs[i - 1]) if xs[i] > xs[i - 1] else 0
-                return ys[i - 1] + t * (ys[i] - ys[i - 1])
-        return ys[-1]
-
     def predict(self, features: dict) -> float:
         spec = self.spec
-        if spec["type"] == "isotonic":
-            return self.interpolate(float(features.get(spec["feature"], 0.0)), spec["x"], spec["y"])
-        if spec["type"] == "logistic":
-            vec = self.feature_vector(features, spec["features"])
-            z = spec["intercept"]
-            for name, v, c, m, s in zip(
-                spec["features"], vec, spec["coef"], spec["mean"], spec["scale"]
-            ):
-                # A missing feature (e.g. STT scores from an old speech interface) adds nothing
-                if name in features:
-                    z += c * (v - m) / (s or 1.0)
-            p = 1.0 / (1.0 + math.exp(-z))
-            post = spec.get("post_isotonic")
-            return self.interpolate(p, post["x"], post["y"]) if post else p
-        raise ValueError(f"Unknown model type: {spec['type']}")
+        z = spec["intercept"]
+        for name, c, m, s in zip(spec["features"], spec["coef"], spec["mean"], spec["scale"]):
+            # A missing feature (e.g. STT scores from an old server) adds nothing
+            if name in features:
+                z += c * (float(features[name]) - m) / s
+        return 1.0 / (1.0 + math.exp(-z))
 
 
 def decide(
@@ -196,32 +163,36 @@ def decide(
     model: Optional[CalibratedModel] = None,
     legacy_similarity: float = 0.7,
     legacy_confidence: float = 0.7,
-    fix_matching: bool = True,
 ) -> tuple[str, Optional[float]]:
     """
     Returns (decision, p_correct). p_correct is None for the legacy policy.
 
-    legacy: same rule as before #1384 (exact option match or similarity/avg confidence > 0.7).
-        With fix_matching=False it also uses the old word matching (0 confidence for normalized values).
-    binary: accept if p >= accept, else confirm.
+    legacy: accept on an exact option match or if similarity and average confidence are > 0.7.
     three_way: accept if p >= accept, repeat if p < repeat, else confirm.
+    Both confirm a value that was not said (match_type "whole"), however clear the audio was.
     """
     if policy not in POLICIES:
         raise ValueError(f"Unknown policy: {policy}")
 
+    not_said = features["match_type"] == "whole"
     if policy == "legacy" or model is None:
         if features["exact_match"]:
             return ACCEPT, None
-        confidence = features["conf_mean"] if fix_matching else features["legacy_conf"]
-        if features["similarity"] > legacy_similarity and confidence > legacy_confidence:
+        if (
+            not not_said
+            and features["similarity"] > legacy_similarity
+            and features["conf_mean"] > legacy_confidence
+        ):
             return ACCEPT, None
         return CONFIRM, None
 
     thresholds = thresholds or {}
     p = model.predict(features)
+    if not_said:
+        return CONFIRM, p
     if p >= thresholds.get("accept", 0.9):
         return ACCEPT, p
-    if policy == "three_way" and p < thresholds.get("repeat", 0.3):
+    if p < thresholds.get("repeat", 0.3):
         return REPEAT, p
     return CONFIRM, p
 
@@ -237,17 +208,13 @@ class DecisionLogger:
         root = Path(root) if root else decisions_root()
         stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         self.path = root / f"{task}_{stamp}.jsonl"
-        self.session = {
-            "speaker_id": os.environ.get("FRIDA_SPEAKER_ID", ""),
-            "condition": os.environ.get("FRIDA_CONDITION", ""),
-        }
 
     def log(self, record: dict) -> None:
         if not self.enabled:
             return
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)
-            entry = {"timestamp": datetime.now().isoformat(), **self.session, **record}
+            entry = {"timestamp": datetime.now().isoformat(), **record}
             with open(self.path, "a") as f:
                 f.write(json.dumps(entry, ensure_ascii=False) + "\n")
         except OSError as e:
