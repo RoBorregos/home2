@@ -10,19 +10,22 @@ from datetime import datetime
 import rclpy
 from frida_constants.hri_constants import (
     GPSR_COMMAND_INDEX_TOPIC,
+    GPSR_PLAN_TOPIC,
     GPSR_TASK_STEP_TOPIC,
     ANSWER_PUBLISHER,
 )
 from frida_constants.vision_constants import IMAGE_ORIENTED_TOPIC
 from rclpy.duration import Duration
 from rclpy.node import Node
-from std_msgs.msg import Int32
+from rclpy.task import Future
+from std_msgs.msg import Int32, String
 from tf2_ros import Buffer, TransformListener
 import py_trees
 
 from task_manager.gpsr.bt_builder import build_tree, render_tree_ascii
 from task_manager.gpsr.merger import merge
-from task_manager.gpsr.timeouts import GLOBAL_BUDGET_S
+from task_manager.gpsr.plan_checklist import PlanChecklist
+from task_manager.gpsr.timeouts import GLOBAL_BUDGET_S, PARALLEL_INTERPRET_TIMEOUT_S
 from task_manager.subtask_managers.gpsr_single_tasks import GPSRSingleTask
 from task_manager.subtask_managers.gpsr_tasks import GPSRTask
 
@@ -80,6 +83,8 @@ class GPSRTM(Node):
         self.gpsr_tasks = GPSRTask(self.subtask_manager)
         self.gpsr_individual_tasks = GPSRSingleTask(self.subtask_manager)
         self._command_index_pub = self.create_publisher(Int32, GPSR_COMMAND_INDEX_TOPIC, 10)
+        self._plan_pub = self.create_publisher(String, GPSR_PLAN_TOPIC, 10)
+        self._checklist = PlanChecklist(self._describe_action)
         self.current_state = (
             # GPSRTM.TaskStates.START
             GPSRTM.TaskStates.WAITING_FOR_BUTTON
@@ -101,6 +106,8 @@ class GPSRTM(Node):
         self.declare_parameter("interleave_enabled", True)
         self.declare_parameter("batch_size", BATCH_SIZE)
         self.declare_parameter("test_mode", False)
+        # Interpret the command while the user is asked to confirm it
+        self.declare_parameter("parallel_interpret", True)
         self.declare_parameter(
             "test_commands",
             [
@@ -117,6 +124,11 @@ class GPSRTM(Node):
             self.get_parameter("batch_size").get_parameter_value().integer_value or BATCH_SIZE
         )
         self.test_mode = bool(self.get_parameter("test_mode").get_parameter_value().bool_value)
+        self.parallel_interpret = bool(
+            self.get_parameter("parallel_interpret").get_parameter_value().bool_value
+        )
+        # command text -> (interpreter future, coherence future), started before confirmation
+        self._pending_interpretations: dict[str, tuple] = {}
         self.test_nl_commands = list(
             self.get_parameter("test_commands").get_parameter_value().string_array_value
         )
@@ -184,6 +196,18 @@ class GPSRTM(Node):
         msg.data = index
         self._command_index_pub.publish(msg)
 
+    def _describe_action(self, action) -> str:
+        text = self.subtask_manager.hri.parse_plan_to_text([action])
+        return text.removeprefix("My plan is to ").rstrip(".").replace("_", " ")
+
+    def _show_new_checklist(self, actions) -> None:
+        self._checklist = PlanChecklist(self._describe_action, self.executed_commands + 1)
+        self._checklist.reset(actions)
+        self._publish_checklist()
+
+    def _publish_checklist(self) -> None:
+        self._plan_pub.publish(String(data=self._checklist.to_json()))
+
     def _get_areas(self):
         """Areas table (poses) for distance estimation, fetched once per
         planning session.
@@ -248,6 +272,8 @@ class GPSRTM(Node):
     def _on_action_start(self, plan_action):
         kind = getattr(plan_action.action, "action", "?")
         self.subtask_manager.hri.publish_display_step(f"executing:{kind}", GPSR_TASK_STEP_TOPIC)
+        self._checklist.start(plan_action)
+        self._publish_checklist()
 
     def _capture_command(self, command, status, result):
         """Snapshot + result of each executed command as evidence for referees."""
@@ -261,6 +287,8 @@ class GPSRTM(Node):
     def _on_action_complete(self, plan_action, status, result):
         if status == Status.EXECUTION_SUCCESS:
             self._completed.add((plan_action.source_cmd, plan_action.source_idx))
+        self._checklist.finish(plan_action, status == Status.EXECUTION_SUCCESS)
+        self._publish_checklist()
         self._capture_command(plan_action.action, status, result)
         try:
             self.subtask_manager.hri.add_command_history(plan_action.action, result, status)
@@ -302,6 +330,23 @@ class GPSRTM(Node):
             self.get_logger().warning(f"merged-plan rewrite still contains 'then say': {rewritten}")
         return rewritten
 
+    def _start_interpretation(self, text: str) -> None:
+        if text in self._pending_interpretations:
+            return
+        self.get_logger().info(f"Interpreting in parallel with confirmation: {text}")
+        self._pending_interpretations[text] = (
+            self.subtask_manager.hri.command_interpreter(text, is_async=True),
+            self.subtask_manager.hri.check_coherence(text, is_async=True),
+        )
+
+    def _await_result(self, future, deadline: float):
+        """Result of a future started earlier, or None if it is not done by `deadline`."""
+        if not isinstance(future, Future):
+            return future  # mocked or service-check result
+        remaining = max(0.0, deadline - time.monotonic())
+        rclpy.spin_until_future_complete(self, future, timeout_sec=remaining)
+        return future.result() if future.done() else None
+
     def _execute_interleaved_batch(self):
         """Plan + tick the py_trees tree for the current batch."""
         self._completed.clear()
@@ -314,6 +359,7 @@ class GPSRTM(Node):
             f"Merged {len(self.batched_commands)} commands → "
             f"{len(plan.actions)} interleaved actions"
         )
+        self._show_new_checklist(plan.actions)
         spoken = self._spoken_merged_plan(plan)
         self.subtask_manager.hri.say(f"I will now execute the merged plan: {spoken}")
         self.subtask_manager.hri.publish_display_step("executing", GPSR_TASK_STEP_TOPIC)
@@ -329,6 +375,8 @@ class GPSRTM(Node):
         def _announce_fallback():
             try:
                 self.subtask_manager.hri.publish_display_step("executing", GPSR_TASK_STEP_TOPIC)
+                self._checklist.reset([pa for per_cmd in plan.fallback for pa in per_cmd])
+                self._publish_checklist()
                 # Also log the full fallback text to the answers topic for visibility
                 self.subtask_manager.hri.publish_display_step(fallback_text, ANSWER_PUBLISHER)
             except Exception as e:  # noqa: BLE001
@@ -365,6 +413,8 @@ class GPSRTM(Node):
             time.sleep(0.1)
 
         self.get_logger().info(f"Batch tree finished with status={root.status}")
+        self._checklist.close()
+        self._publish_checklist()
         self._location_cache.clear()
         self._areas = None
 
@@ -460,6 +510,8 @@ class GPSRTM(Node):
                     user_command = self.test_nl_commands.pop(0)
                     s = Status.EXECUTION_SUCCESS
                     self.get_logger().info(f"TEST MODE: Using hardcoded command: {user_command}")
+                    if self.parallel_interpret:
+                        self._start_interpretation(user_command)
                 else:
                     self.get_logger().info("TEST MODE: No more hardcoded commands. Waiting...")
                     time.sleep(1.0)
@@ -476,22 +528,58 @@ class GPSRTM(Node):
                     always_confirm=True,
                     max_audio_length=20.0,
                     hotwords=self.subtask_manager.hri.names_hotwords,
+                    on_answer=self._start_interpretation if self.parallel_interpret else None,
+                )
+
+            pending = (
+                self._pending_interpretations.get(user_command)
+                if s == Status.EXECUTION_SUCCESS
+                else None
+            )
+            self._pending_interpretations.clear()
+            interpret_future, coherence_future = pending or (None, None)
+            # If llm_utils dies mid-request these futures never resolve
+            deadline = time.monotonic() + PARALLEL_INTERPRET_TIMEOUT_S
+            coherent = self._await_result(coherence_future, deadline) if pending else None
+            # service_check answers (Status, False) when the service is down: ask again below
+            if not isinstance(coherent, bool):
+                coherent = (
+                    s == Status.EXECUTION_SUCCESS
+                    and self.subtask_manager.hri.check_coherence(user_command)
                 )
 
             if s != Status.EXECUTION_SUCCESS:
                 self.subtask_manager.hri.say("I am sorry, I could not understand you.")
                 self.current_hear_attempt += 1
-            elif not self.subtask_manager.hri.check_coherence(user_command):
+            elif not coherent:
                 self.subtask_manager.hri.say(
                     "I didn't catch that correctly or the command was incomplete. Please tell me again.",
                     wait=True,
                 )
                 self.current_hear_attempt += 1
             else:
-                self.subtask_manager.hri.say(
-                    "I am planning how to perform your command, please wait a moment", wait=False
-                )
-                s, self.commands = self.subtask_manager.hri.command_interpreter(user_command)
+                interpreted = None
+                if pending:
+                    if isinstance(interpret_future, Future) and not interpret_future.done():
+                        self.subtask_manager.hri.say(
+                            "I am planning how to perform your command, please wait a moment",
+                            wait=False,
+                        )
+                    interpreted = self._await_result(interpret_future, deadline)
+                interpret_status, interpreted_commands = interpreted or (None, [])
+                if interpret_status == Status.EXECUTION_SUCCESS:
+                    s, self.commands = interpret_status, interpreted_commands
+                else:
+                    if pending:
+                        self.get_logger().warning(
+                            "Parallel interpretation unavailable, interpreting synchronously"
+                        )
+                    else:
+                        self.subtask_manager.hri.say(
+                            "I am planning how to perform your command, please wait a moment",
+                            wait=False,
+                        )
+                    s, self.commands = self.subtask_manager.hri.command_interpreter(user_command)
 
                 self.get_logger().info(
                     f"Interpreted command: {user_command} -> {str(self.commands)}"
@@ -500,6 +588,9 @@ class GPSRTM(Node):
                 if self.interleave_enabled:
                     self.batched_commands.append(CommandListLLM(commands=self.commands))
                     self._publish_command_index(self.executed_commands + len(self.batched_commands))
+                    # Preview while the rest are heard: commands in order, unmerged.
+                    preview = merge(self.batched_commands).fallback
+                    self._show_new_checklist([pa for per_cmd in preview for pa in per_cmd])
                     plan_text = self.subtask_manager.hri.parse_plan_to_text(self.commands)
                     self.subtask_manager.hri.say(plan_text)
                     if (
