@@ -29,6 +29,11 @@ def launch_setup(context, *args, **kwargs):
     maps_dir = os.path.join(get_package_share_directory("map_context"), "maps")
     map_path = os.path.join(maps_dir, map_name)
     nav2_config_file = LaunchConfiguration("nav2_config_file").perform(context)
+    mapper_params = LaunchConfiguration("mapper_params_file").perform(context)
+    spawn = [
+        float(LaunchConfiguration(name).perform(context))
+        for name in ("spawn_x", "spawn_y", "spawn_yaw")
+    ]
 
     # Same merge the robot runs: two RPLIDARs -> one 360 deg /scan in base_link
     merger = Node(
@@ -59,7 +64,8 @@ def launch_setup(context, *args, **kwargs):
         launch_arguments={
             "map": map_path,
             "use_sim_time": "true",
-            "params_file": os.path.join(share, "config", "mapper_params_sim.yaml"),
+            "params_file": mapper_params
+            or os.path.join(share, "config", "mapper_params_sim.yaml"),
             "use_static_map_server": "true",
         }.items(),
     )
@@ -144,12 +150,36 @@ def launch_setup(context, *args, **kwargs):
         ],
     )
 
+    # Person-follow bridge (same as robot); restore pair matches the launched nav2 profile.
+    standard_cfg = nav2_config_file or os.path.join(
+        nav_main, "config", "omni_config", "nav2_omni_limp.yaml"
+    )
+    follow_cfg = standard_cfg.replace(".yaml", "_following.yaml")
+    if not os.path.exists(follow_cfg):
+        follow_cfg = os.path.join(
+            nav_main, "config", "omni_config", "nav2_omni_following.yaml"
+        )
+    person_goal_smoother = Node(
+        package="nav_main",
+        executable="person_goal_smoother.py",
+        name="person_goal_smoother",
+        output="screen",
+        emulate_tty=True,
+        parameters=[
+            {
+                "default_base": "omnibase",
+                "standard_config_file": standard_cfg,
+                "follow_config_file": follow_cfg,
+            }
+        ],
+    )
+
     # nav_central blocks until someone sets the start pose; in sim we already know it
     initial_pose = Node(
         package="frida_gz_sim",
         executable="initial_pose.py",
         output="screen",
-        parameters=[{"x": SPAWN_POSE[0], "y": SPAWN_POSE[1], "yaw": SPAWN_POSE[2]}],
+        parameters=[{"x": spawn[0], "y": spawn[1], "yaw": spawn[2]}],
     )
 
     return [
@@ -159,6 +189,7 @@ def launch_setup(context, *args, **kwargs):
         nav2,
         nav2_sim_time,
         table_docker,
+        person_goal_smoother,
         # nav_central sends the nav2 STARTUP; give the lifecycle manager time first
         TimerAction(period=10.0, actions=[nav_central]),
         # After nav_central, so the pose is not delivered before the node that waits for it
@@ -172,6 +203,11 @@ def generate_launch_description():
     return LaunchDescription(
         [
             DeclareLaunchArgument("map_name", default_value="robocup2026_1"),
+            # Start pose; mapper_params_file must carry the same map_start_pose
+            DeclareLaunchArgument("spawn_x", default_value=str(SPAWN_POSE[0])),
+            DeclareLaunchArgument("spawn_y", default_value=str(SPAWN_POSE[1])),
+            DeclareLaunchArgument("spawn_yaw", default_value=str(SPAWN_POSE[2])),
+            DeclareLaunchArgument("mapper_params_file", default_value=""),
             DeclareLaunchArgument(
                 "nav2_config_file",
                 default_value="",

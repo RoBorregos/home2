@@ -1,0 +1,26 @@
+{
+  "time_limit_s": 420,
+  "cleanup_until_s": 180,
+  "table": "dinner_table",
+  "table_range_m": 1.3,
+  "destinations": {
+    "fruit": "trashbin",
+    "dish": "dishwasher",
+    "*": "cabinet"
+  },
+  "shelves": ["cabinet"],
+  "trash": ["trashbin"],
+  "dock_surfaces": {
+    "dinner_table": "table",
+    "counter": "counter",
+    "cooking_table": "dishwasher",
+    "dishwasher": "dishwasher",
+    "cabinet": "cabinet"
+  },
+  "breakfast": [
+    {"object": "bowl", "from": "dishwasher"},
+    {"object": "cornflakes", "from": "cabinet", "pour_into": "bowl", "next_to": "bowl"},
+    {"object": "milk", "from": "cabinet", "pour_into": "bowl", "next_to": "bowl"},
+    {"object": "spoon", "from": "dishwasher", "next_to": "bowl"}
+  ]
+}

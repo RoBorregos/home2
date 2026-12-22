@@ -8,7 +8,7 @@ lets them be unit-tested against a fake arm with no ROS graph.
 import time
 from collections import deque
 from contextlib import contextmanager
-from typing import Optional
+from typing import Callable, Optional
 
 import numpy as np
 import rclpy
@@ -87,6 +87,7 @@ MODE1_RECOVERY_TIME = 3.0  # s - limit waiting for the arm to report mode 1 read
 MODE1_READY_STATES = (0, 2)  # robot_states values for an idle arm
 MODE1_RETRY_ATTEMPTS = 3  # retries for restoring mode 1
 DESCENT_TIMEOUT_FACTOR = 2.5  # closed-loop descent timeout vs. expected duration
+RISE_TIMEOUT_MARGIN = 1.0  # s
 SERVICE_TIMEOUT = 5.0
 TGPIO_RESET_TIMEOUT = 0.5  # s; the robot answers in 3 ms (median), 11 ms (max of 30)
 SET_MODE_RETRIES = 2
@@ -720,8 +721,14 @@ class RobotArm:
         if not self.wait_for_future(future, timeout=5) or future.result() is None:
             raise PickHardwareError(f"[{label}] velocity command failed")
 
-    def force_guarded_descent(self, guard: ForceGuardProfile) -> ContactResult:
+    def force_guarded_descent(
+        self,
+        guard: ForceGuardProfile,
+        on_contact: Optional[Callable[[float], None]] = None,
+    ) -> ContactResult:
         """Descend in -Z until joint effort reports contact.
+
+        ``on_contact(descended_m)`` runs at contact, still in velocity mode.
 
         Contact is detected from a sudden effort *jump* against a trailing
         reference rather than an absolute threshold: effort drifts several N
@@ -730,7 +737,8 @@ class RobotArm:
         label = "ForceGuard"
         self._log.info(f"[{label}] starting force-guarded descent")
 
-        baseline = self._sample_effort_baseline(label)
+        # Cheap fail-fast only; the real baseline comes from post_switch below.
+        baseline = self._sample_effort_baseline(label, required=1, samples=2)
         if baseline is None:
             return ContactResult(contact=False, descended_m=0.0)
 
@@ -741,45 +749,107 @@ class RobotArm:
             if post_switch is not None:
                 baseline = post_switch
 
-            self._send_cartesian_velocity(-guard.descent_speed, label)
+            start_speed = guard.fast_descent_speed or guard.descent_speed
+            self._send_cartesian_velocity(-start_speed, label)
             self._log.info(
-                f"[{label}] descending at {guard.descent_speed:.1f} mm/s "
+                f"[{label}] descending at {start_speed:.1f} mm/s "
                 f"(jump_trip={guard.jump_trip}N, ceiling={guard.hard_ceiling}N)"
             )
             contact, descended = self._monitor_for_contact(guard, baseline, label)
+            if contact and on_contact is not None:
+                self._send_cartesian_velocity(0.0, label)
+                on_contact(descended)
 
         return ContactResult(contact=contact, descended_m=descended)
 
-    def _sample_effort_baseline(self, label: str, required: int = 5):
+    def rise(self, distance_m: float, speed_mm_s: float) -> None:
+        """Rise straight up and hold. Only valid inside ``cartesian_velocity_mode``."""
+        label = "Rise"
+        start_xyz = self.tcp_xyz()
+        if start_xyz is None:
+            raise PickHardwareError(f"[{label}] no robot_states, cannot rise")
+        self._send_cartesian_velocity(speed_mm_s, label)
+
+        timeout = distance_m * 1000.0 / speed_mm_s + RISE_TIMEOUT_MARGIN
+        start_time = time.time()
+        while time.time() - start_time < timeout:
+            time.sleep(0.02)
+            if self._estop:
+                raise PickAborted("e-stop during rise")
+            xyz = self.tcp_xyz()
+            if xyz is not None and xyz[2] - start_xyz[2] >= distance_m:
+                self._send_cartesian_velocity(0.0, label)
+                self._log.info(
+                    f"[{label}] rose {(xyz[2] - start_xyz[2]) * 1000:.1f}mm "
+                    f"in {time.time() - start_time:.2f}s"
+                )
+                return
+        raise PickHardwareError(f"[{label}] could not rise {distance_m * 1000:.0f}mm")
+
+    def _sample_effort_baseline(self, label: str, required: int = 5, samples: int = 10):
         """Median joint effort over a short window, or None if unavailable."""
         if self._latest_joint_state is None:
             self._log.error(f"[{label}] no joint_states received")
             return None
 
-        samples = []
-        for _ in range(10):
+        readings = []
+        for _ in range(samples):
             if self._latest_joint_state is not None:
-                samples.append(list(self._latest_joint_state.effort))
+                readings.append(list(self._latest_joint_state.effort))
             time.sleep(0.02)
 
-        if len(samples) < required:
+        if len(readings) < required:
             self._log.error(f"[{label}] not enough baseline readings")
             return None
 
-        baseline = np.median(samples, axis=0)
+        baseline = np.median(readings, axis=0)
         self._log.info(f"[{label}] effort baseline: {[f'{e:.2f}' for e in baseline]}")
         return baseline
 
     def _monitor_for_contact(self, guard: ForceGuardProfile, baseline, label: str):
-        """Watch joint effort at 50 Hz. Returns (contact, metres descended)."""
+        """Watch joint effort at 50 Hz. Returns (contact, metres descended).
+
+        Ramps from ``fast_descent_speed`` down to ``descent_speed`` near ``fast_until``.
+        """
         history = deque()  # (timestamp, effort) inside the jump window
         consecutive = 0
         last_log = 0.0
         start_time = time.time()
+        last_time = start_time
+
+        fast_until = guard.fast_until or guard.min_contact_descent
+        ramp_start = max(0.0, fast_until - guard.ramp_distance)
+        fast_speed = guard.fast_descent_speed or guard.descent_speed
+
+        def target_speed(d):
+            if d < ramp_start:
+                return fast_speed
+            if d < fast_until:
+                frac = (d - ramp_start) / (fast_until - ramp_start)
+                return fast_speed + (guard.descent_speed - fast_speed) * frac
+            return guard.descent_speed
+
+        speed = target_speed(0.0)
+        descended = 0.0
+        entered_ramp = speed != fast_speed
 
         while (time.time() - start_time) < guard.timeout:
             time.sleep(0.02)
-            elapsed = time.time() - start_time
+            now = time.time()
+            elapsed = now - start_time
+            descended += (now - last_time) * speed / 1000.0
+            last_time = now
+
+            new_speed = target_speed(descended)
+            if new_speed != speed:
+                speed = new_speed
+                self._send_cartesian_velocity(-speed, label)
+                if not entered_ramp:
+                    entered_ramp = True
+                    self._log.info(
+                        f"[{label}] near the table (~{descended * 1000:.0f}mm), "
+                        f"slowing toward {guard.descent_speed:.1f} mm/s"
+                    )
 
             # The mode-5 loop bypasses MoveIt, so nothing else would stop the arm
             # on an e-stop; the context manager restores mode 1 on the way out.
@@ -796,12 +866,10 @@ class RobotArm:
             if elapsed < guard.contact_settle:
                 continue
 
-            now = time.time()
             history.append((now, current))
             while len(history) > 1 and now - history[0][0] > guard.jump_window:
                 history.popleft()
 
-            descended = elapsed * guard.descent_speed / 1000.0
             abs_delta = np.abs(current - baseline)
             jump = np.abs(current - history[0][1])
             for joint in guard.ignore_joints:
@@ -835,7 +903,6 @@ class RobotArm:
                 return True, descended
 
         elapsed = time.time() - start_time
-        descended = elapsed * guard.descent_speed / 1000.0
         self._log.warn(
             f"[{label}] timeout after {elapsed:.1f}s "
             f"(~{descended * 1000:.1f}mm descended)"
