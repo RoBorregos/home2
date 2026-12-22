@@ -187,7 +187,7 @@ Sim-only pieces:
 Navigation-only pieces:
 
 - `scripts/world_from_map.py` turns `robocup2026_1.pgm` + `.yaml` into
-  `worlds/arena_robocup2026_1.sdf`: the occupied cells are merged into wall boxes
+  `worlds/arena_robocup2026_1.sdf` and its `_walls.obj`: the occupied cells are merged into one wall mesh
   **in map coordinates**, so the Gazebo world frame and the navigation map frame
   are the same and `areas_robocup2026_1.json` applies unchanged. Regenerate with
   `ros2 run frida_gz_sim world_from_map.py <map>.yaml worlds/<world>.sdf`.
