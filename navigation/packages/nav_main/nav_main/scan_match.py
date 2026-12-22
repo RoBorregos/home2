@@ -67,9 +67,12 @@ def _valid_points(points_base_link):
 
 
 def score_pose(grid, x, y, yaw, points_base_link, occupied_radius=OCCUPIED_RADIUS):
-    """Fraction of `points_base_link` (robot-frame metres) within `occupied_radius`
-    of an occupied cell, with the robot standing at map pose (x, y, yaw). 0.0 when
-    there are no valid points or the map has no occupied cells to match against."""
+    """Fraction of matching rays for the robot standing at map pose (x, y, yaw).
+
+    A point (robot-frame metres) counts as matched when it lands within
+    `occupied_radius` of an occupied cell. 0.0 when there are no valid points
+    or the map has no occupied cells to match against.
+    """
     points = _valid_points(points_base_link)
     if not points:
         return 0.0
@@ -91,9 +94,12 @@ def score_pose(grid, x, y, yaw, points_base_link, occupied_radius=OCCUPIED_RADIU
 def best_pose(grid, x, y, yaw, points_base_link,
               search_xy=SEARCH_XY, search_yaw=SEARCH_YAW,
               xy_step=SEARCH_XY_STEP, yaw_step=SEARCH_YAW_STEP):
-    """Best (x, y, yaw, score) within +/-search_xy metres and +/-search_yaw radians
-    of the guess (x, y, yaw); the guess itself is always included, so a search
-    that finds nothing better never makes things worse."""
+    """Best (x, y, yaw, score) within the search window around the guess.
+
+    Searches +/-search_xy metres and +/-search_yaw radians around (x, y, yaw);
+    the guess itself is always included, so a search that finds nothing better
+    never makes things worse.
+    """
     best_x, best_y, best_yaw = x, y, yaw
     best_score = score_pose(grid, x, y, yaw, points_base_link)
     offsets_xy = np.arange(-search_xy, search_xy + 1e-9, xy_step)

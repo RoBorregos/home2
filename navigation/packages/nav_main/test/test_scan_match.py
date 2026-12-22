@@ -3,7 +3,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from nav_main.scan_match import Grid, MIN_MATCH_SCORE, best_pose, score_pose  # noqa: E402
+from nav_main.scan_match import best_pose, Grid, MIN_MATCH_SCORE, score_pose  # noqa: E402
 
 RESOLUTION = 0.1
 SIZE = 50  # 5 m x 5 m

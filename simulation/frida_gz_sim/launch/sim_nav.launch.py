@@ -17,6 +17,7 @@ from launch.actions import (
     OpaqueFunction,
     TimerAction,
 )
+from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node, SetParameter
@@ -193,7 +194,9 @@ def launch_setup(context, *args, **kwargs):
         # nav_central sends the nav2 STARTUP; give the lifecycle manager time first
         TimerAction(period=10.0, actions=[nav_central]),
         # After nav_central, so the pose is not delivered before the node that waits for it
-        TimerAction(period=12.0, actions=[initial_pose]),
+        TimerAction(
+            period=12.0, actions=[initial_pose],
+            condition=IfCondition(LaunchConfiguration("use_initial_pose"))),
         # After nav_central, whose areas service it asks for the furniture poses
         TimerAction(period=14.0, actions=[semantic_nav]),
     ]
@@ -207,6 +210,9 @@ def generate_launch_description():
             DeclareLaunchArgument("spawn_x", default_value=str(SPAWN_POSE[0])),
             DeclareLaunchArgument("spawn_y", default_value=str(SPAWN_POSE[1])),
             DeclareLaunchArgument("spawn_yaw", default_value=str(SPAWN_POSE[2])),
+            # false to test relocalize() (#1652) instead of the sim handing nav_central
+            # its known spawn pose for free.
+            DeclareLaunchArgument("use_initial_pose", default_value="true"),
             DeclareLaunchArgument("mapper_params_file", default_value=""),
             DeclareLaunchArgument(
                 "nav2_config_file",
