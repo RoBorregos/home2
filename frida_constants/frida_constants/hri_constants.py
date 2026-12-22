@@ -104,6 +104,11 @@ FINALS_HOTWORDS = "where is bring find look stop"
 VOWEL_FREQ_LOW = 85
 VOWEL_FREQ_HIGH = 255
 
+# Local dataset of every listen (#1557), see docs/ai/hri_dataset.md
+HRI_DATASET_ENABLED = True
+HRI_DATASET_MAX_MB = 1000  # ~23 h of speech; after that only the text is saved
+HRI_DATASET_MIN_FREE_GB = 5  # no audio is saved with less free disk than this
+
 # HRI Subtask Manager
 SKIP_CONFIRMATION_SIMILARITY_THRESHOLD = 0.7
 SKIP_CONFIRMATION_CONFIDENCE_THRESHOLD = 0.7

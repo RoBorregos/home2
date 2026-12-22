@@ -11,11 +11,12 @@ from rclpy.action import ActionServer, CancelResponse
 from rclpy.callback_groups import MutuallyExclusiveCallbackGroup
 from rclpy.executors import ExternalShutdownException, MultiThreadedExecutor
 from rclpy.node import Node
-from std_msgs.msg import Bool, String
+from std_msgs.msg import Bool, Int16, String
 
 from frida_interfaces.action import SpeechStream
 from frida_interfaces.msg import AudioData
 from proto_interfaces import speech_pb2, speech_pb2_grpc
+from speech.dataset_utils import DatasetRecorder
 
 # Minimum buffer length (in chunks) before starting gRPC streaming.
 # With CHUNK_SIZE=512 at 16kHz, 10 chunks ≈ 320ms. Keep small so streaming starts promptly.
@@ -63,6 +64,22 @@ class HearStreaming(Node):
             .string_value
         )
 
+        doa_topic = (
+            self.declare_parameter("RESPEAKER_DOA_TOPIC", "/respeaker/doa")
+            .get_parameter_value()
+            .string_value
+        )
+
+        self.dataset = None
+        if self.declare_parameter("HRI_DATASET_ENABLED", False).value:
+            self.dataset = DatasetRecorder(
+                self.get_logger(),
+                max_mb=self.declare_parameter("HRI_DATASET_MAX_MB", 1000).value,
+                min_free_gb=self.declare_parameter("HRI_DATASET_MIN_FREE_GB", 5).value,
+            )
+        self.clip_chunks = []
+        self.clip_doa = []
+
         self.hotwords = self.default_hotwords
         self.initial_prompt = ""
         self.current_transcription = ""
@@ -97,6 +114,14 @@ class HearStreaming(Node):
             10,
             callback_group=subscription_group,
         )
+        if self.dataset:
+            self.create_subscription(
+                Int16,
+                doa_topic,
+                self._doa_cb,
+                10,
+                callback_group=subscription_group,
+            )
         self._action_server = ActionServer(
             self,
             SpeechStream,
@@ -138,6 +163,26 @@ class HearStreaming(Node):
     def audio_callback(self, msg):
         audio_data = np.frombuffer(msg.data, dtype=np.int16)
         self.audio_buffer.append(audio_data)
+        if self.dataset and not self.stop_flag.is_set():
+            self.clip_chunks.append(audio_data)
+
+    def _doa_cb(self, msg: Int16) -> None:
+        if not self.stop_flag.is_set():
+            self.clip_doa.append(msg.data)
+
+    def _save_to_dataset(self, reason: str) -> str:
+        return self.dataset.save(
+            self.clip_chunks,
+            {
+                "transcription": self.current_transcription.strip(),
+                "words": [w["word"] for w in self.current_words],
+                "confidences": [w["confidence"] for w in self.current_words],
+                "doa": self.clip_doa,
+                "hotwords": self.hotwords,
+                "initial_prompt": self.initial_prompt,
+                "stop_reason": reason,
+            },
+        )
 
     def record_subscribed(self, hotwords, initial_prompt=""):
         self.get_logger().info("HearStreaming node recording.")
@@ -212,6 +257,8 @@ class HearStreaming(Node):
     def execute_callback(self, goal_handle):
         self.get_logger().info("In execute callback")
 
+        self.clip_chunks = []
+        self.clip_doa = []
         self.stop_flag.clear()
         self.audio_buffer.clear()
         self.current_transcription = ""
@@ -307,6 +354,10 @@ class HearStreaming(Node):
         if hasattr(result, "words"):
             result.words = [w["word"] for w in self.current_words]
             result.confidences = [w["confidence"] for w in self.current_words]
+        if self.dataset:
+            clip_id = self._save_to_dataset(reason)
+            if hasattr(result, "clip_id"):
+                result.clip_id = clip_id
         self.get_logger().info(f"Final transcription: {result.transcription}")
         if self.current_words:
             self.get_logger().info(
@@ -333,6 +384,8 @@ def main(args=None):
         node.stop_flag.set()
         if node.transcript_thread and node.transcript_thread.is_alive():
             node.transcript_thread.join()
+        if node.dataset:
+            node.dataset.close()
         node.destroy_node()
         rclpy.shutdown()
 
