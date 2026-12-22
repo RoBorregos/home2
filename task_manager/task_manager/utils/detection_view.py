@@ -52,7 +52,8 @@ def draw_boxes(rgb: np.ndarray, boxes: list, caption: str = "", spot=None) -> np
     img = PILImage.fromarray(rgb)
     w, h = img.size
     thick = max(3, w // 200)
-    font = _font(max(18, h // 22))
+    # The PPC display shows the frame at about half size, next to the messages
+    font = _font(max(24, h // 16))
     if spot is not None:
         x1, y1, x2, y2, label = spot
         box = (int(x1 * w), int(y1 * h), int(x2 * w), int(y2 * h))
@@ -62,7 +63,8 @@ def draw_boxes(rgb: np.ndarray, boxes: list, caption: str = "", spot=None) -> np
         draw = ImageDraw.Draw(img)
         draw.rectangle(box, outline=SPOT_COLOR, width=thick)
         if label:
-            tx, ty = box[0] + thick + 4, box[1] + thick + 4
+            # Bottom of the area: neighbor labels sit above their boxes
+            tx, ty = box[0] + thick + 4, max(box[1], box[3] - font.size - thick - 8)
             draw.rectangle(draw.textbbox((tx, ty), label, font=font), fill=SPOT_COLOR)
             draw.text((tx, ty), label, fill=(0, 0, 0), font=font)
     draw = ImageDraw.Draw(img)
@@ -74,7 +76,7 @@ def draw_boxes(rgb: np.ndarray, boxes: list, caption: str = "", spot=None) -> np
             draw.rectangle(draw.textbbox((tx, ty), label, font=font), fill=BOX_COLOR)
             draw.text((tx, ty), label, fill=(0, 0, 0), font=font)
     if caption:
-        cap_font = _font(max(22, h // 16))
+        cap_font = _font(max(28, h // 12))
         draw.rectangle((0, h - cap_font.size - 20, w, h), fill=(0, 0, 0))
         draw.text((12, h - cap_font.size - 12), caption, fill=(255, 255, 255), font=cap_font)
     return np.asarray(img)
