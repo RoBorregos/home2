@@ -51,6 +51,21 @@ GET_ROBOT_POSE_SERVICE = "/navigation/get_robot_pose"
 APPROACH_POINT_SERVICE = "/navigation/approach_point"
 GLOBAL_COSTMAP_TOPIC = "/global_costmap/costmap"
 
+### Giving up on goals that cannot be reached (go_to_area, go_to_pose, approach_point)
+CANCEL_NAV_SERVICE = "/navigation/cancel_goal"  # std_srvs/Trigger: drop the active goal
+NAV_STALL_TIMEOUT = 18.0  # s without leaving NAV_PROGRESS_RADIUS before giving up
+NAV_PROGRESS_RADIUS = 0.5  # m, larger than the BT's 0.30 m recovery back-up
+NAV_GOAL_MAX_TIME = 90.0  # s driving to one goal, even while it makes progress
+# Client side: must outlast the server limit plus undocking, resuming/pausing Nav2
+# and the final alignment, so the server is always the one that gives up.
+NAV_CLIENT_TIMEOUT = NAV_GOAL_MAX_TIME + 60.0
+# First words of the `error` field when a goal is given up.
+NAV_FAIL_BLOCKED = "blocked"
+NAV_FAIL_NO_PATH = "no path"
+NAV_FAIL_LOCALIZATION = "localization lost"
+NAV_FAIL_TIMEOUT = "timeout"
+NAV_FAIL_CANCELLED = "cancelled"
+
 ### Initial pose topic
 INITIAL_POSE_TOPIC = "/initialpose"
 

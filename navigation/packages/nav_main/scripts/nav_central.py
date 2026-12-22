@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+import threading
+
 import rclpy
 from rclpy.node import Node
 from rclpy.duration import Duration
@@ -45,6 +47,15 @@ from frida_constants.navigation_constants import(
         MONITOR_RATE,
         MOVE_LOCATION_SERVICE,
         GOAL_NAV_ACTION_SERVER,
+        CANCEL_NAV_SERVICE,
+        NAV_STALL_TIMEOUT,
+        NAV_PROGRESS_RADIUS,
+        NAV_GOAL_MAX_TIME,
+        NAV_FAIL_BLOCKED,
+        NAV_FAIL_NO_PATH,
+        NAV_FAIL_LOCALIZATION,
+        NAV_FAIL_TIMEOUT,
+        NAV_FAIL_CANCELLED,
         INITIAL_POSE_TOPIC,
         RESUME_NAV_SERVICE,
         FOLLOW_MODE_SERVICE,
@@ -76,6 +87,7 @@ from frida_interfaces.srv import (
         ApproachPoint,
         GetAreaForPoint,
         )
+from nav_main.goal_watchdog import TIMED_OUT, GoalWatchdog
 from nav_main.semantic.areas import area_for_point
 import tf2_ros
 import json
@@ -87,9 +99,16 @@ import re
 
 
 # Seconds to wait between NavigateToPose retries when a goal is rejected or
-# aborted. send_nav_goal keeps retrying (by default forever) until Nav2 reports
-# the goal SUCCEEDED, so a transient abort no longer leaves the robot stranded.
+# aborted, so a transient abort does not leave the robot stranded.
 NAV_GOAL_RETRY_DELAY = 2.0
+# Max wait for Nav2 to acknowledge a cancel, and then to finish the goal.
+NAV_CANCEL_TIMEOUT = 2.0
+# Per-step wait of the path query that tells "blocked" from "no path".
+NAV_DIAGNOSE_TIMEOUT = 1.0
+# A map -> base_link transform older than this means localization stopped.
+LOCALIZATION_MAX_AGE = 2.0
+# Limit for the final in-place turn of approach_point.
+FACE_TARGET_MAX_TIME = 15.0
 APPROACH_DIRECT_ALIGN_RANGE = 2.0
 # Max time to wait for the arm pointer to home back to its normal pose before
 # returning from a nav goal. Bounded so a stuck/absent arm never blocks nav.
@@ -213,6 +232,11 @@ class Nav_Central(Node):
         self.move_location_srv = self.create_service(MoveLocation, MOVE_LOCATION_SERVICE, self.go_to_area, callback_group=self.service_group)
         self.dock_table_srv = self.create_service(DockTable, DOCK_TABLE_SERVICE, self.dock_table_callback, callback_group=self.service_group)
         self.goal_action_client = ActionClient(self,NavigateToPose ,GOAL_NAV_ACTION_SERVER)
+        # The goal services block service_group while driving, so the cancel needs its own.
+        self._nav_cancel = threading.Event()
+        self.cancel_nav_srv = self.create_service(
+            Trigger, CANCEL_NAV_SERVICE, self._cancel_nav_callback,
+            callback_group=ReentrantCallbackGroup())
 
         # Path query service — distance/time between two areas without navigating
         self.nav_query_srv = self.create_service(NavQuery, NAV_QUERY_SERVICE, self.query_path, callback_group=self.service_group)
@@ -770,56 +794,126 @@ class Nav_Central(Node):
         feedback = feedback_msg.feedback
         self.nav_logger("info", f"Goal_handler -> feedback data = {feedback.distance_remaining}")
 
-    def send_nav_goal(self, pose, behavior_tree=None, max_attempts=None):
-        """Send a NavigateToPose goal and keep retrying until Nav2 reports the
-        goal SUCCEEDED.
+    def _now_s(self):
+        return self.get_clock().now().nanoseconds * 1e-9
 
-        A goal that is rejected, or that finishes with any status other than
-        STATUS_SUCCEEDED (ABORTED/CANCELED — e.g. the controller momentarily
-        loses TF and the BT exhausts its recoveries), is retried after a short
-        delay instead of being reported as success. max_attempts bounds the
-        retries; None (the default) means retry until the goal is reached."""
+    def _cancel_nav_callback(self, request, response):
+        """Service: drop the goal a client is no longer waiting for."""
+        self.nav_logger("warn", "Cancel_Goal -> cancel requested")
+        self._nav_cancel.set()
+        response.success = True
+        return response
+
+    def send_nav_goal(self, pose, behavior_tree=None, max_attempts=None,
+                      stall_s=NAV_STALL_TIMEOUT, max_s=NAV_GOAL_MAX_TIME):
+        """Drive to `pose`, retrying until Nav2 reports SUCCEEDED or the goal is
+        not worth pursuing. Returns (ok, message).
+
+        A goal that is rejected or aborted (e.g. the controller momentarily loses
+        TF and the BT exhausts its recoveries) is retried after a short delay. The
+        limits span all the retries: `stall_s` without progress, `max_s` in total,
+        a cancel request, or `max_attempts` when given. Nav2 is never left driving
+        to the goal after this returns."""
 
         goal_msg = NavigateToPose.Goal()
         goal_msg.pose = pose
         if behavior_tree is not None:
             goal_msg.behavior_tree = behavior_tree
 
+        watchdog = GoalWatchdog(self._now_s(), stall_s, max_s, NAV_PROGRESS_RADIUS)
+
+        def on_feedback(feedback_msg):
+            self.goal_feedback(feedback_msg)
+            position = feedback_msg.feedback.current_pose.pose.position
+            watchdog.update(self._now_s(), position.x, position.y)
+
+        def stop_reason():
+            return NAV_FAIL_CANCELLED if self._nav_cancel.is_set() else watchdog.expired(self._now_s())
+
         attempt = 0
         while True:
             attempt += 1
-
-            # Action server may not be back yet right after a lifecycle resume.
-            if not self.goal_action_client.wait_for_server(timeout_sec=TIMEOUT_NAV2_LIFECYCLE):
-                self.nav_logger("warn", f"Goal_Handler -> bt_navigator action server not available (attempt {attempt})")
-                if max_attempts is not None and attempt >= max_attempts:
-                    return (False, "Action server unavailable")
-                self.get_clock().sleep_for(Duration(seconds=NAV_GOAL_RETRY_DELAY))
-                continue
-
-            _goal_future = self.goal_action_client.send_goal_async(goal_msg, feedback_callback=self.goal_feedback)
-            self._wait(_goal_future)
-            goal_handle = _goal_future.result()
-
-            if not goal_handle.accepted:
-                self.nav_logger("warn", f"Goal_Handler -> Goal rejected (attempt {attempt}), retrying ...")
-                if max_attempts is not None and attempt >= max_attempts:
-                    return (False, "Goal Rejected")
-                self.get_clock().sleep_for(Duration(seconds=NAV_GOAL_RETRY_DELAY))
-                continue
-
-            result_future = goal_handle.get_result_async()
-            self._wait(result_future)
-            result = result_future.result()
-
-            if result.status == GoalStatus.STATUS_SUCCEEDED:
+            ok, msg = self._try_nav_goal(goal_msg, on_feedback, watchdog, stop_reason)
+            if ok:
                 self.nav_logger("info", "Goal_Handler -> Goal Reached")
                 return (True, "Goal Finished")
+            if stop_reason() is None:
+                self.nav_logger("warn", f"Goal_Handler -> {msg} (attempt {attempt})")
+                if max_attempts is not None and attempt >= max_attempts:
+                    return (False, msg)
+                self._sleep_unless(NAV_GOAL_RETRY_DELAY, stop_reason)
+            reason = stop_reason()
+            if reason is not None:
+                msg = self._explain_nav_failure(reason, pose, stall_s, max_s)
+                self.nav_logger("error", f"Goal_Handler -> Giving up after {attempt} attempt(s): {msg}")
+                return (False, msg)
 
-            self.nav_logger("warn", f"Goal_Handler -> Goal did not succeed (status={result.status}, attempt {attempt}), retrying ...")
-            if max_attempts is not None and attempt >= max_attempts:
-                return (False, f"Goal failed (status {result.status})")
-            self.get_clock().sleep_for(Duration(seconds=NAV_GOAL_RETRY_DELAY))
+    def _try_nav_goal(self, goal_msg, on_feedback, watchdog, stop_reason):
+        """One NavigateToPose attempt, cancelled as soon as stop_reason() is set."""
+        # Action server may not be back yet right after a lifecycle resume.
+        server_timeout = min(TIMEOUT_NAV2_LIFECYCLE, watchdog.remaining(self._now_s()))
+        if not self.goal_action_client.wait_for_server(timeout_sec=server_timeout):
+            return (False, "Action server unavailable")
+
+        goal_future = self.goal_action_client.send_goal_async(goal_msg, feedback_callback=on_feedback)
+        stopped_early = False
+        while not goal_future.done():
+            if stop_reason() is not None:
+                stopped_early = True
+                break
+            self.get_clock().sleep_for(Duration(seconds=0.1))
+        # Stopped before Nav2 even acknowledged: wait for that acknowledgement
+        # (bounded) so a goal accepted right after can still be cancelled and
+        # confirmed below — never left to run after this method returns.
+        if stopped_early and not self._wait(goal_future, NAV_CANCEL_TIMEOUT):
+            self.nav_logger("error", "Goal_Handler -> Nav2 did not acknowledge the goal to cancel it")
+            return (False, "Goal not acknowledged")
+        goal_handle = goal_future.result()
+        if not goal_handle.accepted:
+            return (False, "Goal Rejected")
+        if stopped_early:
+            self._wait(goal_handle.cancel_goal_async(), NAV_CANCEL_TIMEOUT)
+            if not self._wait(goal_handle.get_result_async(), NAV_CANCEL_TIMEOUT):
+                self.nav_logger("error", "Goal_Handler -> Nav2 did not confirm the cancel")
+                return (False, "Cancel not confirmed")
+            return (False, "Goal not acknowledged")
+
+        result_future = goal_handle.get_result_async()
+        while not result_future.done():
+            if stop_reason() is not None:
+                self._wait(goal_handle.cancel_goal_async(), NAV_CANCEL_TIMEOUT)
+                if not self._wait(result_future, NAV_CANCEL_TIMEOUT):
+                    self.nav_logger("error", "Goal_Handler -> Nav2 did not confirm the cancel")
+                    return (False, "Cancel not confirmed")
+                break
+            self.get_clock().sleep_for(Duration(seconds=0.1))
+
+        status = result_future.result().status
+        if status == GoalStatus.STATUS_SUCCEEDED:
+            return (True, "Goal Finished")
+        return (False, f"Goal failed (status {status})")
+
+    def _sleep_unless(self, seconds, stop_reason):
+        """Sleep, waking up early once stop_reason() is set."""
+        end = self._now_s() + seconds
+        while self._now_s() < end and stop_reason() is None:
+            self.get_clock().sleep_for(Duration(seconds=0.1))
+
+    def _explain_nav_failure(self, reason, pose, stall_s, max_s):
+        """Error text for a goal that was given up; starts with a NAV_FAIL_* constant."""
+        if reason == NAV_FAIL_CANCELLED:
+            return NAV_FAIL_CANCELLED
+        tf = self._robot_tf(0.5)
+        if tf is None:
+            return f"{NAV_FAIL_LOCALIZATION}: no map -> base_link transform"
+        age = self._now_s() - (tf.header.stamp.sec + tf.header.stamp.nanosec * 1e-9)
+        if age > LOCALIZATION_MAX_AGE:
+            return f"{NAV_FAIL_LOCALIZATION}: map -> base_link is {age:.0f} s old"
+        if reason == TIMED_OUT:
+            return f"{NAV_FAIL_TIMEOUT}: not there after {max_s:.0f} s"
+        if self._compute_path(pose, timeout=NAV_DIAGNOSE_TIMEOUT) is None:
+            return f"{NAV_FAIL_NO_PATH}: the planner cannot reach the goal"
+        return f"{NAV_FAIL_BLOCKED}: no progress for {stall_s:.0f} s"
 
     def _retreat_if_docked(self):
         """Best-effort: ask the table_docker to back off if it's parked at a
@@ -895,6 +989,7 @@ class Nav_Central(Node):
         """Shared goal pipeline: back off a docked surface (so nav2 doesn't plan
         from inside the inflation zone), resume + clear costmaps, drive, run
         `after` on success while nav2 is still up, then pause. Returns (ok, msg)."""
+        self._nav_cancel.clear()
         self._retreat_if_docked()
         if not self._ready_to_drive(tag):
             return (False, "Navigation not initialized")
@@ -996,6 +1091,7 @@ class Nav_Central(Node):
                 f"Approach_Point -> direct parallel approach "
                 f"({dist:.2f} m away, align={align})")
             response.goal = self._approach_pose(rx, ry, tx, ty)
+            self._nav_cancel.clear()
             self._retreat_if_docked()
             self.resume_slam()
             ok = self._align_parallel(tx, ty, align, request.final_distance)
@@ -1061,7 +1157,9 @@ class Nav_Central(Node):
             return
         self.nav_logger(
             "info", f"Approach_Point -> correcting final yaw by {math.degrees(err):.0f} deg")
-        self.send_nav_goal(self._approach_pose(rx, ry, tx, ty), max_attempts=1)
+        # Turning in place is not "progress", so only the total limit applies.
+        self.send_nav_goal(self._approach_pose(rx, ry, tx, ty), max_attempts=1,
+                           stall_s=FACE_TARGET_MAX_TIME, max_s=FACE_TARGET_MAX_TIME)
 
     def _publish_cmd(self, vx=0.0, vy=0.0, wz=0.0):
         t = TwistStamped()
@@ -1090,6 +1188,9 @@ class Nav_Central(Node):
         rotated = False
         try:
             while elapsed < timeout:
+                if self._nav_cancel.is_set():
+                    self.nav_logger("warn", "Approach_Point -> alignment cancelled")
+                    return False
                 try:
                     tf = self.tf_buffer.lookup_transform(
                         "map", "base_link", rclpy.time.Time(),
@@ -1203,7 +1304,7 @@ class Nav_Central(Node):
             total += math.hypot(p1.x - p0.x, p1.y - p0.y)
         return total
 
-    def _compute_path(self, goal_pose, start_pose=None):
+    def _compute_path(self, goal_pose, start_pose=None, timeout=TIMEOUT_NAV_QUERY):
         """Call nav2 ComputePathToPose action. Returns nav_msgs/Path or None.
         If start_pose is None the planner uses the robot's current pose."""
         goal_msg = ComputePathToPose.Goal()
@@ -1213,12 +1314,12 @@ class Nav_Central(Node):
             goal_msg.start = start_pose
             goal_msg.use_start = True
 
-        if not self.compute_path_client.wait_for_server(timeout_sec=TIMEOUT_NAV_QUERY):
+        if not self.compute_path_client.wait_for_server(timeout_sec=timeout):
             self.nav_logger("error", "Query_Path -> ComputePathToPose server not available")
             return None
 
         send_future = self.compute_path_client.send_goal_async(goal_msg)
-        if not self._wait(send_future, TIMEOUT_NAV_QUERY):
+        if not self._wait(send_future, timeout):
             self.nav_logger("error", "Query_Path -> Timeout sending goal to planner")
             return None
 
@@ -1228,7 +1329,7 @@ class Nav_Central(Node):
             return None
 
         result_future = goal_handle.get_result_async()
-        if not self._wait(result_future, TIMEOUT_NAV_QUERY):
+        if not self._wait(result_future, timeout):
             goal_handle.cancel_goal_async()
             self.nav_logger("error", "Query_Path -> Timeout waiting for planner result")
             return None

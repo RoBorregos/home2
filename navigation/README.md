@@ -248,6 +248,7 @@ ros2 service call /navigation/undock_from_surface std_srvs/srv/Trigger {}
 | `/navigation/is_door_open` | `CheckDoor` | Door open/closed via lidar |
 | `/navigation/areas_json` | `MapAreas` | Return `areas.json` as a string |
 | `/navigation/follow_person` | `SetBool` | Start/stop person following |
+| `/navigation/cancel_goal` | `Trigger` | Drop the active goal; the pending service call returns `cancelled` |
 | `/navigation/resume_nav` | `Empty` | Resume paused Nav2 |
 | `/navigation/get_area_for_point` | `GetAreaForPoint` | Which room and furniture a map point belongs to |
 | `/navigation/plan_patrol` | `PlanPatrol` | Ordered route over the tagged furniture poses (no motion) |

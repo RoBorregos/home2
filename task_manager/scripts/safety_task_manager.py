@@ -19,7 +19,8 @@ class ExecutionStates(Enum):
 
 
 class Retries(Enum):
-    NAVIGATION = 5
+    # Each failed try already waited NAV_STALL_TIMEOUT without progress
+    NAVIGATION = 2
 
 
 for i in ExecutionStates:

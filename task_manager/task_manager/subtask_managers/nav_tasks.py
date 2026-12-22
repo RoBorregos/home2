@@ -16,12 +16,14 @@ import tf2_ros
 from tf2_geometry_msgs import do_transform_point  # noqa: F401 (registers PointStamped transform)
 from frida_constants.navigation_constants import (
     AREAS_SERVICE,
+    CANCEL_NAV_SERVICE,
     CHECK_DOOR_SERVICE,
     MOVE_LOCATION_SERVICE,
     FOLLOW_PERSON_NAV_SERVICE,
     FOLLOW_STATUS_TOPIC,
     FOLLOW_STATUS_FOLLOWING,
     FOLLOW_STATUS_IDLE,
+    NAV_CLIENT_TIMEOUT,
     NAV_QUERY_SERVICE,
     DOCK_TABLE_SERVICE,
     GO_TO_POSE_SERVICE,
@@ -45,14 +47,14 @@ from frida_interfaces.srv import (
 )
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from std_msgs.msg import String
-from std_srvs.srv import SetBool
+from std_srvs.srv import SetBool, Trigger
 
 from task_manager.utils.decorators import mockable, service_check
 from task_manager.utils.colored_logger import CLog
 from task_manager.utils.status import Status
 from task_manager.utils.task import Task
 
-NAV_GOAL_TIMEOUT = 90.0
+DOCK_TIMEOUT = 90.0
 
 
 def _mock_pose():
@@ -97,6 +99,7 @@ class NavigationTasks:
         self.go_to_pose_srv = self.node.create_client(GoToPose, GO_TO_POSE_SERVICE)
         self.get_robot_pose_srv = self.node.create_client(GetRobotPose, GET_ROBOT_POSE_SERVICE)
         self.approach_point_srv = self.node.create_client(ApproachPoint, APPROACH_POINT_SERVICE)
+        self.cancel_nav_srv = self.node.create_client(Trigger, CANCEL_NAV_SERVICE)
         # Semantic navigation (issue #1268): point -> area/furniture, and the
         # patrol route over the tagged sublocation poses.
         self.get_area_for_point_srv = self.node.create_client(
@@ -360,6 +363,24 @@ class NavigationTasks:
             CLog.nav(self.node, "ERROR", "Error with request")
             return (Status.EXECUTION_ERROR, "Request error")
 
+    def _call_nav_goal(self, client, request):
+        """Send a goal to nav_central and wait for its answer (None if it never comes).
+
+        nav_central gives up on its own before NAV_CLIENT_TIMEOUT. If it still does
+        not answer, cancel the goal so the robot does not keep driving to it."""
+        future = client.call_async(request)
+        rclpy.spin_until_future_complete(self.node, future, timeout_sec=NAV_CLIENT_TIMEOUT)
+        if not future.done():
+            CLog.nav(self.node, "ERROR", "No answer from navigation, cancelling the goal")
+            if self.cancel_nav_srv.service_is_ready():
+                rclpy.spin_until_future_complete(
+                    self.node,
+                    self.cancel_nav_srv.call_async(Trigger.Request()),
+                    timeout_sec=SUBTASK_MANAGER.SERVICE_TIMEOUT.value,
+                )
+            return None
+        return future.result()
+
     @mockable(return_value=(Status.EXECUTION_SUCCESS, ""), delay=5)
     @service_check(
         "move_to_location_srv",
@@ -374,9 +395,7 @@ class NavigationTasks:
         request = MoveLocation.Request()
         request.location = location
         request.sublocation = sublocation
-        future = self.move_to_location_srv.call_async(request)
-        rclpy.spin_until_future_complete(self.node, future, timeout_sec=NAV_GOAL_TIMEOUT)
-        result = future.result()
+        result = self._call_nav_goal(self.move_to_location_srv, request)
         if result is not None:
             if result.success:
                 CLog.nav(self.node, "SUCCESS", f"Goal {location} reached")
@@ -497,7 +516,7 @@ class NavigationTasks:
         request = DockTable.Request()
         request.offset = float(offset)
         future = self.dock_table_srv.call_async(request)
-        rclpy.spin_until_future_complete(self.node, future, timeout_sec=NAV_GOAL_TIMEOUT)
+        rclpy.spin_until_future_complete(self.node, future, timeout_sec=DOCK_TIMEOUT)
         result = future.result()
         if result is not None:
             if result.success:
@@ -558,9 +577,7 @@ class NavigationTasks:
         request = GoToPose.Request()
         request.target_pose = pose
         request.behavior_tree = behavior_tree
-        future = self.go_to_pose_srv.call_async(request)
-        rclpy.spin_until_future_complete(self.node, future, timeout_sec=NAV_GOAL_TIMEOUT)
-        result = future.result()
+        result = self._call_nav_goal(self.go_to_pose_srv, request)
         if result is not None and result.success:
             CLog.nav(self.node, "SUCCESS", "Pose reached")
             return (Status.EXECUTION_SUCCESS, "")
@@ -623,9 +640,7 @@ class NavigationTasks:
         request.align = str(align)
         request.final_distance = float(final_distance)
         CLog.nav(self.node, "MOVE", "Requesting approach to point")
-        future = self.approach_point_srv.call_async(request)
-        rclpy.spin_until_future_complete(self.node, future, timeout_sec=NAV_GOAL_TIMEOUT)
-        result = future.result()
+        result = self._call_nav_goal(self.approach_point_srv, request)
         if result is not None and result.success:
             CLog.nav(self.node, "SUCCESS", "Approach point reached")
             return (Status.EXECUTION_SUCCESS, "")
