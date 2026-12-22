@@ -44,6 +44,7 @@ GRASP_MAX_GAP = 0.06
 
 TASK_MANAGERS = {
     "ppc": ("pickandplace_task_manager.py", "PPC ready"),
+    "hric": ("hric_task_manager.py", "HRICTaskManager has started"),
 }
 
 
@@ -107,8 +108,19 @@ class Stack:
             cmdline = " ".join(process.info["cmdline"] or [])
             if process.info["pid"] in keep or "run_scenario" in cmdline:
                 continue
-            if any(pattern in cmdline for pattern in patterns):
+            if any(pattern in cmdline for pattern in patterns) and self._ours(process):
                 os.kill(process.info["pid"], signal.SIGKILL)
+
+    def _ours(self, process: psutil.Process) -> bool:
+        """Whether a process belongs to this run and not to a parallel one."""
+        try:
+            env = process.environ()
+        except psutil.Error:
+            return False
+        return all(
+            env.get(key) == self.env.get(key)
+            for key in ("ROS_DOMAIN_ID", "GZ_PARTITION")
+        )
 
 
 class Monitor(Node):
@@ -121,6 +133,7 @@ class Monitor(Node):
         )
         self.timeline = Timeline(scenario)
         self.started_at = None
+        self.started_wall = 0.0
         self.button = self.create_publisher(Empty, START_BUTTON_CLIENT, 10)
         self.finish = self.create_client(Trigger, "/sim/referee/finish")
         self.create_subscription(String, "/sim/referee/events", self._on_event, 100)
@@ -129,6 +142,7 @@ class Monitor(Node):
         event = json.loads(msg.data)
         if event["type"] == "start":
             self.started_at = self.get_clock().now()
+            self.started_wall = time.monotonic()
         for colour, text in self.timeline.add(event):
             print(f"{colour}{text}{RESET}", flush=True)
 
@@ -136,6 +150,12 @@ class Monitor(Node):
         if self.started_at is None:
             return 0.0
         return (self.get_clock().now() - self.started_at).nanoseconds / 1e9
+
+    def speed(self) -> float:
+        """Sim seconds per wall second since the start button."""
+        if self.started_at is None:
+            return 0.0
+        return self.elapsed() / max(time.monotonic() - self.started_wall, 1e-3)
 
 
 def prepare(args) -> tuple[dict, str]:
@@ -150,8 +170,11 @@ def prepare(args) -> tuple[dict, str]:
     )
     os.makedirs(run_dir, exist_ok=True)
     scenarios.save(scenario, os.path.join(run_dir, "scenario.json"))
+    world, walls = worlds.build(scenario, args.physics_step, args.max_rtf)
     with open(os.path.join(run_dir, "world.sdf"), "w") as f:
-        f.write(worlds.build(scenario))
+        f.write(world)
+    with open(os.path.join(run_dir, worlds.WALLS_FILE), "w") as f:
+        f.write(walls)
     grasp = {
         "world": worlds.WORLD_NAME,
         "objects": {
@@ -166,7 +189,7 @@ def prepare(args) -> tuple[dict, str]:
     gz_share = get_package_share_directory("frida_gz_sim")
     with open(os.path.join(gz_share, "config", "mapper_params_sim.yaml")) as f:
         mapper = yaml.safe_load(f)
-    x, y, _, yaw = venue["spawn"]
+    x, y, _, yaw = scenario.get("spawn", venue["spawn"])
     mapper["slam_toolbox"]["ros__parameters"]["map_start_pose"] = [x, y, yaw]
     with open(os.path.join(run_dir, "mapper_params.yaml"), "w") as f:
         yaml.safe_dump(mapper, f)
@@ -175,7 +198,7 @@ def prepare(args) -> tuple[dict, str]:
 
 def start_stack(stack: Stack, scenario: dict, run_dir: str, gui: bool):
     venue = venues.load(scenario["venue"])
-    x, y, z, yaw = venue["spawn"]
+    x, y, z, yaw = scenario.get("spawn", venue["spawn"])
     print(f"{DIM}starting Gazebo...{RESET}", flush=True)
     stack.start(
         "sim",
@@ -226,6 +249,7 @@ def start_stack(stack: Stack, scenario: dict, run_dir: str, gui: bool):
             "frida_task_sim",
             "task_sim.launch.py",
             f"scenario_file:={run_dir}/scenario.json",
+            f"task:={scenario['task']}",
             f"run_dir:={run_dir}",
         ],
     )
@@ -245,18 +269,18 @@ def task_manager_cmd(scenario: dict, run_dir: str, args) -> list[str]:
         "--ros-args",
         "-p",
         "use_sim_time:=true",
+        "-p",
+        f"log_dir:={run_dir}/bt",
+        "-p",
+        f"start_at:={args.start_at}",
     ]
-    if scenario["task"] == "ppc":
-        cmd += [
-            "-p",
-            f"spec_file:={args.spec or share + '/config/tasks/ppc_sim.json'}",
-            "-p",
-            f"log_dir:={run_dir}/bt",
-            "-p",
-            f"start_at:={args.start_at}",
-        ]
-        if args.state_file:
-            cmd += ["-p", f"state_file:={args.state_file}"]
+    spec = args.spec
+    if not spec and scenario["task"] == "ppc":
+        spec = share + "/config/tasks/ppc_sim.json"
+    if spec:
+        cmd += ["-p", f"spec_file:={spec}"]
+    if args.state_file:
+        cmd += ["-p", f"state_file:={args.state_file}"]
     return cmd
 
 
@@ -273,7 +297,7 @@ def run(args) -> int:
     stack = Stack(os.path.join(run_dir, "stack_logs"), env)
     rclpy.init()
     monitor = Monitor(scenario)
-    status, code = "completed", 0
+    status, code, rtf = "completed", 0, 0.0
     try:
         start_stack(stack, scenario, run_dir, args.gui)
         if args.hold:
@@ -281,6 +305,7 @@ def run(args) -> int:
             while True:
                 rclpy.spin_once(monitor, timeout_sec=0.5)
         _, ready = TASK_MANAGERS[scenario["task"]]
+        harness_log = stack.log("harness")
         stack.log_dir = run_dir
         stack.start("tm", task_manager_cmd(scenario, run_dir, args))
         stack.wait_for("tm", ready, timeout=120)
@@ -292,9 +317,12 @@ def run(args) -> int:
             if monitor.started_at is None and time.time() - last_press > 2.0:
                 monitor.button.publish(Empty())
                 last_press = time.time()
+            if stack.processes["harness"].poll() is not None:
+                raise RuntimeError(f"a harness node died (see {harness_log})")
             if monitor.elapsed() > limit:
                 status = "stopped at the time limit"
                 break
+        rtf = monitor.speed()
         if tm.poll() not in (None, 0):
             status, code = f"task manager crashed (exit {tm.poll()})", 2
         stack.stop("tm")
@@ -320,6 +348,7 @@ def run(args) -> int:
     events = monitor.timeline.events
     score = scoring.score(scenario, events, final)
     score["status"] = status
+    score["real_time_factor"] = round(rtf, 2)
     with open(os.path.join(run_dir, "score.json"), "w") as f:
         json.dump(score, f, indent=2)
     report.write(run_dir, scenario, score, events, status)
@@ -333,6 +362,7 @@ def run(args) -> int:
         f"{BOLD}  SCORE {score['total']} / {score['max_in_sim']} reachable in sim "
         f"({score['max_rulebook']} on the rulebook sheet){RESET}"
     )
+    print(f"  ran at {rtf:.2f}x real time")
     print(f"  report: {run_dir}/report.html")
     return code
 
@@ -345,12 +375,24 @@ def main():
     parser.add_argument(
         "--out", help="run directory (default: <runs-dir>/<task>_seed<N>_<time>)"
     )
-    parser.add_argument("--spec", help="PPC spec file instead of ppc_sim.json")
-    parser.add_argument("--start-at", default="start", help="PPC phase to start at")
+    parser.add_argument("--spec", help="task spec file instead of the default")
+    parser.add_argument("--start-at", default="start", help="task phase to start at")
     parser.add_argument(
-        "--state-file", default="", help="PPC state snapshot to resume from"
+        "--state-file", default="", help="task state snapshot to resume from"
     )
     parser.add_argument("--runs-dir", default="/workspace/sim_logs/runs")
+    parser.add_argument(
+        "--physics-step",
+        type=float,
+        default=worlds.PHYSICS_STEP,
+        help="seconds per physics step",
+    )
+    parser.add_argument(
+        "--max-rtf",
+        type=float,
+        default=0.0,
+        help="cap on sim seconds per wall second (0 = as fast as possible)",
+    )
     parser.add_argument("--gui", action="store_true", help="open the Gazebo window")
     parser.add_argument(
         "--hold",

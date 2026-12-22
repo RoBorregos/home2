@@ -7,8 +7,6 @@ along that direction, timed at the commanded speed and sent to the trajectory co
 until the velocity is zeroed or the mode changes.
 """
 
-import time
-
 import numpy as np
 import rclpy
 import tf2_ros
@@ -39,6 +37,8 @@ RATE = 20.0
 # Longest straight line planned for one velocity command (m) and its resolution
 MAX_TRAVEL = 0.30
 PATH_STEP = 0.005
+# How far ahead one joint velocity command moves the arm (s)
+JOINT_VELOCITY_HORIZON = 0.5
 
 
 class XArmVelocitySim(Node):
@@ -46,9 +46,6 @@ class XArmVelocitySim(Node):
         super().__init__("xarm_velocity_sim")
         group = ReentrantCallbackGroup()
         self.mode = 1
-        # Sim seconds per wall second, so commanded speeds hold in wall time
-        self.rtf = 1.0
-        self._last_tick = None
         self.velocity = np.zeros(3)
         self.joints: dict[str, float] = {}
         self.tf_buffer = tf2_ros.Buffer()
@@ -75,14 +72,13 @@ class XArmVelocitySim(Node):
             self._set_cartesian_velocity,
             callback_group=group,
         )
-        # Joint velocity mode (face following) is accepted but not simulated
         self.create_service(
-            MoveVelocity, XARM_MOVEVELOCITY_SERVICE, self._ok, callback_group=group
+            MoveVelocity,
+            XARM_MOVEVELOCITY_SERVICE,
+            self._set_joint_velocity,
+            callback_group=group,
         )
-        # Wall clock: robot_states must keep flowing whatever the real-time factor
-        self.create_timer(
-            1.0 / RATE, self._step, callback_group=group, clock=rclpy.clock.Clock()
-        )
+        self.create_timer(1.0 / RATE, self._step, callback_group=group)
         self.get_logger().info("xArm velocity-mode emulator ready")
 
     def _on_joints(self, msg: JointState):
@@ -97,6 +93,23 @@ class XArmVelocitySim(Node):
         if self.mode != CARTESIAN_VELOCITY_MODE and self.velocity.any():
             self.velocity = np.zeros(3)
             self._hold()
+        response.ret = 0
+        return response
+
+    def _set_joint_velocity(self, request, response):
+        """Joint velocity mode (face following): move at the commanded rates (rad/s)."""
+        speeds = np.array(request.speeds[: len(JOINTS)])
+        if len(self.joints) < len(JOINTS) or not speeds.any():
+            self._hold()
+        else:
+            now = np.array([self.joints[j] for j in JOINTS])
+            target = now + speeds * JOINT_VELOCITY_HORIZON
+            # Arriving at speed keeps the motion steady while commands keep replacing it
+            point = JointTrajectoryPoint(
+                positions=target.tolist(), velocities=speeds.tolist()
+            )
+            point.time_from_start = Duration(nanosec=int(JOINT_VELOCITY_HORIZON * 1e9))
+            self.traj_pub.publish(JointTrajectory(joint_names=JOINTS, points=[point]))
         response.ret = 0
         return response
 
@@ -123,16 +136,7 @@ class XArmVelocitySim(Node):
         except tf2_ros.TransformException:
             return None
 
-    def _update_rtf(self):
-        tick = (time.monotonic(), self.get_clock().now().nanoseconds / 1e9)
-        if self._last_tick is not None and tick[0] > self._last_tick[0]:
-            rtf = (tick[1] - self._last_tick[1]) / (tick[0] - self._last_tick[0])
-            if 0.05 < rtf < 2.0:
-                self.rtf = 0.9 * self.rtf + 0.1 * rtf
-        self._last_tick = tick
-
     def _step(self):
-        self._update_rtf()
         tcp = self.tcp()
         if tcp is None:
             return
@@ -148,8 +152,7 @@ class XArmVelocitySim(Node):
     def _start_line(self):
         """Plan a straight TCP line along the commanded velocity and stream it."""
         tcp = self.tcp()
-        # The pick pipeline times its moves on the wall clock; the controller runs on sim time
-        speed = float(np.linalg.norm(self.velocity)) / self.rtf
+        speed = float(np.linalg.norm(self.velocity))
         if (
             tcp is None
             or len(self.joints) < len(JOINTS)
@@ -184,7 +187,7 @@ class XArmVelocitySim(Node):
             return
         self.get_logger().info(
             f"Straight line: {len(points)} points, {result.fraction * MAX_TRAVEL * 1000:.0f} mm "
-            f"at {speed * 1000:.0f} mm/s sim (rtf {self.rtf:.2f})"
+            f"at {speed * 1000:.0f} mm/s"
         )
         names = result.solution.joint_trajectory.joint_names
         order = [names.index(j) for j in JOINTS]

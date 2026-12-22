@@ -2,8 +2,9 @@
 """Harness nodes for one scenario: ground-truth detector, scripted HRI, referee and recorder."""
 
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument
-from launch.substitutions import LaunchConfiguration
+from launch.actions import DeclareLaunchArgument, Shutdown
+from launch.conditions import IfCondition
+from launch.substitutions import EqualsSubstitution, LaunchConfiguration
 from launch_ros.actions import Node, SetParameter
 
 
@@ -18,6 +19,7 @@ def generate_launch_description():
         [
             DeclareLaunchArgument("scenario_file"),
             DeclareLaunchArgument("run_dir"),
+            DeclareLaunchArgument("task", default_value="ppc"),
             SetParameter(name="use_sim_time", value=True),
             *[
                 Node(
@@ -25,6 +27,7 @@ def generate_launch_description():
                     executable=script,
                     output="screen",
                     parameters=params,
+                    on_exit=Shutdown(),
                 )
                 for script in (
                     "gt_object_detector.py",
@@ -33,5 +36,15 @@ def generate_launch_description():
                     "recorder.py",
                 )
             ],
+            Node(
+                package="frida_task_sim",
+                executable="hric_director.py",
+                output="screen",
+                parameters=params,
+                on_exit=Shutdown(),
+                condition=IfCondition(
+                    EqualsSubstitution(LaunchConfiguration("task"), "hric")
+                ),
+            ),
         ]
     )

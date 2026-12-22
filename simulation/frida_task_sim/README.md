@@ -8,7 +8,9 @@ ground truth against the 2026 scoresheet and saves a replayable report.
 ./run.sh simulation --build                 # once, and after pulling
 ./run.sh simulation --task ppc --seed 3     # one run (add --gui for the Gazebo window)
 ./run.sh simulation --scenario docker/simulation/logs/runs/<run>/scenario.json   # replay
-./run.sh simulation --suite --tasks ppc --seeds 1,2,3   # several seeds + summary.md
+./run.sh simulation --task hric --seed 1    # HRI Challenge with scripted guests
+./run.sh simulation --suite --tasks ppc,hric --seeds 1,2,3   # several seeds + summary.md
+./run.sh simulation --suite --tasks hric --seeds 1,2,3,4 --jobs 2   # two at a time
 ./run.sh simulation --task ppc --seed 3 --hold          # stack only, to drive it by hand
 ./run.sh simulation --task ppc --seed 3 --spec <spec.json>   # another PPC spec
 ./run.sh simulation --test                  # unit tests, no simulator
@@ -42,6 +44,7 @@ Harness nodes (`launch/task_sim.launch.py`):
 | `gt_object_detector.py` | The object detector: same `/vision/detection_handler` service and detections topic, fed from Gazebo poses with a field-of-view and occlusion check, plus seeded misses and mislabels |
 | `fake_hri.py` | The speech stack: logs what the robot says and holds the call as long as a voice would |
 | `referee.py` | The human referee, including opening the arena door after the start signal |
+| `hric_director.py` | HRIC only: the guests, their bag and the people perception, and the judge of gaze, seats and introductions |
 | `recorder.py` | Records the top view with clock, score, events and speech drawn on it |
 
 Navigation, MoveIt, the pick and place pipeline and the task manager are the real ones.
@@ -61,6 +64,16 @@ Navigation, MoveIt, the pick and place pipeline and the task manager are the rea
 | `tm.log`, `stack_logs/`, `bt/` | Task manager log, stack logs, behaviour tree leaf log and state snapshots |
 
 Exit code 0 means the run was scored, 2 means the stack or the task manager failed.
+
+## Speed
+
+Task worlds use a 2 ms physics step and no real-time cap; `--physics-step 0.001 --max-rtf 1`
+restores the old behaviour. Each run prints its speed and saves it in `score.json` as
+`real_time_factor`. Nodes that time robot motion must use `frida_constants.task_clock.TaskClock`,
+which is the wall clock on the robot and `/clock` in sim.
+
+`--jobs N` runs N scenarios at once, each with its own `ROS_DOMAIN_ID` and `GZ_PARTITION`.
+Every job needs the CPU and memory of a whole stack.
 
 ## Scoring
 
@@ -88,4 +101,6 @@ To add a row: add it to the YAML and count it in the task's function in `scoring
 
 - Objects are coloured primitives; perception fidelity is not what this tests.
 - The base has no collisions (see `frida_gz_sim`), so driving through furniture is not caught.
+- HRIC guests answer from a script and the LLM only wraps their description, so speech
+  recognition and extraction are not tested. Following the host is not simulated.
 - Time is sim time: a slow machine does not shorten the 7 minutes.

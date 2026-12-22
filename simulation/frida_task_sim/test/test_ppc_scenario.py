@@ -34,10 +34,14 @@ def test_objects_spawn_on_their_surface():
 
 def test_world_contains_every_entity():
     scenario = scenarios.generate("ppc", 1)
-    sdf = world.build(scenario)
+    sdf, walls = world.build(scenario)
     for obj in scenario["objects"]:
         assert f'<model name="{obj["id"]}">' in sdf
     assert '<model name="cabinet">' in sdf
+    assert f"<uri>{world.WALLS_FILE}</uri>" in sdf
+    # A box is 8 vertices and 12 triangles
+    vertices, faces = walls.count("\nv "), walls.count("\nf ")
+    assert vertices > 0 and faces * 8 == vertices * 12
 
 
 def _event(kind, t=1.0, **data):

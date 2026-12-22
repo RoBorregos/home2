@@ -42,9 +42,9 @@ Tasks:
   --nav            Start the navigation sim (arena from the robocup2026_1 map)
   --all            Start both stacks in the arena world (no objects to pick there)
   --task <name>    Run a real task manager on a seeded rulebook scenario and score it
-                   (ppc; flags: --seed N, --gui). Report in docker/simulation/logs/runs/
+                   (ppc, hric; flags: --seed N, --gui). Report in docker/simulation/logs/runs/
   --scenario <f>   Replay a saved scenario.json
-  --suite          Run several seeds and summarize (flags: --tasks ppc --seeds 1,2,3)
+  --suite          Run several seeds and summarize (flags: --tasks ppc,hric --seeds 1,2,3 --jobs N)
   --test           Run the harness unit tests
   --tm             Run the pick-and-place task manager (foreground)
   --nav-tm         Run the navigation task manager (foreground)
