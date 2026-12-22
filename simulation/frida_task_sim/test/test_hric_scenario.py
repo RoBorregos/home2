@@ -27,6 +27,7 @@ def test_hric_follows_the_rulebook_setup():
     assert cast["guest_1"]["drink"] != cast["guest_2"]["drink"]
     assert cast["host"]["seat"] in range(len(scenario["seats"]))
     built, _ = world.build(scenario)
+    assert "<max_step_size>0.002</max_step_size>" in built
     assert all(f'name="{name}"' in built for name in (*cast, "bag", "seat_0"))
 
 

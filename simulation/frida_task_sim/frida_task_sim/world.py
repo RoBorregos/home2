@@ -6,8 +6,8 @@ from frida_task_sim import catalog, people, venue as venues
 
 WORLD_NAME = "task_sim"
 WALLS_FILE = "walls.obj"
-# Seconds per physics step
-PHYSICS_STEP = 0.002
+# Seconds per physics step of each task; grasping is only validated at 1 ms
+PHYSICS_STEP = {"ppc": 0.001, "hric": 0.002}
 # Top camera of a venue section that sets none (m)
 OVERVIEW_POSITION = (0.3, -13.4, 7.0)
 
@@ -30,7 +30,7 @@ OVERVIEW_CAMERA = """    <model name="overview_camera">
 """
 
 
-def build(scenario: dict, step: float = PHYSICS_STEP, rtf: float = 0.0) -> tuple:
+def build(scenario: dict, step: float | None = None, rtf: float = 0.0) -> tuple:
     """(world SDF, walls OBJ) of a scenario, in map coordinates; rtf 0 is uncapped."""
     venue = venues.load(scenario["venue"])
     task = scenario["task"]
@@ -54,6 +54,6 @@ def build(scenario: dict, step: float = PHYSICS_STEP, rtf: float = 0.0) -> tuple
         walls_file=WALLS_FILE,
         extra_models=models,
         keep_box=venues.keep_wall(venue),
-        physics_step=step,
+        physics_step=step or PHYSICS_STEP[task],
         real_time_factor=rtf,
     )

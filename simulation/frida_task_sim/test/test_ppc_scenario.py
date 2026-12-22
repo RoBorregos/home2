@@ -38,6 +38,7 @@ def test_world_contains_every_entity():
     for obj in scenario["objects"]:
         assert f'<model name="{obj["id"]}">' in sdf
     assert '<model name="cabinet">' in sdf
+    assert "<max_step_size>0.001</max_step_size>" in sdf
     assert f"<uri>{world.WALLS_FILE}</uri>" in sdf
     # A box is 8 vertices and 12 triangles
     vertices, faces = walls.count("\nv "), walls.count("\nf ")

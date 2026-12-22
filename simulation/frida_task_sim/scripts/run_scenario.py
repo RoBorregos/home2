@@ -384,8 +384,7 @@ def main():
     parser.add_argument(
         "--physics-step",
         type=float,
-        default=worlds.PHYSICS_STEP,
-        help="seconds per physics step",
+        help="seconds per physics step (default: 0.001 for ppc, 0.002 for hric)",
     )
     parser.add_argument(
         "--max-rtf",

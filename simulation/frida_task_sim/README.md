@@ -67,8 +67,8 @@ Exit code 0 means the run was scored, 2 means the stack or the task manager fail
 
 ## Speed
 
-Task worlds use a 2 ms physics step and no real-time cap; `--physics-step 0.001 --max-rtf 1`
-restores the old behaviour. Each run prints its speed and saves it in `score.json` as
+Task worlds have no real-time cap (`--max-rtf 1` restores it). HRIC uses a 2 ms physics step
+and PPC 1 ms, because grasping is not validated at 2 ms; `--physics-step` overrides it. Each run prints its speed and saves it in `score.json` as
 `real_time_factor`. Nodes that time robot motion must use `frida_constants.task_clock.TaskClock`,
 which is the wall clock on the robot and `/clock` in sim.
 
