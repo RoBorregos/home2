@@ -92,8 +92,8 @@ def test_stop_signal_reaches_the_task_once_and_closes_the_bag(tmp_path, number):
     task.write_text(
         "import signal, time\n"
         f"log = open({str(tmp_path / 'signals')!r}, 'a', buffering=1)\n"
-        "signal.signal(2, lambda *_: log.write('x'))\n"
-        "log.write('r')\n"
+        "signal.signal(2, lambda *_: log.write('x\\n'))\n"
+        "log.write('r\\n')\n"
         "end = time.time() + 2\n"
         "while time.time() < end: time.sleep(0.1)\n"
     )
@@ -110,7 +110,7 @@ def test_stop_signal_reaches_the_task_once_and_closes_the_bag(tmp_path, number):
         time.sleep(0.05)
     os.killpg(process.pid, number)
     assert process.wait(10) == 0
-    assert signals.read_text() == "rx"
+    assert signals.read_text().split() == ["r", "x"]
     (info,) = tmp_path.glob("ppc_*/run.json")
     assert json.loads(info.read_text())["exit_code"] == 0
 
