@@ -107,6 +107,17 @@ VOWEL_FREQ_HIGH = 255
 # HRI Subtask Manager
 SKIP_CONFIRMATION_SIMILARITY_THRESHOLD = 0.7
 SKIP_CONFIRMATION_CONFIDENCE_THRESHOLD = 0.7
+
+# Confidence-calibrated clarification policy (#1384), see docs/ai/confidence_policy.md
+# Per task: "legacy" (0.7/0.7 rule above) or "three_way" (accept/repeat/confirm)
+CONFIDENCE_POLICY = {"hric": "three_way", "default": "legacy"}
+CONFIDENCE_LOG_ENABLED = True
+# p(correct) model, relative paths are resolved from frida_constants/data
+CONFIDENCE_MODEL_PATH = "confidence_model.json"
+# accept if p >= accept, ask to repeat if p < repeat, confirm otherwise
+CONFIDENCE_THRESHOLDS = {"default": {"accept": 0.85, "repeat": 0.3}}
+CONFIDENCE_MAX_REPEATS = 1  # per question, then confirm
+ASK_TO_REPEAT_TEXT = "Sorry, I couldn't hear you, could you repeat?"
 TIMEOUT = 5.0
 COMMAND_INTERPRETER_TIMEOUT = (5.0, 60.0)  # s: (connect, read) to the LLM
 LOCATION_HOTWORDS_RETRY = 30.0  # s before asking nav for areas again after it failed
