@@ -28,6 +28,7 @@ from task_manager.utils.status import Status
 
 PERCEPTION_VIEW_TOPIC = "/task_manager/perception_view"
 SHELF_LEVEL_TOL_M = 0.15
+VIEW_REPUBLISH_S = 0.5
 PLURALS = {"dish": "dishes", "food": "food", "cleaning_supply": "cleaning supplies"}
 
 
@@ -49,6 +50,9 @@ class CompositeTasks:
         self.grasp_sensor = False
         node.create_subscription(GripperGraspState, GRIPPER_GRASP_STATE_TOPIC, self._gripper_cb, 10)
         self._view_pub = node.create_publisher(Image, PERCEPTION_VIEW_TOPIC, 1)
+        # The display subscribes only after the topic switch, so the view is re-sent until cleared
+        self._view_msg = None
+        node.create_timer(VIEW_REPUBLISH_S, self._republish_view)
 
     def enable_tf(self):
         """Start the TF listener; call early so the buffer is filled before the first lookup."""
@@ -162,13 +166,24 @@ class CompositeTasks:
         return to_rgb(got[0])
 
     def _show(self, rgb, boxes=(), caption=""):
-        self._view_pub.publish(to_msg(draw_boxes(rgb, list(boxes), caption)))
+        self._view_msg = to_msg(draw_boxes(rgb, list(boxes), caption))
+        self._view_pub.publish(self._view_msg)
+
+    def _republish_view(self):
+        if self._view_msg is not None:
+            self._view_pub.publish(self._view_msg)
+
+    def _hide_view(self):
+        self._view_msg = None
+        self.hri.publish_display_topic(DETECTIONS_IMAGE_TOPIC)
 
     def show_objects(self, detections, frame, budget_s: float = 40.0, referee_wait_s: float = 3.0):
         """Frozen frame with one box per "I see a X"; past the budget the rest are only named."""
         dets = unique_detections(detections)
         if not dets:
             return []
+        # Budget covers the referee prompt too: the limit is for the whole sequence
+        start = time.monotonic()
         if frame is not None:
             # Switch first so the display is subscribed before the first box goes out
             self._show(frame)
@@ -180,7 +195,6 @@ class CompositeTasks:
                     retries=1,
                     wait_between_retries=referee_wait_s,
                 )
-        start = time.monotonic()
         for i, det in enumerate(dets):
             if time.monotonic() - start > budget_s:
                 rest = ", ".join(a(d.classname) for d in dets[i:])
@@ -192,7 +206,7 @@ class CompositeTasks:
                 self._show(frame, [box], f"{i + 1}/{len(dets)}  {seen}")
             self.hri.say(f"{seen}.")
         if frame is not None:
-            self.hri.publish_display_topic(DETECTIONS_IMAGE_TOPIC)
+            self._hide_view()
         CLog.vision(
             self.node, "VIEW", f"Announced {len(dets)} objects in {time.monotonic() - start:.1f}s."
         )
@@ -207,7 +221,11 @@ class CompositeTasks:
             for o in shelf_objects
             if o != name and self.hri.deterministic_categorization(o) == category
         ]
-        reason = f", next to the other {group}" if same else ""
+        # No neighbors of its kind yet: still say why this level
+        reason = (
+            f", next to the other {group}" if same else f", where there is room for the {group}"
+        )
+        start = time.monotonic()
         boxes = []
         frame = None
         if not self.vision.mock_data:
@@ -228,6 +246,7 @@ class CompositeTasks:
             self._show(frame, boxes, caption)
             self.hri.publish_display_topic(PERCEPTION_VIEW_TOPIC)
         self.hri.say(f"The {spoken(name)} goes on shelf {level}{reason}.", wait=False)
+        CLog.vision(self.node, "VIEW", f"Shelf view for {name} in {time.monotonic() - start:.1f}s.")
         return frame is not None
 
     # ── Gripper ──
@@ -351,7 +370,7 @@ class CompositeTasks:
             order.sort(key=lambda i: abs(shelf[i][0] - shelf[idx][0]))
         status = self._place_on_levels(name, shelf, [shelf[i][0] for i in order], attempts)
         if shown:
-            self.hri.publish_display_topic(DETECTIONS_IMAGE_TOPIC)
+            self._hide_view()
         return status
 
     def _place_on_levels(self, name: str, shelf, targets: list[float], attempts: int) -> Status:
