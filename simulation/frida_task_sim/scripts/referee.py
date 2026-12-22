@@ -28,7 +28,7 @@ REST_SPEED = 0.02
 REST_TIME = 0.5
 LIFT = 0.03
 SETTLE_TIMEOUT = 5.0
-SEE_RE = re.compile(r"I see an? ([\w ]+?)\.?$", re.IGNORECASE)
+SEE_RE = re.compile(r"I see (?:an?|some) ([\w ]+?)\.?$", re.IGNORECASE)
 SHELF_RE = re.compile(r"The ([\w ]+?) goes on shelf (\d+)", re.IGNORECASE)
 
 
