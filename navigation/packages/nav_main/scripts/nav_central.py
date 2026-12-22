@@ -332,7 +332,7 @@ class Nav_Central(Node):
             callback_group=self.service_group)
         self.create_subscription(
             OccupancyGrid, MAP_TOPIC,
-            lambda msg: setattr(self, "_static_grid", msg), 1,
+            lambda msg: setattr(self, "_static_grid", msg), costmap_qos,
             callback_group=self.service_group)
 
         # Initial pose tracking
