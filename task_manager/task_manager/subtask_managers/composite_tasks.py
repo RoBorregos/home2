@@ -63,9 +63,12 @@ class CompositeTasks:
         return self._rooms.get(place, "")
 
     def navigate_and_dock(
-        self, place: str, dock: bool = True, say: bool = True, offset: float = 0.0
+        self, place: str, dock: bool = True, say: bool = True, surface_type: str = "", target=None
     ) -> Status:
-        """Tuck the arm, drive to a map sublocation and dock to its surface."""
+        """Tuck the arm, drive to a map sublocation and dock to its surface.
+
+        surface_type is a key of approach_profiles.yaml; with a target (PointStamped of
+        the object to pick) the base stands in front of it, within the arm's reach."""
         self.manipulation.move_to_position("nav_pose")
         self._shelf = None  # the scan only holds while the base stays put
         if say:
@@ -76,8 +79,9 @@ class CompositeTasks:
             CLog.nav(self.node, "FAIL", f"Could not reach {place}.", level="error")
             return status
         if dock:
-            # TODO(navigation): table_docker picks a safe stand-off per surface on its own
-            self.nav.dock_table(offset=offset)
+            self.nav.dock_table(
+                surface_type=surface_type, target=target, check_reach=target is not None
+            )
         return Status.EXECUTION_SUCCESS
 
     def shelf_scan(self, rescan: bool = False):
@@ -91,17 +95,25 @@ class CompositeTasks:
 
     # ── Perception helpers ──
 
-    def detection_point(self, detection):
-        """base_link (x, y, z) of a detection, or None on TF failure."""
+    @staticmethod
+    def stamped(point, frame: str) -> PointStamped:
+        """(x, y, z) in `frame` as a PointStamped at the latest TF."""
+        msg = PointStamped()
+        msg.header.frame_id = frame
+        msg.header.stamp = rclpy.time.Time().to_msg()
+        msg.point.x, msg.point.y, msg.point.z = (float(v) for v in point)
+        return msg
+
+    def detection_point(self, detection, frame: str = "base_link"):
+        """(x, y, z) of a detection in `frame`, or None on TF failure."""
+        return self.transform_point((detection.px, detection.py, detection.pz), CAMERA_FRAME, frame)
+
+    def transform_point(self, point, source: str, frame: str):
+        """(x, y, z) in `source` expressed in `frame`, or None on TF failure."""
         self.enable_tf()
         try:
-            stamped = PointStamped()
-            stamped.header.frame_id = CAMERA_FRAME
-            stamped.header.stamp = rclpy.time.Time().to_msg()
-            stamped.point.x = float(detection.px)
-            stamped.point.y = float(detection.py)
-            stamped.point.z = float(detection.pz)
-            p = self.tf_buffer.transform(stamped, "base_link", timeout=Duration(seconds=1.0))
+            stamped = self.stamped(point, source)
+            p = self.tf_buffer.transform(stamped, frame, timeout=Duration(seconds=1.0))
             return (p.point.x, p.point.y, p.point.z)
         except TransformException as e:
             CLog.vision(self.node, "TF", f"Transform failed: {e}", level="warn")
