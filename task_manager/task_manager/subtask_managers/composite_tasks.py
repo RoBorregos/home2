@@ -6,17 +6,23 @@ import rclpy
 from geometry_msgs.msg import PointStamped
 from rclpy.duration import Duration
 from rclpy.qos import qos_profile_sensor_data
-from sensor_msgs.msg import Image
+from sensor_msgs.msg import CameraInfo, Image
 from tf2_ros import Buffer, TransformException, TransformListener
 from tf2_geometry_msgs import do_transform_point  # noqa: F401 (registers transform type)
 
 from frida_constants.manipulation_constants import GRIPPER_GRASP_STATE_TOPIC
-from frida_constants.vision_constants import CAMERA_FRAME, CAMERA_TOPIC, DETECTIONS_IMAGE_TOPIC
+from frida_constants.vision_constants import (
+    CAMERA_FRAME,
+    CAMERA_INFO_TOPIC,
+    CAMERA_TOPIC,
+    DETECTIONS_IMAGE_TOPIC,
+)
 from frida_interfaces.msg import GripperGraspState
 from task_manager.utils.colored_logger import CLog
 from task_manager.utils.detection_view import (
     a,
     draw_boxes,
+    project_box,
     spoken,
     to_msg,
     to_rgb,
@@ -29,7 +35,16 @@ from task_manager.utils.status import Status
 PERCEPTION_VIEW_TOPIC = "/task_manager/perception_view"
 SHELF_LEVEL_TOL_M = 0.15
 VIEW_REPUBLISH_S = 0.5
-PLURALS = {"dish": "dishes", "food": "food", "cleaning_supply": "cleaning supplies"}
+# Target area on a board: free space above it, across the cabinet in front of the robot
+SPOT_HEIGHT_M = 0.25
+SHELF_HALF_WIDTH_M = 0.35
+SHELF_DEPTH_M = 0.7  # fallback distance to the shelf when nothing on it was detected
+PLURALS = {
+    "dish": "dishes",
+    "food": "food",
+    "fruit": "fruit",
+    "cleaning_supply": "cleaning supplies",
+}
 
 
 class CompositeTasks:
@@ -53,6 +68,7 @@ class CompositeTasks:
         # The display subscribes only after the topic switch, so the view is re-sent until cleared
         self._view_msg = None
         node.create_timer(VIEW_REPUBLISH_S, self._republish_view)
+        self._camera_info = None
 
     def enable_tf(self):
         """Start the TF listener; call early so the buffer is filled before the first lookup."""
@@ -148,25 +164,51 @@ class CompositeTasks:
 
     # ── Showing perception on the display ──
 
-    def snapshot_frame(self, timeout: float = 1.5):
-        """Next camera frame as RGB, or None; take it right after detecting so the boxes match."""
-        if self.vision.mock_data:
-            return None
+    def _next_msg(self, msg_type, topic: str, timeout: float):
         got = []
-        sub = self.node.create_subscription(
-            Image, CAMERA_TOPIC, got.append, qos_profile_sensor_data
-        )
+        sub = self.node.create_subscription(msg_type, topic, got.append, qos_profile_sensor_data)
         end = time.monotonic() + timeout
         while not got and time.monotonic() < end:
             rclpy.spin_once(self.node, timeout_sec=0.05)
         self.node.destroy_subscription(sub)
-        if not got:
+        return got[0] if got else None
+
+    def snapshot_frame(self, timeout: float = 1.5):
+        """Next camera frame as RGB, or None; take it right after detecting so the boxes match."""
+        if self.vision.mock_data:
+            return None
+        msg = self._next_msg(Image, CAMERA_TOPIC, timeout)
+        if msg is None:
             CLog.vision(self.node, "VIEW", "No camera frame to freeze.", level="warn")
             return None
-        return to_rgb(got[0])
+        return to_rgb(msg)
 
-    def _show(self, rgb, boxes=(), caption=""):
-        self._view_msg = to_msg(draw_boxes(rgb, list(boxes), caption))
+    def shelf_spot(self, height: float, top: float, depth: float):
+        """Normalized image box of the free space above a board, or None without intrinsics/TF."""
+        if self._camera_info is None:
+            self._camera_info = self._next_msg(CameraInfo, CAMERA_INFO_TOPIC, 1.0)
+        info = self._camera_info
+        if info is None:
+            return None
+        self.enable_tf()
+        corners = []
+        for y in (-SHELF_HALF_WIDTH_M, SHELF_HALF_WIDTH_M):
+            for z in (height + 0.02, top - 0.02):
+                stamped = PointStamped()
+                stamped.header.frame_id = "base_link"
+                stamped.point.x, stamped.point.y, stamped.point.z = float(depth), y, float(z)
+                try:
+                    p = self.tf_buffer.transform(
+                        stamped, CAMERA_FRAME, timeout=Duration(seconds=1.0)
+                    )
+                except Exception as e:
+                    CLog.vision(self.node, "VIEW", f"No shelf spot: {e}", level="warn")
+                    return None
+                corners.append((p.point.x, p.point.y, p.point.z))
+        return project_box(corners, list(info.k), (info.width, info.height))
+
+    def _show(self, rgb, boxes=(), caption="", spot=None):
+        self._view_msg = to_msg(draw_boxes(rgb, list(boxes), caption, spot))
         self._view_pub.publish(self._view_msg)
 
     def _republish_view(self):
@@ -212,8 +254,11 @@ class CompositeTasks:
         )
         return [d.classname for d in dets]
 
-    def explain_shelf(self, name: str, level: int, height: float, shelf_objects: list[str]):
-        """Say why the object goes on this level and box its neighbors of the same category."""
+    def explain_shelf(
+        self, name: str, level: int, height: float, shelf_objects: list[str], top=None
+    ):
+        """Say why the object goes on this level; shade the level and box its same-kind neighbors.
+        `top` is the next board up, if any."""
         category = self.hri.deterministic_categorization(name)
         group = PLURALS.get(category, f"{category}s").replace("_", " ")
         same = [
@@ -228,22 +273,32 @@ class CompositeTasks:
         start = time.monotonic()
         boxes = []
         frame = None
+        spot = None
         if not self.vision.mock_data:
             _, dets = self.vision.detect_objects(timeout=2.0)
             frame = self.snapshot_frame()
+            depths = []
             for d in dets or []:
-                if (
-                    d.classname == name
-                    or self.hri.deterministic_categorization(d.classname) != category
-                ):
-                    continue
                 point = self.detection_point(d)
                 # Boxes on other boards would point at the wrong level
-                if point is not None and abs(point[2] - height) <= SHELF_LEVEL_TOL_M:
+                if point is None or abs(point[2] - height) > SHELF_LEVEL_TOL_M:
+                    continue
+                depths.append(point[0])
+                if (
+                    d.classname != name
+                    and self.hri.deterministic_categorization(d.classname) == category
+                ):
                     boxes.append((d.x1, d.y1, d.x2, d.y2, spoken(d.classname)))
+            if frame is not None:
+                # Objects already on the board tell how far its front is
+                depth = sorted(depths)[len(depths) // 2] if depths else SHELF_DEPTH_M
+                ceiling = min(top, height + SPOT_HEIGHT_M) if top else height + SPOT_HEIGHT_M
+                area = self.shelf_spot(height, ceiling, depth)
+                if area is not None:
+                    spot = (*area, f"{spoken(name)} goes here")
         if frame is not None:
             caption = f"{spoken(name)} -> shelf {level}" + (f" (with the {group})" if same else "")
-            self._show(frame, boxes, caption)
+            self._show(frame, boxes, caption, spot)
             self.hri.publish_display_topic(PERCEPTION_VIEW_TOPIC)
         self.hri.say(f"The {spoken(name)} goes on shelf {level}{reason}.", wait=False)
         CLog.vision(self.node, "VIEW", f"Shelf view for {name} in {time.monotonic() - start:.1f}s.")
@@ -366,7 +421,8 @@ class CompositeTasks:
         order = [i for i, (h, _) in enumerate(shelf) if h >= MIN_REACHABLE_SHELF_Z]
         shown = False
         if idx is not None and idx < len(shelf):
-            shown = self.explain_shelf(name, idx + 1, shelf[idx][0], shelf[idx][1])
+            top = shelf[idx + 1][0] if idx + 1 < len(shelf) else None
+            shown = self.explain_shelf(name, idx + 1, shelf[idx][0], shelf[idx][1], top)
             order.sort(key=lambda i: abs(shelf[i][0] - shelf[idx][0]))
         status = self._place_on_levels(name, shelf, [shelf[i][0] for i in order], attempts)
         if shown:

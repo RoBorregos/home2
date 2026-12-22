@@ -9,7 +9,10 @@ from sensor_msgs.msg import Image
 
 FONT_PATH = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 BOX_COLOR = (0, 200, 80)
+SPOT_COLOR = (255, 200, 0)
 CHANNELS = {"rgb8": 3, "bgr8": 3, "rgba8": 4, "bgra8": 4, "mono8": 1}
+# Plural or uncountable names: "some cornflakes", not "a cornflakes"
+SOME = {"cornflakes", "instant noodles", "milk", "pringles", "seaweed", "soju", "toothpaste"}
 
 
 def to_rgb(msg: Image) -> np.ndarray | None:
@@ -43,13 +46,26 @@ def _font(size: int):
         return ImageFont.load_default()
 
 
-def draw_boxes(rgb: np.ndarray, boxes: list, caption: str = "") -> np.ndarray:
-    """Copy of the frame with only `boxes` [(x1, y1, x2, y2 normalized, label)] and a caption."""
+def draw_boxes(rgb: np.ndarray, boxes: list, caption: str = "", spot=None) -> np.ndarray:
+    """Copy of the frame with only `boxes` [(x1, y1, x2, y2 normalized, label)] and a caption.
+    `spot` (same tuple) is shaded as the target area."""
     img = PILImage.fromarray(rgb)
-    draw = ImageDraw.Draw(img)
     w, h = img.size
     thick = max(3, w // 200)
     font = _font(max(18, h // 22))
+    if spot is not None:
+        x1, y1, x2, y2, label = spot
+        box = (int(x1 * w), int(y1 * h), int(x2 * w), int(y2 * h))
+        shade = PILImage.new("RGBA", img.size, (0, 0, 0, 0))
+        ImageDraw.Draw(shade).rectangle(box, fill=(*SPOT_COLOR, 70))
+        img = PILImage.alpha_composite(img.convert("RGBA"), shade).convert("RGB")
+        draw = ImageDraw.Draw(img)
+        draw.rectangle(box, outline=SPOT_COLOR, width=thick)
+        if label:
+            tx, ty = box[0] + thick + 4, box[1] + thick + 4
+            draw.rectangle(draw.textbbox((tx, ty), label, font=font), fill=SPOT_COLOR)
+            draw.text((tx, ty), label, fill=(0, 0, 0), font=font)
+    draw = ImageDraw.Draw(img)
     for x1, y1, x2, y2, label in boxes:
         box = (int(x1 * w), int(y1 * h), int(x2 * w), int(y2 * h))
         draw.rectangle(box, outline=BOX_COLOR, width=thick)
@@ -69,9 +85,28 @@ def spoken(name: str) -> str:
 
 
 def a(name: str) -> str:
-    """Spoken name with its article: "an apple", "a cup"."""
+    """Spoken name with its article: "an apple", "a cup", "some milk"."""
     text = spoken(name)
+    if text.lower() in SOME:
+        return f"some {text}"
     return f"{'an' if text[:1].lower() in 'aeiou' else 'a'} {text}"
+
+
+def project_box(points_cam: list, k: list, info_size: tuple, margin: float = 0.0):
+    """Normalized (x1, y1, x2, y2) around optical-frame points, given the 3x3 K row-major.
+    None when every point is behind the camera or the box is off the image."""
+    iw, ih = info_size
+    uv = [
+        ((k[0] * x / z + k[2]) / iw, (k[4] * y / z + k[5]) / ih)
+        for x, y, z in points_cam
+        if z > 0.05
+    ]
+    if not uv:
+        return None
+    us, vs = zip(*uv)
+    x1, x2 = max(0.0, min(us) - margin), min(1.0, max(us) + margin)
+    y1, y2 = max(0.0, min(vs) - margin), min(1.0, max(vs) + margin)
+    return (x1, y1, x2, y2) if x2 - x1 > 0.01 and y2 - y1 > 0.01 else None
 
 
 def unique_detections(detections: list, min_dist: float = 0.05) -> list:
