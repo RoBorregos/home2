@@ -1,0 +1,8 @@
+mic_array:
+  ros__parameters:
+    MULTICHANNEL_AUDIO_TOPIC: REPLACE
+    VOICE_ACTIVITY_TOPIC: REPLACE
+    SOUND_DIRECTION_TOPIC: REPLACE
+    SAYING_TOPIC: /saying
+    # Yaw of the array zero in base_link. Inherited value; recalibrate on the robot.
+    DOA_OFFSET_DEG: -15.0
