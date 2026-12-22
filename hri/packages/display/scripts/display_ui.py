@@ -769,13 +769,18 @@ TOUCH_KEY_SIZE = 80
 
 
 def match_suggestions(text: str, suggestions, limit: int = TOUCH_MAX_SUGGESTIONS):
-    """Case-insensitive prefix matches first, then substring matches."""
+    """Case-insensitive: options starting with the text, then any word starting with it
+    ("juice" finds "orange juice", but "an" doesn't find "Morgan")."""
     typed = text.strip().lower()
     if not typed:
         return []
     prefix = [s for s in suggestions if s.lower().startswith(typed)]
-    inner = [s for s in suggestions if typed in s.lower() and s not in prefix]
-    return (prefix + inner)[:limit]
+    word = [
+        s
+        for s in suggestions
+        if s not in prefix and any(w.startswith(typed) for w in s.lower().split())
+    ]
+    return (prefix + word)[:limit]
 
 
 class TouchInputOverlay(QWidget):
@@ -857,14 +862,14 @@ class TouchInputOverlay(QWidget):
 
         bottom = QHBoxLayout()
         bottom.addStretch()
-        clear = self._key("Clear", self.edit.clear, width=160)
-        clear.setStyleSheet(f"background-color: {BORDER_LIGHT}; font-size: 24px;")
+        clear = self._key("Clear", self.edit.clear, width=170)
+        clear.setStyleSheet(f"background-color: {BORDER_LIGHT};")
         bottom.addWidget(clear)
-        bottom.addWidget(self._key("Space", lambda: self.edit.insert(" "), width=380))
-        bottom.addWidget(self._key("\u232b Delete", self.edit.backspace, width=200))
-        self.send_button = self._key("Send \u2714", self._send, width=240)
+        bottom.addWidget(self._key("Space", lambda: self.edit.insert(" "), width=340))
+        bottom.addWidget(self._key("\u232b Delete", self.edit.backspace, width=240))
+        self.send_button = self._key("Send \u2714", self._send, width=260)
         self.send_button.setStyleSheet(
-            f"QPushButton {{ background-color: #059669; font-size: 28px; }}"
+            "QPushButton { background-color: #059669; }"
             f"QPushButton:disabled {{ background-color: {TEXT_GRAY}; color: {BG_DARKER}; }}"
         )
         bottom.addWidget(self.send_button)
@@ -913,8 +918,9 @@ class TouchInputOverlay(QWidget):
 
     def ask(self, data: dict):
         qid = str(data.get("id"))
-        if qid == self._id and self.isVisible():
-            return  # periodic republish: keep what the guest typed
+        # The robot republishes each second until it gets the answer: never reopen or reset it
+        if qid == self._id:
+            return
         self._id = qid
         self._suggestions = [str(s) for s in data.get("suggestions") or []]
         self.question_label.setText(str(data.get("question", "")))
