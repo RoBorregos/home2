@@ -31,6 +31,8 @@ from frida_constants.navigation_constants import (
     APPROACH_POINT_SERVICE,
     GET_AREA_FOR_POINT_SERVICE,
     PLAN_PATROL_SERVICE,
+    RELOCALIZE_SERVICE,
+    RELOCALIZE_CLIENT_TIMEOUT,
     SUBTASK_MANAGER,
 )
 from frida_interfaces.srv import (
@@ -44,6 +46,7 @@ from frida_interfaces.srv import (
     ApproachPoint,
     GetAreaForPoint,
     PlanPatrol,
+    Relocalize,
 )
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from std_msgs.msg import String
@@ -106,6 +109,7 @@ class NavigationTasks:
             GetAreaForPoint, GET_AREA_FOR_POINT_SERVICE
         )
         self.plan_patrol_srv = self.node.create_client(PlanPatrol, PLAN_PATROL_SERVICE)
+        self.relocalize_srv = self.node.create_client(Relocalize, RELOCALIZE_SERVICE)
         # TF buffer so move_to_point can accept a PointStamped in any frame (e.g. a
         # camera-frame customer detection) and transform it to map before navigating.
         self.tf_buffer = tf2_ros.Buffer()
@@ -402,6 +406,36 @@ class NavigationTasks:
                 return (Status.EXECUTION_SUCCESS, "")
             else:
                 CLog.nav(self.node, "ERROR", f"Goal failed: {result.error}")
+                return (Status.EXECUTION_ERROR, result.error)
+        else:
+            CLog.nav(self.node, "ERROR", "Service request failed (None result)")
+            return (Status.EXECUTION_ERROR, "Error with request")
+
+    @mockable(return_value=(Status.EXECUTION_SUCCESS, ""), delay=1)
+    @service_check(
+        "relocalize_srv",
+        (Status.EXECUTION_ERROR, "Service not started"),
+        timeout=SUBTASK_MANAGER.SERVICE_TIMEOUT.value,
+    )
+    def relocalize(self, location, sublocation="", force=False):
+        """Re-localize from a tagged start pose after a restart. `sublocation`
+        "" uses the room's `start_pose` (falls back to `safe_place` if untagged).
+        `force` publishes the pose even when the scan match score is low."""
+        CLog.nav(self.node, "MOVE", f"Relocalizing at {location} - {sublocation or 'start_pose'}")
+        request = Relocalize.Request()
+        request.location = location
+        request.sublocation = sublocation
+        request.force = force
+        future = self.relocalize_srv.call_async(request)
+        rclpy.spin_until_future_complete(self.node, future, timeout_sec=RELOCALIZE_CLIENT_TIMEOUT)
+        result = future.result()
+        if result is not None:
+            if result.success:
+                CLog.nav(self.node, "SUCCESS",
+                         f"Relocalized at {location} (score={result.match_score:.2f})")
+                return (Status.EXECUTION_SUCCESS, "")
+            else:
+                CLog.nav(self.node, "ERROR", f"Relocalize failed: {result.error}")
                 return (Status.EXECUTION_ERROR, result.error)
         else:
             CLog.nav(self.node, "ERROR", "Service request failed (None result)")

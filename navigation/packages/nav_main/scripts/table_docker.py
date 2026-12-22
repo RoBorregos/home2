@@ -67,6 +67,7 @@ from frida_constants.navigation_constants import (
     DOCK_SERVICE,
     UNDOCK_SERVICE,
     DOCK_PREVIEW_SERVICE,
+    RESET_DOCKED_SERVICE,
     DOCKED_TOPIC,
     SCAN_TOPIC,
     POINT_CLOUD_TOPIC,
@@ -318,6 +319,8 @@ class TableDocker(Node):
         self.create_service(Trigger, DOCK_SERVICE, self._dock_cb, callback_group=srv_cb)
         self.create_service(Trigger, UNDOCK_SERVICE, self._undock_cb, callback_group=srv_cb)
         self.create_service(Trigger, DOCK_PREVIEW_SERVICE, self._preview_cb, callback_group=srv_cb)
+        self.create_service(
+            Trigger, RESET_DOCKED_SERVICE, self._reset_docked_cb, callback_group=srv_cb)
 
         # Apply runtime parameter changes live (nav_central sets per-location
         # front_offset before approaching; also makes `ros2 param set` effective).
@@ -879,6 +882,20 @@ class TableDocker(Node):
         self._publish_markers(None, None)
         response.success = True
         response.message = f"Retreated {self.retreat_distance:.2f} m"
+        self.log("info", response.message)
+        return response
+
+    def _reset_docked_cb(self, request, response):
+        """Clear `docked` without moving — unlike undock, for when a restart left
+        this node thinking it is docked but the base may not even be near a
+        surface any more (relocalize() calls this after a restart)."""
+        with self._lock:
+            self._face = None
+        self.docked = False
+        self._publish_docked()
+        self._publish_markers(None, None)
+        response.success = True
+        response.message = "Docked state cleared"
         self.log("info", response.message)
         return response
 

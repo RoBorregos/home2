@@ -69,6 +69,12 @@ NAV_FAIL_CANCELLED = "cancelled"
 ### Initial pose topic
 INITIAL_POSE_TOPIC = "/initialpose"
 
+### Relocalize from a tagged start pose after a restart (see nav_tasks.relocalize())
+RELOCALIZE_SERVICE = "/navigation/relocalize"
+# Client side: scan-match search + publish + waiting for map->base_link to settle
+# near the published pose, with slack for a slow service match.
+RELOCALIZE_CLIENT_TIMEOUT = 20.0
+
 ### Manual resume service (nav_central exposes this so the UI can unpause nav2+rtabmap)
 RESUME_NAV_SERVICE = "/navigation/resume_nav"
 
@@ -86,6 +92,9 @@ DOCK_PREVIEW_SERVICE = (
     "/navigation/preview_dock"  # std_srvs/Trigger: detect + show markers, no motion
 )
 DOCKED_TOPIC = "/navigation/docked"  # std_msgs/Bool (latched): currently docked?
+# Trigger: clear `docked` after a restart without retreating (unlike UNDOCK_SERVICE,
+# which backs the base off) — the base may not even be near a surface any more.
+RESET_DOCKED_SERVICE = "/navigation/reset_docked"
 RETREAT_DISTANCE = 0.2  # m the base backs off on undock (table_docker retreat_distance)
 POINT_CLOUD_TOPIC = "/point_cloud"  # filtered ZED cloud also used by nav2
 

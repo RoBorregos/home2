@@ -99,6 +99,7 @@ set(navigation_files
   "navigation/srv/ApproachPoint.srv"
   "navigation/srv/GetAreaForPoint.srv"
   "navigation/srv/PlanPatrol.srv"
+  "navigation/srv/Relocalize.srv"
 )
 
 set(task_manager_files

@@ -8,7 +8,7 @@ from .surfaces import Viewpoint
 from .viewpoints import DEFAULT_PROBE_DISTANCE, target_of
 
 # Not sublocations
-NON_SUBLOCATION_KEYS = ("polygon", "safe_place")
+NON_SUBLOCATION_KEYS = ("polygon", "safe_place", "start_pose")
 DEFAULT_SUBLOCATION_DISTANCE = 1.5
 
 

@@ -37,7 +37,7 @@ ARM_TRAVEL_POSE = "nav_pose"
 # Words that end the command phase before the time limit
 STOP_WORDS = ("stop", "finish", "that's all", "that is all", "terminar")
 # Keys of an area in areas.json that are not furniture
-NOT_FURNITURE = {"polygon", "safe_place", "description"}
+NOT_FURNITURE = {"polygon", "safe_place", "description", "start_pose"}
 # Minimum HRI embedding similarity to replace a spoken place with a map name
 SNAP_SIMILARITY = 0.5
 
@@ -68,6 +68,8 @@ class FinalsTaskManager(Node):
         # JSON {"category": ["area", "sublocation"]} for this arena; "" uses objects.json
         default_location_json = self._param("default_location_json", "")
         mock_areas = self._param("mock_areas", [""])
+        # Room this run starts in (e.g. "entrance"); "" = set the pose via nav_ui as before.
+        self.start_pose = self._param("start_pose", "")
 
         self.subtask_manager = SubtaskManager(
             self, task=Task.FINALS, mock_areas=[area for area in mock_areas if area]
@@ -436,6 +438,12 @@ class FinalsTaskManager(Node):
 
     def run(self) -> None:
         hri = self.subtask_manager.hri
+
+        if self.start_pose:
+            Logger.info(self, f"Relocalizing at {self.start_pose} (start_pose param)")
+            status, error = self.subtask_manager.nav.relocalize(self.start_pose)
+            if status != Status.EXECUTION_SUCCESS:
+                Logger.warn(self, f"Relocalize failed ({error}); continuing anyway")
 
         self.state = ExecutionStates.WAIT_START
         hri.reset_task_status()

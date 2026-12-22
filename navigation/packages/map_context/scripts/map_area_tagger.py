@@ -57,28 +57,30 @@ ROBOT_FOOTPRINT = [
 # Areas/locations follow the RoboCup arena map (Laundry, Bedroom, Living room,
 # Kitchen). safe_place + the abstract framing areas (start/exit/inspection) are
 # referee-defined nav poses, not furniture, so they stay alongside the rooms.
+# start_pose is where the robot restarts after a test reset (relocalize()) — one
+# per room plus entrance; a room with none falls back to safe_place.
 ROBOCUP_TASKS = {
     "General": {
         "start_location": ["safe_place"],
         "start_area": ["safe_place"],
         "inspection_point": ["safe_place"],
         "exit": ["safe_place"],
-        "entrance": ["safe_place"],
-        "laundry": ["safe_place", "table", "washing_machine", "shelf", "trashbin"],
-        "bedroom": ["safe_place", "bed", "bedside_table", "coat_rack"],
-        "living_room": ["safe_place", "tv_stand", "sofa", "coffee_table"],
-        "kitchen": ["safe_place", "cabinet", "refrigerator", "counter", "sink", "cooking_table", "dishwasher", "trashbin", "dinner_table"],
+        "entrance": ["safe_place", "start_pose"],
+        "laundry": ["safe_place", "start_pose", "table", "washing_machine", "shelf", "trashbin"],
+        "bedroom": ["safe_place", "start_pose", "bed", "bedside_table", "coat_rack"],
+        "living_room": ["safe_place", "start_pose", "tv_stand", "sofa", "coffee_table"],
+        "kitchen": ["safe_place", "start_pose", "cabinet", "refrigerator", "counter", "sink", "cooking_table", "dishwasher", "trashbin", "dinner_table"],
     },
     "1. Pick and Place": {
-        "kitchen": ["safe_place", "cabinet", "refrigerator", "counter", "sink", "cooking_table", "dishwasher", "trashbin", "dinner_table"]
+        "kitchen": ["safe_place", "start_pose", "cabinet", "refrigerator", "counter", "sink", "cooking_table", "dishwasher", "trashbin", "dinner_table"]
     },
     "2. Human Robot Interaction": {
-        "living_room": ["safe_place", "tv_stand", "sofa", "coffee_table"],
-        "entrance": ["safe_place"]
+        "living_room": ["safe_place", "start_pose", "tv_stand", "sofa", "coffee_table"],
+        "entrance": ["safe_place", "start_pose"]
     },
     "3.Doing Laundry": {
         "start_location": ["safe_place"],
-        "laundry": ["safe_place", "table", "washing_machine", "shelf", "trashbin"],
+        "laundry": ["safe_place", "start_pose", "table", "washing_machine", "shelf", "trashbin"],
     },
 }
 

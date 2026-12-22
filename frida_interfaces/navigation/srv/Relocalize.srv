@@ -1,0 +1,13 @@
+# Request
+# Re-localize from a tagged start pose after a restart (see nav_tasks.relocalize()).
+# sublocation "" uses the room's "start_pose" sublocation, falling back to
+# "safe_place" (with a warning) when the room has no start_pose tagged yet.
+
+string location
+string sublocation
+bool force          # publish even when the scan match score is low
+---
+#Response
+bool success
+string error
+float32 match_score   # fraction of scan rays near an occupied map cell, 0-1

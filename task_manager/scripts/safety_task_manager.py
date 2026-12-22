@@ -34,6 +34,8 @@ class SafetyTaskManager(Node):
         super().__init__("safety_task_node")
         Logger.info(self, "Initiating safety task manager")
         self.subtask_manager = SubtaskManager(self, task=Task.STORING_GROCERIES, mock_areas=[])
+        # Room this run starts in (e.g. "entrance"); "" = set the pose via nav_ui as before.
+        self.start_pose = self.declare_parameter("start_pose", "").value
         self.state = ExecutionStates.START
         # return self
 
@@ -64,6 +66,11 @@ class SafetyTaskManager(Node):
 
     def run(self):
         Logger.info(self, "starting safety")
+        if self.start_pose:
+            Logger.info(self, f"Relocalizing at {self.start_pose} (start_pose param)")
+            status, error = self.subtask_manager.nav.relocalize(self.start_pose)
+            if status != Status.EXECUTION_SUCCESS:
+                Logger.warn(self, f"Relocalize failed ({error}); continuing anyway")
         # Wait for the start button to be pressed
         self.state = ExecutionStates.WAIT_FOR_BUTTON
         self.subtask_manager.hri.reset_task_status()

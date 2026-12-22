@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import threading
 
+import numpy as np
 import rclpy
 from rclpy.node import Node
 from rclpy.duration import Duration
@@ -57,6 +58,8 @@ from frida_constants.navigation_constants import(
         NAV_FAIL_TIMEOUT,
         NAV_FAIL_CANCELLED,
         INITIAL_POSE_TOPIC,
+        RELOCALIZE_SERVICE,
+        RESET_DOCKED_SERVICE,
         RESUME_NAV_SERVICE,
         FOLLOW_MODE_SERVICE,
         FOLLOW_PERSON_NAV_SERVICE,
@@ -86,7 +89,9 @@ from frida_interfaces.srv import (
         GetRobotPose,
         ApproachPoint,
         GetAreaForPoint,
+        Relocalize,
         )
+from nav_main import scan_match
 from nav_main.goal_watchdog import TIMED_OUT, GoalWatchdog
 from nav_main.semantic.areas import area_for_point
 import tf2_ros
@@ -109,6 +114,20 @@ NAV_DIAGNOSE_TIMEOUT = 1.0
 LOCALIZATION_MAX_AGE = 2.0
 # Limit for the final in-place turn of approach_point.
 FACE_TARGET_MAX_TIME = 15.0
+# Sublocation name a relocalize() room stands at; "safe_place" (with a warning)
+# when a room has none tagged yet.
+START_POSE_SUBLOCATION = "start_pose"
+# A cached scan older than this is not matched against (robot may have moved).
+RELOCALIZE_SCAN_MAX_AGE = 1.0
+# How long to wait for map -> base_link to settle near the published pose, and
+# how close counts as "settled". slam_toolbox jumps straight to a new /initialpose
+# instead of converging gradually (see mapper_params_localization.yaml), so this
+# only has to cover one scan-match cycle, not a particle-filter-style drift.
+RELOCALIZE_CONVERGE_TIMEOUT = 3.0
+RELOCALIZE_CONVERGE_TOLERANCE = 0.3
+# Cap on scan points fed to scan_match's local search (every lidar beam is not
+# needed, and the search scores every point against every occupied cell).
+RELOCALIZE_MAX_SCAN_POINTS = 180
 APPROACH_DIRECT_ALIGN_RANGE = 2.0
 # Max time to wait for the arm pointer to home back to its normal pose before
 # returning from a nav goal. Bounded so a stuck/absent arm never blocks nav.
@@ -221,6 +240,9 @@ class Nav_Central(Node):
         self.clear_global_costmap_client = self.create_client(
             ClearEntireCostmap, '/global_costmap/clear_entirely_global_costmap',
             callback_group=self.rtab_service_group)
+        # Clears table_docker's docked flag after a restart, without retreating.
+        self.reset_docked_client = self.create_client(
+            Trigger, RESET_DOCKED_SERVICE, callback_group=self.rtab_service_group)
 
         self.lidar_msg = None
         self.check_door_srv = self.create_service(CheckDoor, CHECK_DOOR_SERVICE, self.check_door, callback_group=self.service_group)
@@ -236,6 +258,19 @@ class Nav_Central(Node):
         self._nav_cancel = threading.Event()
         self.cancel_nav_srv = self.create_service(
             Trigger, CANCEL_NAV_SERVICE, self._cancel_nav_callback,
+            callback_group=ReentrantCallbackGroup())
+
+        # Relocalize from a tagged start pose after a restart. Own callback group:
+        # must still answer while _wait_for_initial_pose() blocks setup (another
+        # group), and the goal services block service_group while driving.
+        self._latest_scan = None
+        self.create_subscription(
+            LaserScan, SCAN_TOPIC, lambda msg: setattr(self, "_latest_scan", msg),
+            qos_profile_sensor_data, callback_group=self.lidar_group)
+        self.initialpose_pub = self.create_publisher(
+            PoseWithCovarianceStamped, INITIAL_POSE_TOPIC, 10)
+        self.relocalize_srv = self.create_service(
+            Relocalize, RELOCALIZE_SERVICE, self._relocalize_callback,
             callback_group=ReentrantCallbackGroup())
 
         # Path query service — distance/time between two areas without navigating
@@ -668,6 +703,145 @@ class Nav_Central(Node):
         while not self._initial_pose_set:
             self.get_clock().sleep_for(Duration(seconds=0.5))
         self.nav_logger("info", "Setup -> Initial pose confirmed, continuing setup")
+
+    def _relocalize_callback(self, request, response):
+        """Service: re-localize from a tagged start pose after a restart.
+
+        Validates the current scan against the map before publishing /initialpose
+        (unless `force`), so a wrong room/location name is rejected instead of
+        snapping slam_toolbox to a pose that does not match what the robot sees.
+        Works during setup too, while _wait_for_initial_pose() is still blocking.
+        """
+        response.success = False
+        response.error = ""
+        response.match_score = 0.0
+
+        if self.areas_data is None:
+            response.error = "Areas not loaded"
+            self.nav_logger("error", f"Relocalize -> {response.error}")
+            return response
+
+        sublocation = request.sublocation or START_POSE_SUBLOCATION
+        coords = self._fetch_area_coords(request.location, sublocation)
+        if coords is None and sublocation == START_POSE_SUBLOCATION:
+            self.nav_logger(
+                "warn",
+                f"Relocalize -> {request.location}/{START_POSE_SUBLOCATION} not tagged yet, "
+                f"falling back to safe_place")
+            sublocation = "safe_place"
+            coords = self._fetch_area_coords(request.location, sublocation)
+        if coords is None:
+            response.error = f"no {sublocation} pose tagged for '{request.location}'"
+            self.nav_logger("error", f"Relocalize -> {response.error}")
+            return response
+
+        guess = self._pose_from_coords(coords)
+        gx, gy = guess.pose.position.x, guess.pose.position.y
+        q = guess.pose.orientation
+        gyaw = math.atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z))
+
+        bx, by, byaw, score = self._match_scan_to_pose(gx, gy, gyaw, request.force)
+        response.match_score = float(score)
+        if score < scan_match.MIN_MATCH_SCORE:
+            if not request.force:
+                response.error = (
+                    f"scan match score {score:.2f} < {scan_match.MIN_MATCH_SCORE:.2f} "
+                    f"for {request.location}/{sublocation}")
+                self.nav_logger("error", f"Relocalize -> {response.error}")
+                return response
+            self.nav_logger("warn", f"Relocalize -> forcing pose despite low score ({score:.2f})")
+
+        # Clean slate: nothing left driving/following/docked from before the restart.
+        self._nav_cancel.set()
+        if self._follow_active:
+            self._stop_follow_person()
+        self._clear_costmaps()
+        if self.reset_docked_client.service_is_ready():
+            self._call_service_with_timeout(
+                self.reset_docked_client, Trigger.Request(), TIMEOUT_RTAB_SERVICE,
+                "Relocalize reset_docked")
+
+        self._publish_initialpose(bx, by, byaw)
+        if not self._wait_for_localization(bx, by):
+            response.error = "map -> base_link did not settle near the published pose"
+            self.nav_logger("error", f"Relocalize -> {response.error}")
+            return response
+
+        response.success = True
+        self.nav_logger(
+            "info",
+            f"Relocalize -> {request.location}/{sublocation} at ({bx:.2f}, {by:.2f}) "
+            f"score={score:.2f}")
+        return response
+
+    def _match_scan_to_pose(self, gx, gy, gyaw, force):
+        """Best (x, y, yaw, score) near the guess, or the guess itself (score 0.0)
+        when there is no map/scan to match against yet."""
+        grid = self._static_grid
+        scan = self._latest_scan
+        if grid is None or scan is None:
+            self.nav_logger("warn", "Relocalize -> no map or scan yet, cannot score the pose")
+            return gx, gy, gyaw, 0.0
+        age = self._now_s() - (scan.header.stamp.sec + scan.header.stamp.nanosec * 1e-9)
+        if age > RELOCALIZE_SCAN_MAX_AGE:
+            self.nav_logger("warn", f"Relocalize -> scan is {age:.1f} s old, cannot score the pose")
+            return gx, gy, gyaw, 0.0
+        points = self._scan_points_base_link(scan)
+        occupancy_grid = scan_match.Grid.from_occupancy_grid(grid)
+        return scan_match.best_pose(occupancy_grid, gx, gy, gyaw, points)
+
+    def _scan_points_base_link(self, scan_msg):
+        """LaserScan ranges -> (x, y) tuples in base_link, through the real TF
+        (the scan frame is offset/rotated from base_link, never assume identity)."""
+        try:
+            tf = self.tf_buffer.lookup_transform(
+                "base_link", scan_msg.header.frame_id, rclpy.time.Time(),
+                timeout=Duration(seconds=0.5))
+        except Exception as e:
+            self.nav_logger("warn", f"Relocalize -> TF {scan_msg.header.frame_id}->base_link failed: {e}")
+            return []
+
+        ranges = np.asarray(scan_msg.ranges, dtype=float)
+        angles = scan_msg.angle_min + np.arange(len(ranges)) * scan_msg.angle_increment
+        valid = np.isfinite(ranges) & (ranges >= scan_msg.range_min) & (ranges <= scan_msg.range_max)
+        xs, ys = ranges[valid] * np.cos(angles[valid]), ranges[valid] * np.sin(angles[valid])
+
+        t = tf.transform.translation
+        q = tf.transform.rotation
+        yaw = math.atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z))
+        cos_y, sin_y = math.cos(yaw), math.sin(yaw)
+        bx = t.x + xs * cos_y - ys * sin_y
+        by = t.y + xs * sin_y + ys * cos_y
+
+        stride = max(1, len(bx) // RELOCALIZE_MAX_SCAN_POINTS)
+        return list(zip(bx[::stride].tolist(), by[::stride].tolist()))
+
+    def _publish_initialpose(self, x, y, yaw):
+        msg = PoseWithCovarianceStamped()
+        msg.header.frame_id = "map"
+        msg.header.stamp = self.get_clock().now().to_msg()
+        msg.pose.pose.position.x = x
+        msg.pose.pose.position.y = y
+        msg.pose.pose.orientation.z = math.sin(yaw / 2.0)
+        msg.pose.pose.orientation.w = math.cos(yaw / 2.0)
+        # Same diagonal nav2's AMCL/rviz default uses: confident but not singular.
+        msg.pose.covariance[0] = msg.pose.covariance[7] = 0.25
+        msg.pose.covariance[35] = 0.068
+        self.initialpose_pub.publish(msg)
+
+    def _wait_for_localization(self, x, y, timeout=RELOCALIZE_CONVERGE_TIMEOUT,
+                               tolerance=RELOCALIZE_CONVERGE_TOLERANCE):
+        """Poll map -> base_link until it settles within `tolerance` m of (x, y)."""
+        end = self._now_s() + timeout
+        while self._now_s() < end:
+            tf = self._robot_tf(0.2)
+            if tf is not None:
+                dx = tf.transform.translation.x - x
+                dy = tf.transform.translation.y - y
+                if math.hypot(dx, dy) <= tolerance:
+                    return True
+            self.get_clock().sleep_for(Duration(seconds=0.1))
+        return False
 
     def lidar_callback(self, msg):
         self.lidar_msg = msg

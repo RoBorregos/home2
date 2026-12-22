@@ -252,6 +252,7 @@ ros2 service call /navigation/undock_from_surface std_srvs/srv/Trigger {}
 | `/navigation/resume_nav` | `Empty` | Resume paused Nav2 |
 | `/navigation/get_area_for_point` | `GetAreaForPoint` | Which room and furniture a map point belongs to |
 | `/navigation/plan_patrol` | `PlanPatrol` | Ordered route over the tagged furniture poses (no motion) |
+| `/navigation/relocalize` | `Relocalize` | Re-localize from a tagged `start_pose` after a restart (see below) |
 
 ### Example service calls
 
@@ -363,6 +364,35 @@ ros2 run task_manager test_navigation_manager.py --ros-args -p sim:=true
 | `mocked` | `false` | Use the subtask manager mocks, skips the basics |
 | `clear_logs` | `true` | Hide the ROS logs while each test runs |
 | `cmd_vel_topic` / `stamped_cmd_vel` | `/cmd_vel` / `true` | Where the base listens and whether it expects `TwistStamped` |
+
+## Relocalize after a restart
+
+`/navigation/relocalize` (`Relocalize.srv`: `location`, `sublocation`, `force` ->
+`success`, `error`, `match_score`) sets the initial pose from a tagged
+`start_pose` sublocation instead of a human dropping a 2D Pose Estimate in
+`nav_ui`. Each room (and `entrance`) is expected to have a `start_pose`
+sublocation — tag it like any other location with `map_area_tagger.py`. A room
+with none tagged yet falls back to `safe_place` (with a warning); `sublocation`
+left empty means "this room's `start_pose`".
+
+Before publishing the pose, it scores the current scan against the static map
+(`nav_main/scan_match.py`, ROS-free and unit-tested) within a small search
+around the tagged pose (nobody places the robot exactly on it): `±0.5 m`,
+`±20°`. Below `scan_match.MIN_MATCH_SCORE` the pose is rejected (wrong room/
+location name) unless `force` is set, which publishes anyway with a warning.
+Both the match thresholds and the search window are named constants in
+`scan_match.py`, provisional until tried against the real lidar/map.
+
+It also works while `nav_central` is still waiting on `_wait_for_initial_pose()`
+during setup (its own callback group), clears the active goal/follow/costmaps,
+and clears `table_docker`'s `docked` flag without retreating
+(`/navigation/reset_docked` — unlike `/navigation/undock_from_surface`, which
+backs the base off).
+
+Task managers call this through `nav_tasks.relocalize(location, sublocation="",
+force=False)`, which they trigger from a `start_pose` ROS parameter (the
+location name; empty = do nothing, same as today) — see `safety_task_manager.py`
+and `finals_task_manager.py`.
 
 ## Nav_ui — live monitor & control panel
 

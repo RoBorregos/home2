@@ -69,8 +69,8 @@ NAME_TYPE_RULES: tuple[tuple[str, str], ...] = (
     ("items", "surface"),
 )
 
-# Not sublocations: the room outline and nav's standoff pose
-NON_SUBLOCATION_KEYS = frozenset({"polygon", "safe_place"})
+# Not sublocations: the room outline, nav's standoff pose and the relocalize pose
+NON_SUBLOCATION_KEYS = frozenset({"polygon", "safe_place", "start_pose"})
 
 
 def classify(name: str) -> str:
