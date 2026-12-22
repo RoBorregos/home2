@@ -9,6 +9,15 @@ ENV_TYPE="${*: -1}"
 
 parse_common_flags "" "${ARGS[@]}"
 
+BAG=""
+BAG_DEPTH=""
+for arg in "${ARGS[@]}"; do
+  case $arg in
+    "--bag")       BAG="true" ;;
+    "--bag-depth") BAG="true"; BAG_DEPTH="--depth" ;;
+  esac
+done
+
 #_________________________SETUP_________________________
 
 setup_common_env "integration" ""
@@ -86,6 +95,13 @@ case $TASK in
         RUN="bash"
         ;;
 esac
+
+# exec: the recorder must get Docker's stop signal itself to close the bag
+if [ -n "$BAG" ] && [ "$RUN" != "bash" ]; then
+    GIT_COMMIT=$(git describe --always --dirty --exclude '*' 2>/dev/null || echo unknown)
+    GIT_BRANCH=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo unknown)
+    RUN="exec python3 /workspace/src/task_manager/scripts/util_nodes/record_run.py --task ${TASK#--} $BAG_DEPTH --commit $GIT_COMMIT --branch $GIT_BRANCH -- $RUN"
+fi
 
 # Propagate TEST_NLP / NLP_* into the container for --test-hri benchmark mode.
 NLP_EXPORTS=""
