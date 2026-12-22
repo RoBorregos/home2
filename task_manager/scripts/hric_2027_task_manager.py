@@ -60,7 +60,7 @@ class HRICState:
     room_deadline: float = 0.0
     requester: str = ""
     speaker: str = ""
-    turns: list = field(default_factory=list)  # {"who", "text"} of the current room
+    turns: list = field(default_factory=list)  # {"who", "text"} of the room, "clip_id" if heard
     heard: str = ""
     reply: str = ""
     intent: str = ""
@@ -269,7 +269,8 @@ class HRIC:
         if s.heard:
             s.silences = 0
             s.speaker = self.current_speaker()
-            s.turns.append({"who": s.speaker, "text": s.heard})
+            clip = getattr(self.sm.hri, "last_clip_id", "")  # audio in logs/hri_dataset
+            s.turns.append({"who": s.speaker, "text": s.heard, "clip_id": clip})
         return OK
 
     def current_speaker(self) -> str:

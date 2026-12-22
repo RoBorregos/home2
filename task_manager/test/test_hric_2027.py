@@ -63,6 +63,7 @@ class World:
         self.sm.hri.say.side_effect = self.say
         self.sm.hri.say_interruptible.side_effect = self.say_interruptible
         self.sm.hri.keywords_heard = set()
+        self.sm.hri.last_clip_id = "clip1"
         self.sm.hri.hear.side_effect = self.hear
         self.sm.hri.answer_with_context.side_effect = self.answer
         rules = json.loads((ROOT / "config/tasks/hric_2027.json").read_text())
@@ -110,6 +111,7 @@ def test_answers_checks_and_closes(tm, tmp_path):
     assert "Is there anything else I can help you with?" in w.said
     assert w.said[-1].startswith("Happy to help")
     assert w.hric.state.rooms[0].status == "done"
+    assert [t.get("clip_id") for t in w.hric.state.turns[:2]] == ["clip1", None]
     assert "side table in the living room is next to the sofa" in w.prompts[0][1]
     assert "living room is about 5 meters away" in w.prompts[0][0]
 
