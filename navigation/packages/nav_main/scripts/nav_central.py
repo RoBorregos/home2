@@ -740,7 +740,7 @@ class Nav_Central(Node):
         q = guess.pose.orientation
         gyaw = math.atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z))
 
-        bx, by, byaw, score = self._match_scan_to_pose(gx, gy, gyaw, request.force)
+        bx, by, byaw, score = self._match_scan_to_pose(gx, gy, gyaw)
         response.match_score = float(score)
         if score < scan_match.MIN_MATCH_SCORE:
             if not request.force:
@@ -774,7 +774,7 @@ class Nav_Central(Node):
             f"score={score:.2f}")
         return response
 
-    def _match_scan_to_pose(self, gx, gy, gyaw, force):
+    def _match_scan_to_pose(self, gx, gy, gyaw):
         """Best (x, y, yaw, score) near the guess, or the guess itself (score 0.0)
         when there is no map/scan to match against yet."""
         grid = self._static_grid
