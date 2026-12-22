@@ -1,5 +1,9 @@
 var NAVTREEINDEX35 =
 {
+"doing__laundry__task__manager_8py.html#a2bae9a5395b03b1a3230f16c3c809bf5":[43,0,6,1,3,5],
+"doing__laundry__task__manager_8py.html#a7bb2438ef00c6e505f5b11c8355e1aa9":[43,0,6,1,3,2],
+"doing__laundry__task__manager_8py.html#a8ab163e0bce0780df198e565ec65146d":[43,0,6,1,3,3],
+"doing__laundry__task__manager_8py.html#ab1be158dc654ec760840aee94103fbb8":[43,0,6,1,3,4],
 "down__sample__pc_8cpp.html":[43,0,3,1,4,4,1],
 "down__sample__pc_8cpp.html#ab2a47326e0e97826112f1ec1d3896594":[43,0,3,1,4,4,1,2],
 "down__sample__pc_8cpp.html#adb27e16249dfa327ea178fe5a5462a66":[43,0,3,1,4,4,1,3],
@@ -245,9 +249,5 @@ var NAVTREEINDEX35 =
 "follow__planner_8py.html#a5e4d14cde5c8e56bc0e4a3a0f7c298eb":[43,0,4,0,2,1,3,10],
 "follow__planner_8py.html#a6432d7c38b34a3e93f5b48c11222f4ac":[43,0,4,0,2,1,3,3],
 "follow__planner_8py.html#a65aef110c34765a50c0164bd7a03f342":[43,0,4,0,2,1,3,8],
-"follow__planner_8py.html#aafd1a58fa7f521a52194ca01c57ec06b":[43,0,4,0,2,1,3,1],
-"follow__planner_8py.html#ab3754eed45f213ab32ec9e5cd66a6a2a":[43,0,4,0,2,1,3,12],
-"follow__planner_8py.html#ac7b86fe27a70f8e4dbc2b596fef06062":[43,0,4,0,2,1,3,7],
-"follow__planner_8py.html#ad9e7dd5d431aa10ad022dfdfbcc2e556":[43,0,4,0,2,1,3,13],
-"follow__planner_8py.html#add93fa52cad166b26b8b2eebf1c7ab44":[43,0,4,0,2,1,3,0]
+"follow__planner_8py.html#aafd1a58fa7f521a52194ca01c57ec06b":[43,0,4,0,2,1,3,1]
 };

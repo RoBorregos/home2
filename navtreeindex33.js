@@ -1,5 +1,9 @@
 var NAVTREEINDEX33 =
 {
+"classvamp__server_1_1VampServer.html#a90a2622cfc33161254bfbd0133995939":[41,0,180,0,21],
+"classvamp__server_1_1VampServer.html#a90a2622cfc33161254bfbd0133995939":[42,0,107,0,21],
+"classvamp__server_1_1VampServer.html#a948841ce36a5d89ed66a8ae4d9edc210":[42,0,107,0,18],
+"classvamp__server_1_1VampServer.html#a948841ce36a5d89ed66a8ae4d9edc210":[41,0,180,0,18],
 "classvamp__server_1_1VampServer.html#a9bc3515e657c9b195a3902dfb7560d90":[41,0,180,0,22],
 "classvamp__server_1_1VampServer.html#a9bc3515e657c9b195a3902dfb7560d90":[42,0,107,0,22],
 "classvamp__server_1_1VampServer.html#a9e1e8b5cf42ee16e9082b20dadec4ca0":[41,0,180,0,7],
@@ -245,9 +249,5 @@ var NAVTREEINDEX33 =
 "collision_2math_8hh.html#ae7e386322e5528d3bebc447b84c2376f":[43,0,3,1,7,2,0,0,1,5,5],
 "collision_2math_8hh.html#afc39af0a1c3b44c15d294299479c17b5":[43,0,3,1,7,2,0,0,1,5,4],
 "collision_2math_8hh_source.html":[43,0,3,1,7,2,0,0,1,5],
-"colored__logger_8py.html":[43,0,6,2,2,2],
-"colored__logger_8py.html#a2e9693062dcffe46a119336e7741f3fc":[43,0,6,2,2,2,4],
-"colored__logger_8py.html#a416192077f1be5e35474b8dbe599de8f":[43,0,6,2,2,2,3],
-"colored__logger_8py.html#acf7155779537a3153bce705c38d79b02":[43,0,6,2,2,2,2],
-"colored__logger_8py.html#af39bc6f616ad2b1e6beb51d91fd5539b":[43,0,6,2,2,2,1]
+"colored__logger_8py.html":[43,0,6,2,2,2]
 };

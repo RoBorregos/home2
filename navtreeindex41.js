@@ -1,5 +1,9 @@
 var NAVTREEINDEX41 =
 {
+"merger_8py.html#a6497520c446eb0f1256f1a6077b01fa7":[43,0,6,2,0,3,6],
+"merger_8py.html#a6c82ef3cbcbb140092965676f4a24ed4":[43,0,6,2,0,3,7],
+"merger_8py.html#a80b7c89c3b1f6cea2b445f77493481b4":[43,0,6,2,0,3,20],
+"merger_8py.html#a821369fdc9d8991017c2ed4b24b73af3":[43,0,6,2,0,3,14],
 "merger_8py.html#a9004f130d8c8dedd7ad74ed3684f2231":[43,0,6,2,0,3,16],
 "merger_8py.html#aafec8badcd26c6126412a456f872406c":[43,0,6,2,0,3,9],
 "merger_8py.html#ab98959c3199ace33d5a190dda69bc34e":[43,0,6,2,0,3,5],
@@ -245,9 +249,5 @@ var NAVTREEINDEX41 =
 "namespacedemo__becas.html#ace0e951cda34e5df0d988ac6e774c7a2":[41,0,17,2],
 "namespacedemo__ds4.html":[41,0,18],
 "namespacedemo__ds4.html#a3b92a5a114f0a71450f4b47c440d3352":[41,0,18,0],
-"namespacedemo__face.html":[41,0,19],
-"namespacedemo__face.html#ae3adde7c73c08762a4607a57106cd131":[41,0,19,0],
-"namespacedemo__manager.html":[41,0,20],
-"namespacedemo__manager.html#a2beab80f142431eb61e00531f3e19774":[41,0,20,3],
-"namespacedemo__manager.html#a44da8b44a149c1ac1cf0220e7c0fc227":[41,0,20,4]
+"namespacedemo__face.html":[41,0,19]
 };

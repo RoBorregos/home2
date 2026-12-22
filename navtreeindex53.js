@@ -1,5 +1,12 @@
 var NAVTREEINDEX53 =
 {
+"person__goal__smoother_8py.html#a71fa39f13e98861dc6f335a050b0a7d1":[43,0,4,0,2,2,5,3],
+"person__goal__smoother_8py.html#abbc3a8a31ea54de193e27155836aa066":[43,0,4,0,2,2,5,4],
+"person__goal__smoother_8py.html#abcb2932c0c35c453a04999d05e29394f":[43,0,4,0,2,2,5,7],
+"person__goal__smoother_8py.html#ac0c4ad80a4d192ac860131b051633a38":[43,0,4,0,2,2,5,1],
+"phs_8hh.html":[43,0,3,1,7,2,0,0,2,5],
+"phs_8hh.html#a05c8a128f7da7be8c754143c68b4499c":[43,0,3,1,7,2,0,0,2,5,2],
+"phs_8hh_source.html":[43,0,3,1,7,2,0,0,2,5],
 "pick_8py.html":[43,0,3,1,5,1,0,4],
 "pick_8py.html#a07f5a5b89c83a979953b9190634a822a":[43,0,3,1,5,1,0,4,19],
 "pick_8py.html#a10b0ae8368c6cec6fb64ad95cb7bbdb4":[43,0,3,1,5,1,0,4,34],
@@ -48,7 +55,10 @@ var NAVTREEINDEX53 =
 "pick__benchmark_8py.html#ade91eafc5c833b1ca226dbb5ea97352d":[43,0,3,1,5,1,10,1],
 "pick__benchmark_8py.html#afd2bacd005192229d269016c7de8b723":[43,0,3,1,5,1,10,5],
 "pickandplace__task__manager_8py.html":[43,0,6,1,7],
-"pickandplace__task__manager_8py.html#a02d58ce4aeb5cf461bbb13be1c544128":[43,0,6,1,7,6],
+"pickandplace__task__manager_8py.html#a02d58ce4aeb5cf461bbb13be1c544128":[43,0,6,1,7,8],
+"pickandplace__task__manager_8py.html#a046a9997f386f24cb652a11bc4e9ef60":[43,0,6,1,7,9],
+"pickandplace__task__manager_8py.html#a38cc4dd4604d908513590a80ae9654d3":[43,0,6,1,7,7],
+"pickandplace__task__manager_8py.html#a6f79035494fb43b4e5066534fc78d27e":[43,0,6,1,7,6],
 "pickandplace__task__manager_8py.html#a726ecc0a8d993c4881bcc4287b54bbdd":[43,0,6,1,7,5],
 "pickandplace__task__manager_8py.html#ac0718d61fc09716a0a4ebae2f4bc3a8a":[43,0,6,1,7,4],
 "place_8py.html":[43,0,3,1,5,1,0,5],
@@ -239,15 +249,5 @@ var NAVTREEINDEX53 =
 "proposers_8py.html#a96a5ff183fa0b0f84290aa1fd2df20ea":[43,0,7,0,0,0,5,5],
 "proposers_8py.html#abeb13a4fa372802d97f758b8d406e6c6":[43,0,7,0,0,0,5,0],
 "proposers_8py.html#ac61cdd30df87b0ed37d473b542d7b943":[43,0,7,0,0,0,5,3],
-"proposers_8py.html#ad02f6e3a19cd931dd8c76cceb7ea5430":[43,0,7,0,0,0,5,7],
-"publish__handle_8cpp.html":[43,0,3,1,4,4,3],
-"publish__handle_8cpp.html#a0ddf1224851353fc92bfbff6f499fa97":[43,0,3,1,4,4,3,2],
-"publish__handle_8cpp.html#a403677990f5903485dfa1d2871dd6bc9":[43,0,3,1,4,4,3,3],
-"publish__pcl_8cpp.html":[43,0,3,1,4,4,4],
-"publish__pcl_8cpp.html#adb27e16249dfa327ea178fe5a5462a66":[43,0,3,1,4,4,4,1],
-"pybullet__interface_8py.html":[43,0,3,1,7,2,1,5],
-"pybullet__interface_8py.html#a60d469e2e68d7c12e6cbced59c189869":[43,0,3,1,7,2,1,5,2],
-"pybullet__interface_8py.html#a8c05920848d3cd0ce9ab8c58645cbe38":[43,0,3,1,7,2,1,5,1],
-"pybullet__interface_8py.html#abe128109c20970a4a78c05ae35549857":[43,0,3,1,7,2,1,5,3],
-"random__dance_8py.html":[43,0,3,1,7,1,4]
+"proposers_8py.html#ad02f6e3a19cd931dd8c76cceb7ea5430":[43,0,7,0,0,0,5,7]
 };

@@ -1,5 +1,9 @@
 var NAVTREEINDEX47 =
 {
+"namespacepick__and__place_1_1pick__benchmark.html#ade91eafc5c833b1ca226dbb5ea97352d":[41,0,112,6,1],
+"namespacepick__and__place_1_1pick__benchmark.html#afd2bacd005192229d269016c7de8b723":[41,0,112,6,5],
+"namespacepick__and__place_1_1pipelines.html":[41,0,112,7],
+"namespacepick__and__place_1_1pipelines_1_1classification.html":[41,0,112,7,0],
 "namespacepick__and__place_1_1pipelines_1_1classification.html#a04e9773210acbea052d57e8582bf8fee":[41,0,112,7,0,2],
 "namespacepick__and__place_1_1pipelines_1_1classification.html#a0b4826e5057f406c0e1e2f1e10208c41":[41,0,112,7,0,1],
 "namespacepick__and__place_1_1pipelines_1_1classification.html#a124f75a66977df309f3747a91339426c":[41,0,112,7,0,4],
@@ -202,7 +206,10 @@ var NAVTREEINDEX47 =
 "namespacepick__and__place_1_1scene__overlay.html#a9a69547c635ac2c023dc1977bf4bd33f":[41,0,112,9,2],
 "namespacepick__and__place_1_1scene__overlay.html#adb89b27b944e9330fd6e6097467c2349":[41,0,112,9,3],
 "namespacepickandplace__task__manager.html":[41,0,113],
-"namespacepickandplace__task__manager.html#a02d58ce4aeb5cf461bbb13be1c544128":[41,0,113,6],
+"namespacepickandplace__task__manager.html#a02d58ce4aeb5cf461bbb13be1c544128":[41,0,113,8],
+"namespacepickandplace__task__manager.html#a046a9997f386f24cb652a11bc4e9ef60":[41,0,113,9],
+"namespacepickandplace__task__manager.html#a38cc4dd4604d908513590a80ae9654d3":[41,0,113,7],
+"namespacepickandplace__task__manager.html#a6f79035494fb43b4e5066534fc78d27e":[41,0,113,6],
 "namespacepickandplace__task__manager.html#a726ecc0a8d993c4881bcc4287b54bbdd":[41,0,113,5],
 "namespacepickandplace__task__manager.html#ac0718d61fc09716a0a4ebae2f4bc3a8a":[41,0,113,4],
 "namespacepoint__transformer.html":[41,0,115],
@@ -242,12 +249,5 @@ var NAVTREEINDEX47 =
 "namespaceproblem__tar__to__pkl__json.html":[41,0,119],
 "namespaceproblem__tar__to__pkl__json.html#a3d70fa31c6683e097063555e4155b5e3":[41,0,119,0],
 "namespaceproblem__tar__to__pkl__json.html#a7cddefbdf5535f2f7675d242bbf3afdc":[41,0,119,5],
-"namespaceproblem__tar__to__pkl__json.html#a9754781bb2889a4657b97962fa0fc175":[41,0,119,1],
-"namespaceproblem__tar__to__pkl__json.html#ab1d9fd37727ec32935f28b4397f2e731":[41,0,119,2],
-"namespaceproblem__tar__to__pkl__json.html#ad316be76687b4bbfb11d59e893cfedf0":[41,0,119,3],
-"namespaceproblem__tar__to__pkl__json.html#af7ad160e11b2b69c3f904adeb6a852b3":[41,0,119,4],
-"namespacerandom__dance.html":[41,0,120],
-"namespacerandom__dance.html#a8bbebe78043a08027ef40579653add21":[41,0,120,1],
-"namespacerandom__dance.html#ac1529052cb9529d85902c8182845cddb":[41,0,120,0],
-"namespacereceptionist.html":[41,0,121]
+"namespaceproblem__tar__to__pkl__json.html#a9754781bb2889a4657b97962fa0fc175":[41,0,119,1]
 };

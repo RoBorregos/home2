@@ -120,6 +120,12 @@ Functions</h2></td></tr>
 Variables</h2></td></tr>
 <tr class="memitem:a02d58ce4aeb5cf461bbb13be1c544128"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classtask__manager_1_1utils_1_1status_1_1Status.html">Status</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacepickandplace__task__manager.html#a02d58ce4aeb5cf461bbb13be1c544128">OK</a> = <a class="el" href="classtask__manager_1_1utils_1_1status_1_1Status.html#aff91a499e14ce9e3467b266845da744f">Status.EXECUTION_SUCCESS</a></td></tr>
 <tr class="separator:a02d58ce4aeb5cf461bbb13be1c544128"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a046a9997f386f24cb652a11bc4e9ef60"><td class="memItemLeft" align="right" valign="top">str&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacepickandplace__task__manager.html#a046a9997f386f24cb652a11bc4e9ef60">PPC_STEP_TOPIC</a> = &quot;/pickandplace/display/task_step&quot;</td></tr>
+<tr class="separator:a046a9997f386f24cb652a11bc4e9ef60"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a6f79035494fb43b4e5066534fc78d27e"><td class="memItemLeft" align="right" valign="top">dict&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacepickandplace__task__manager.html#a6f79035494fb43b4e5066534fc78d27e">DISPLAY_ALIASES</a> = {&quot;wait_start&quot;: &quot;wait_for_button&quot;, &quot;navigate_to_table&quot;: &quot;cleanup_loop&quot;}</td></tr>
+<tr class="separator:a6f79035494fb43b4e5066534fc78d27e"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a38cc4dd4604d908513590a80ae9654d3"><td class="memItemLeft" align="right" valign="top">dict&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacepickandplace__task__manager.html#a38cc4dd4604d908513590a80ae9654d3">DISPLAY_STEPS</a></td></tr>
+<tr class="separator:a38cc4dd4604d908513590a80ae9654d3"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table>
 <a name="details" id="details"></a><h2 class="groupheader">Detailed Description</h2>
 <div class="textblock"><pre class="fragment">Pick and Place Challenge as a behaviour tree driven by task_manager/config/tasks/ppc.json.
@@ -163,6 +169,49 @@ Debug: -p start_at:=cleanup|breakfast -p state_file:=&lt;snapshot.json&gt;
 </div>
 </div>
 <h2 class="groupheader">Variable Documentation</h2>
+<a id="a6f79035494fb43b4e5066534fc78d27e" name="a6f79035494fb43b4e5066534fc78d27e"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a6f79035494fb43b4e5066534fc78d27e">&#9670;&#160;</a></span>DISPLAY_ALIASES</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">dict pickandplace_task_manager.DISPLAY_ALIASES = {&quot;wait_start&quot;: &quot;wait_for_button&quot;, &quot;navigate_to_table&quot;: &quot;cleanup_loop&quot;}</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a38cc4dd4604d908513590a80ae9654d3" name="a38cc4dd4604d908513590a80ae9654d3"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a38cc4dd4604d908513590a80ae9654d3">&#9670;&#160;</a></span>DISPLAY_STEPS</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">dict pickandplace_task_manager.DISPLAY_STEPS</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<b>Initial value:</b><div class="fragment"><div class="line"><span class="lineno">    1</span>=  {</div>
+<div class="line"><span class="lineno">    2</span>    <span class="stringliteral">&quot;wait_for_button&quot;</span>,</div>
+<div class="line"><span class="lineno">    3</span>    <span class="stringliteral">&quot;start&quot;</span>,</div>
+<div class="line"><span class="lineno">    4</span>    <span class="stringliteral">&quot;perceive_table&quot;</span>,</div>
+<div class="line"><span class="lineno">    5</span>    <span class="stringliteral">&quot;cleanup_loop&quot;</span>,</div>
+<div class="line"><span class="lineno">    6</span>    <span class="stringliteral">&quot;pick_object&quot;</span>,</div>
+<div class="line"><span class="lineno">    7</span>    <span class="stringliteral">&quot;navigate_to_placement&quot;</span>,</div>
+<div class="line"><span class="lineno">    8</span>    <span class="stringliteral">&quot;place_object&quot;</span>,</div>
+<div class="line"><span class="lineno">    9</span>    <span class="stringliteral">&quot;navigate_to_item_source&quot;</span>,</div>
+<div class="line"><span class="lineno">   10</span>    <span class="stringliteral">&quot;pick_breakfast_item&quot;</span>,</div>
+<div class="line"><span class="lineno">   11</span>    <span class="stringliteral">&quot;navigate_to_dining&quot;</span>,</div>
+<div class="line"><span class="lineno">   12</span>    <span class="stringliteral">&quot;pour_into_bowl&quot;</span>,</div>
+<div class="line"><span class="lineno">   13</span>    <span class="stringliteral">&quot;place_breakfast_item&quot;</span>,</div>
+<div class="line"><span class="lineno">   14</span>    <span class="stringliteral">&quot;end&quot;</span>,</div>
+<div class="line"><span class="lineno">   15</span>}</div>
+</div><!-- fragment -->
+</div>
+</div>
 <a id="a02d58ce4aeb5cf461bbb13be1c544128" name="a02d58ce4aeb5cf461bbb13be1c544128"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a02d58ce4aeb5cf461bbb13be1c544128">&#9670;&#160;</a></span>OK</h2>
 
@@ -171,6 +220,20 @@ Debug: -p start_at:=cleanup|breakfast -p state_file:=&lt;snapshot.json&gt;
       <table class="memname">
         <tr>
           <td class="memname"><a class="el" href="classtask__manager_1_1utils_1_1status_1_1Status.html">Status</a> pickandplace_task_manager.OK = <a class="el" href="classtask__manager_1_1utils_1_1status_1_1Status.html#aff91a499e14ce9e3467b266845da744f">Status.EXECUTION_SUCCESS</a></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a046a9997f386f24cb652a11bc4e9ef60" name="a046a9997f386f24cb652a11bc4e9ef60"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a046a9997f386f24cb652a11bc4e9ef60">&#9670;&#160;</a></span>PPC_STEP_TOPIC</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">str pickandplace_task_manager.PPC_STEP_TOPIC = &quot;/pickandplace/display/task_step&quot;</td>
         </tr>
       </table>
 </div><div class="memdoc">
