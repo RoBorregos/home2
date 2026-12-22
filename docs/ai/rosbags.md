@@ -16,6 +16,9 @@ Each run is saved on the main Orin in `logs/bags/<task>_<date>_<time>/`:
 | `run.json` | Task, commit, branch, start, end, exit code, why recording stopped |
 | `recorder.log` | Output of `ros2 bag record` |
 
+The bag closes when the task ends or with `./run.sh --stop`. Closing the `screen` session does not stop
+the task, so it keeps recording.
+
 The topics are in `task_manager/config/bag_topics.yaml`. Topics that nobody publishes are skipped.
 Raw images, point clouds and audio are not recorded.
 
