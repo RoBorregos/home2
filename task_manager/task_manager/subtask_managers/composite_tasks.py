@@ -277,11 +277,14 @@ class CompositeTasks:
         if not self.vision.mock_data:
             _, dets = self.vision.detect_objects(timeout=2.0)
             frame = self.snapshot_frame()
-            depths = []
+            depths, other_depths = [], []
             for d in dets or []:
                 point = self.detection_point(d)
+                if point is None:
+                    continue
                 # Boxes on other boards would point at the wrong level
-                if point is None or abs(point[2] - height) > SHELF_LEVEL_TOL_M:
+                if abs(point[2] - height) > SHELF_LEVEL_TOL_M:
+                    other_depths.append(point[0])
                     continue
                 depths.append(point[0])
                 if (
@@ -290,8 +293,9 @@ class CompositeTasks:
                 ):
                     boxes.append((d.x1, d.y1, d.x2, d.y2, spoken(d.classname)))
             if frame is not None:
-                # Objects already on the board tell how far its front is
-                depth = sorted(depths)[len(depths) // 2] if depths else SHELF_DEPTH_M
+                # Objects on the cabinet tell how far it is; this board's first
+                near = depths or other_depths
+                depth = sorted(near)[len(near) // 2] if near else SHELF_DEPTH_M
                 ceiling = min(top, height + SPOT_HEIGHT_M) if top else height + SPOT_HEIGHT_M
                 area = self.shelf_spot(height, ceiling, depth)
                 if area is not None:
