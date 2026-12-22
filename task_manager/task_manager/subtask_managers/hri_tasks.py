@@ -36,6 +36,7 @@ from frida_constants.hri_constants import (
     SKIP_CONFIRMATION_SIMILARITY_THRESHOLD,
     SPEAK_SERVICE,
     START_BUTTON_CLIENT,
+    STOP_SPEAKING_SERVICE,
     STT_ACTION_SERVER_NAME,
     TASK_STATUS_TOPIC,
     TASK_STEP_TOPIC,
@@ -66,6 +67,7 @@ from rclpy.action import ActionClient
 from rclpy.node import Node
 from rclpy.task import Future
 from std_msgs.msg import Bool, Empty, String
+from std_srvs.srv import Trigger
 
 from task_manager.subtask_managers.hri_dataclasses import (
     AudioStates,
@@ -112,6 +114,10 @@ InterpreterAvailableCommands = Union[
     PlaceObject,
     SayWithContext,
 ]
+
+
+def split_sentences(text: str) -> List[str]:
+    return [s for s in re.split(r"(?<=[.!?])\s+", text.strip()) if s]
 
 
 def confirm_query(interpreted_text, target_info):
@@ -207,9 +213,14 @@ class HRITasks:
         self.door_event_detected = False
         self.last_door_event = ""
         self.keyword = ""
+        # Every keyword since the caller last cleared it; self.keyword only keeps the latest
+        self.keywords_heard = set()
+        # Keywords that cut the current speech, set by say_interruptible
+        self._stop_keywords = ()
         # TimeBudget set by the task manager; None = no deadline, nothing is ever skipped
         self.budget = None
         self.speak_service = self.node.create_client(Speak, SPEAK_SERVICE)
+        self.stop_speaking_service = self.node.create_client(Trigger, STOP_SPEAKING_SERVICE)
         self.extract_data_service = self.node.create_client(ExtractInfo, EXTRACT_DATA_SERVICE)
         self.task = task
         self.initial_prompt = ""
@@ -368,6 +379,27 @@ class HRITasks:
         Logger.info(self.node, "Saying service finished executing")
         return Status.EXECUTION_SUCCESS
 
+    @mockable(return_value=(Status.EXECUTION_SUCCESS, ""))
+    def say_interruptible(
+        self, text: str, keywords: tuple = ("stop",), speed: float = 1.15
+    ) -> tuple[Status, str]:
+        """Speak until the guest says one of keywords. Returns (status, unsaid): on an
+        interruption the status is TARGET_NOT_FOUND and unsaid starts at the sentence that was cut."""
+        sentences = split_sentences(text)
+        try:
+            for i, sentence in enumerate(sentences):
+                # The robot's own voice must not cut itself
+                own = format_transcription(sentence)
+                self._stop_keywords = tuple(k for k in keywords if k not in own)
+                self.keywords_heard.difference_update(keywords)
+                self.say(sentence, speed=speed)
+                if self.keywords_heard.intersection(self._stop_keywords):
+                    return Status.TARGET_NOT_FOUND, " ".join(sentences[i:])
+        finally:
+            self._stop_keywords = ()
+            self.set_light_state(AudioStates.IDLE)
+        return Status.EXECUTION_SUCCESS, ""
+
     @mockable(return_value=True)
     @service_check("is_coherent_service", (Status.SERVICE_CHECK, False), TIMEOUT)
     def check_coherence(self, text: str, is_async: bool = False) -> bool | Future:
@@ -489,6 +521,9 @@ class HRITasks:
         try:
             data = json.loads(msg.data)
             self.keyword = data.get("keyword", "")
+            self.keywords_heard.add(self.keyword)
+            if self.keyword in self._stop_keywords:
+                self.stop_speaking_service.call_async(Trigger.Request())
         except Exception as e:
             self.node.get_logger().error(f"Error parsing KWS JSON: {e}")
             self.keyword = ""
