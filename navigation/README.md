@@ -301,6 +301,10 @@ The dock also guards against a few situations seen on the robot:
 - **Overall timeout.** `dock_timeout` (30 s) caps the whole request, below
   `nav_central`'s 50 s wait, so the robot never keeps driving after the caller
   gave up.
+- **Stopped short.** If the base ends more than 3 cm past the reach band, something else
+  stopped it: the dock fails instead of reporting success.
+- **Under the table.** The lidar may only see the legs, so every path also keeps the
+  footprint out of the detected surface itself.
 - **Failed dock next to the surface.** A dock that drove and then failed with the
   front closer than `failed_retreat_gap` (30 cm) to something still backs off on
   the next undock, so nav2 does not plan from inside the inflation.

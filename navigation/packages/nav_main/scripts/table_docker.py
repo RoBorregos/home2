@@ -1226,9 +1226,9 @@ class TableDocker(Node):
             # 2 cm gap steps: the bands are +-2 cm around the old stand-offs.
             cands = ap.line_face_candidates(face["p1"], face["p2"], n, self.front, self.half_width,
                                             profile, aim, lateral_step=0.025, gap_step=0.02)
-            if target is None:
-                cands = [c for c in cands if c.lateral <= self.max_shift_no_target]
             ignore = self._face_ignore()
+        if target is None:
+            cands = [c for c in cands if c.lateral <= self.max_shift_no_target]
         if direct:
             cands = [c for c in (ap.ideal_candidate(cands, profile),) if c is not None]
             if grid is None:
@@ -1508,8 +1508,13 @@ class TableDocker(Node):
         p.pose.orientation.z, p.pose.orientation.w = math.sin(yaw / 2.0), math.cos(yaw / 2.0)
         return p
 
-    def _face_ignore(self, margin=None):
+    def _face_solid(self):
+        """The surface itself: the lidar may only see its legs, but the base must not go under it."""
+        return self._face_ignore(-self.footprint_padding, extend=0.0)
+
+    def _face_ignore(self, margin=None, extend=None):
         margin = self.face_ignore_margin if margin is None else margin
+        extend = self.face_ignore_extend if extend is None else extend
         with self._lock:
             face = self._face
         if face is None:
@@ -1517,13 +1522,14 @@ class TableDocker(Node):
         if "center" in face:
             return ap.disc_ignore(face["center"], face["radius"], margin)
         return ap.halfplane_ignore(face["centroid"], face["normal"], margin,
-                                   face["p1"], face["p2"], self.face_ignore_extend)
+                                   face["p1"], face["p2"], extend)
 
     def _path_free(self, path, grid, ignore):
         """Every pose of a nav_msgs/Path (any frame) keeps the footprint off lethal
         cells of `grid` (odom), the remembered obstacles included."""
         frame = (path.header.frame_id or self.odom_frame).lstrip("/")
         Rt = None if frame == self.odom_frame else self._lookup_Rt(self.odom_frame, frame)
+        solid = self._face_solid()
         for p in path.poses[::2]:
             q = p.pose.orientation
             xy, yaw = (p.pose.position.x, p.pose.position.y), math.atan2(
@@ -1531,7 +1537,8 @@ class TableDocker(Node):
             if Rt is not None:
                 xy = self._xform_pt(Rt[0], Rt[1], xy)
                 yaw += math.atan2(Rt[0][1, 0], Rt[0][0, 0])
-            if ap.footprint_cost(grid, xy[0], xy[1], yaw, self._fp_samples_sweep, ignore) >= ap.LETHAL:
+            if ap.footprint_cost(grid, xy[0], xy[1], yaw, self._fp_samples_sweep, ignore,
+                                 solid=solid) >= ap.LETHAL:
                 return False
         return True
 
@@ -1544,10 +1551,11 @@ class TableDocker(Node):
         dist = math.hypot(goal[0] - start[0], goal[1] - start[1])
         dyaw = (goal[2] - start[2] + math.pi) % (2 * math.pi) - math.pi
         steps = max(2, int(max(dist / 0.05, abs(dyaw) / 0.1)) + 1)
+        solid = self._face_solid()
         for s in np.linspace(0.0, 1.0, steps):
             x = start[0] + s * (goal[0] - start[0])
             y = start[1] + s * (goal[1] - start[1])
-            if ap.footprint_cost(grid, x, y, start[2] + s * dyaw, samples, ignore) >= ap.LETHAL:
+            if ap.footprint_cost(grid, x, y, start[2] + s * dyaw, samples, ignore, solid=solid) >= ap.LETHAL:
                 return False
         return True
 
@@ -1574,7 +1582,7 @@ class TableDocker(Node):
         grid = self._fresh_grid()
         if grid is not None:
             pts = ap.footprint_astar(grid, start[:2], goal[:2], goal[2], self._fp_samples_path, ignore,
-                                     step=max(grid.resolution, 0.05))
+                                     step=max(grid.resolution, 0.05), solid=self._face_solid())
             if pts is None:
                 g_cost = ap.footprint_cost(grid, goal[0], goal[1], goal[2], self._fp_samples_path, ignore)
                 s_cost = ap.footprint_cost(grid, start[0], start[1], goal[2], self._fp_samples_path, ignore)
@@ -1628,8 +1636,9 @@ class TableDocker(Node):
         # Starting already inside the padding (next to a chair): the first few cm
         # can only get better, like the A* itself allows a lethal start.
         x0, y0 = pts[0]
+        solid = self._face_solid()
         start_blocked = ap.footprint_cost(grid, x0, y0, start_yaw, self._fp_samples_path,
-                                          ignore) >= ap.LETHAL
+                                          ignore, solid=solid) >= ap.LETHAL
         for frac in fracs:
             turn = max(1, int(n * frac))
             yaws = [start_yaw + dyaw * min(1.0, i / turn) for i in range(n)]
@@ -1643,7 +1652,8 @@ class TableDocker(Node):
                     x = pts[i - 1][0] + s * (pts[i][0] - pts[i - 1][0])
                     y = pts[i - 1][1] + s * (pts[i][1] - pts[i - 1][1])
                     yaw = yaws[i - 1] + s * (yaws[i] - yaws[i - 1])
-                    if ap.footprint_cost(grid, x, y, yaw, self._fp_samples_path, ignore) >= ap.LETHAL:
+                    if ap.footprint_cost(grid, x, y, yaw, self._fp_samples_path, ignore,
+                                         solid=solid) >= ap.LETHAL:
                         ok = False
                         break
                 if not ok:
@@ -2087,7 +2097,8 @@ class TableDocker(Node):
         result = self._last_result
         response.success = trig.success
         response.error = "" if trig.success else trig.message
-        response.lateral_error = float(result.get("lateral_error") or 0.0)
+        lateral = result.get("lateral_error", 0.0)
+        response.lateral_error = math.nan if lateral is None else float(lateral)
         response.reach = result.get("reach") or "unchecked"
         response.target_blocked = bool(result.get("target_blocked"))
         if result.get("blocker"):
@@ -2269,7 +2280,8 @@ class TableDocker(Node):
         self._time("servo", t0)
         t0 = self._now()
         # A direct dock at a flat face is already square; a circle seen from afar is not.
-        refine = ok and not self._degraded and not (plan["direct"] and profile.shape == "line")
+        refine = ok and not self._degraded and (
+            self._short_of_face() or not (plan["direct"] and profile.shape == "line"))
         for _ in range(self.refine_passes if refine else 0):
             if self._no_motion_time():
                 break
@@ -2277,7 +2289,8 @@ class TableDocker(Node):
             new, shift = self._replan(profile, plan, narrow=profile.shape == "line")
             err = self._dock_errors()
             # A small shift is worth a move only when the dock ended outside the band.
-            if shift <= self.refine_shift and (err is None or err[0] <= profile.gap_max):
+            if shift <= self.refine_shift and not self._short_of_face() \
+                    and (err is None or err[0] <= profile.gap_max):
                 break
             if shift > self.replan_shift + 0.10:
                 # A big jump is a different spot, not a correction: no blind moves.
@@ -2288,6 +2301,9 @@ class TableDocker(Node):
             plan = new
             ok, msg = self._servo(plan)
         self._time("refine", t0)
+        short = self._short_of_face() if ok else None
+        if short:
+            ok, msg = False, f"Something is in the way, {short:.2f}m before the surface"
         return self._finish(response, ok, msg)
 
     def _finish(self, response, ok, msg):
@@ -2314,7 +2330,8 @@ class TableDocker(Node):
             "target_z": None if self._target_z is None else round(self._target_z, 3),
             "planned_gap": None if plan is None else round(float(plan["gap"]), 3),
             "measured_gap": None,
-            "lateral_error": 0.0,
+            # Unknown, not 0, when the target given could not be located.
+            "lateral_error": None if self.target_point and self._target_odom is None else 0.0,
             "reach": (plan or {}).get("reach") or "unchecked",
             "target_blocked": blocked is not None,
             "blocker": None,
@@ -2369,11 +2386,21 @@ class TableDocker(Node):
             gap = min(gap, front)
         return gap, e_yaw, float(q[1])
 
+    def _short_of_face(self, tol=0.03):
+        """Distance to the surface when it is past the reach band (what stopped the base was
+        something else), or None."""
+        pb, prof = self._plan_in_base(), self._active_profile
+        if pb is None or prof is None:
+            return None
+        to_face = float(pb["normal"] @ pb["q"]) - self.front
+        return to_face if to_face > prof.gap_max + tol else None
+
     def _good_enough(self, why):
         """(ok, msg): accept the current pose as a degraded dock if it is inside the reach band."""
         err = self._dock_errors()
         prof = self._active_profile
-        if self._contact or err is None or prof is None or not self._data_fresh() or not ap.in_reach_band(
+        if self._contact or err is None or prof is None or self._short_of_face() \
+                or not self._data_fresh() or not ap.in_reach_band(
                 *err, prof, self.degraded_yaw_tol, self.degraded_lateral_tol):
             return False, why
         self._degraded = True

@@ -217,6 +217,23 @@ def test_side_of():
     assert ap.side_of(chair, 0.0, 0.0, 0.0) == "center"
 
 
+def test_astar_does_not_go_under_the_table():
+    # The lidar only sees the center post of a round table; the goal is on the other side.
+    grid = empty_grid(size=8.0)
+    center, radius = (2.0, 2.0), 0.45
+    fill_box(grid, 1.95, 1.95, 2.05, 2.05)
+    samples = ap.footprint_samples(FOOTPRINT, grid.resolution / 2)
+    ignore, solid = ap.disc_ignore(center, radius, 0.06), ap.disc_ignore(center, radius, 0.0)
+    start, goal = (1.0, 2.0), (3.0, 2.0)
+
+    def enters(path):
+        return any(solid(ap.transform_points(samples, x, y, math.pi)).any() for x, y in path)
+
+    assert enters(ap.footprint_astar(grid, start, goal, math.pi, samples, ignore))
+    path = ap.footprint_astar(grid, start, goal, math.pi, samples, ignore, solid=solid)
+    assert path is not None and not enters(path)
+
+
 def test_chair_in_front_of_target_is_reported_as_blocker():
     grid = empty_grid()
     samples = ap.footprint_samples(FOOTPRINT, grid.resolution / 2)

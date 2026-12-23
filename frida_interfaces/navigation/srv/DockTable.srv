@@ -16,7 +16,7 @@ float32 offset
 bool success
 string error
 # Where the target ended up relative to the docked base (m, + = robot's left).
-# 0 without a target.
+# 0 without a target, NaN if the target given could not be located (no TF).
 float32 lateral_error
 # "ok" | "unreachable" (no checked candidate had IK; docked at the best free one)
 # | "unchecked" (not requested, no 3D target, or /compute_ik unavailable)
