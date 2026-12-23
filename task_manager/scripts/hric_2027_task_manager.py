@@ -223,6 +223,7 @@ class HRIC:
             timeout=self.spec["search_s"],
             pans=self.spec["search_pans"],
             wake_keyword=self.spec["wake_keyword"],
+            room=self.state.room,
         )
         return status
 
