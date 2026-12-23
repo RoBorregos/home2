@@ -21,6 +21,7 @@ AREA=manip
 GUI=true
 RVIZ_VIEW=true
 MOVEIT_RVIZ=false
+STM32=false
 for arg in "${ARGS[@]}"; do
   case $arg in
     --manip) AREA=manip ;;
@@ -29,6 +30,7 @@ for arg in "${ARGS[@]}"; do
     --headless) GUI=false ;;
     --no-rviz) RVIZ_VIEW=false ;;
     --moveit-rviz) MOVEIT_RVIZ=true ;;
+    --stm32) STM32=true ;;
   esac
 done
 
@@ -49,6 +51,7 @@ Tasks:
   --tm             Run the pick-and-place task manager (foreground)
   --nav-tm         Run the navigation task manager (foreground)
   --follow-test    Person-following scenarios on a running --nav sim (foreground)
+  --reconnect-test STM32 link faults on a running --nav --stm32 sim (foreground)
   --rviz           Open RViz on the running sim
   --status         Show the running sim processes and their memory
   --kill           Kill the sim processes, keep the container
@@ -59,6 +62,8 @@ Flags:
   --headless       Do not open the Gazebo window
   --no-rviz        Do not open RViz
   --moveit-rviz    Also open MoveIt's own RViz
+  --stm32          With --nav: drive the base through the real odrive_dashboard and a
+                   fake STM32 on a serial port, localizing with AMCL
   --recreate       Recreate the container
   --stop | --down  Stop / remove the container
   --clean          Delete build/, install/ and log/
@@ -101,8 +106,8 @@ mkdir -p build install log cache/gz cache/ultralytics logs
 
 COMPOSE="docker compose -f $COMPOSE_FILE"
 SETUP="source /opt/ros/jazzy/setup.bash && source /usr/local/bin/cyclonedds_setup.sh && if [ -f install/setup.bash ]; then source install/setup.bash; fi"
-PACKAGES="frida_interfaces frida_constants frida_gz_sim frida_task_sim task_manager manipulation_general xarm6_ikfast_plugin nav_main map_context ira_laser_tools"
-IGNORE="realsense_gazebo_plugin xarm_gazebo mujoco_ros2_control mujoco_spawn vamp vamp_moveit_plugin omnidriver sllidar_ros2 p9n_node p9n_interface"
+PACKAGES="frida_interfaces frida_constants frida_gz_sim frida_task_sim task_manager manipulation_general xarm6_ikfast_plugin nav_main map_context omnidriver ira_laser_tools"
+IGNORE="realsense_gazebo_plugin xarm_gazebo mujoco_ros2_control mujoco_spawn vamp vamp_moveit_plugin sllidar_ros2 p9n_node p9n_interface"
 
 ensure_container() {
   if [ -n "$BUILD_IMAGE" ] || [ -z "$(docker ps -q -f name=^home2-simulation$)" ]; then
@@ -152,7 +157,8 @@ sim_args() {
     nav)
       # Nothing consumes the ZED stream here, so render it slowly and leave the CPU to physics
       echo "gui:=$GUI world:=arena_robocup2026_1.sdf mobile_base:=true grasp_assist:=false" \
-           "camera_rate:=2 spawn_x:=4.1776 spawn_y:=-11.6974 spawn_z:=0.02 spawn_yaw:=-1.9890" ;;
+           "camera_rate:=2 spawn_x:=4.1776 spawn_y:=-11.6974 spawn_z:=0.02 spawn_yaw:=-1.9890" \
+           "fake_stm32:=$STM32" ;;
     all)
       # Both stacks on one machine: half the camera rate so nav2 keeps its control loop
       echo "gui:=$GUI world:=arena_robocup2026_1.sdf mobile_base:=true grasp_assist:=false" \
@@ -175,7 +181,9 @@ start_all() {
     in_background vision "ros2 launch frida_gz_sim sim_vision.launch.py"
   fi
   if [ "$AREA" = nav ] || [ "$AREA" = all ]; then
-    in_background navigation "ros2 launch frida_gz_sim sim_nav.launch.py"
+    local localizer=slam_toolbox
+    [ "$AREA" = nav ] && [ "$STM32" = true ] && localizer=amcl
+    in_background navigation "ros2 launch frida_gz_sim sim_nav.launch.py localizer:=$localizer"
   fi
 
   echo "waiting for the stack to come up..."
@@ -248,6 +256,7 @@ case $TASK in
   --tm) in_container "ros2 run frida_gz_sim sim_pnp_task_manager.py" ;;
   --nav-tm) in_container "ros2 run frida_gz_sim sim_nav_task_manager.py" ;;
   --follow-test) follow_test ;;
+  --reconnect-test) in_container "ros2 run frida_gz_sim sim_reconnect_test.py $RECONNECT_ARGS" ;;
   --rviz) start_rviz ;;
   --status) docker exec home2-simulation bash -c "ps -eo pid,etime,rss,args --sort=-rss | grep -E 'gz sim|move_group|ros2|python3' | grep -v grep | cut -c1-160" ;;
   --kill) kill_sim ;;

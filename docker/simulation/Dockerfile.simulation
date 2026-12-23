@@ -74,7 +74,7 @@ RUN cd /tmp/gpd && rm -rf build && mkdir build && cd build \
 
 # Navigation stack (its own layer so the heavy layers above stay cached).
 # Explicit list rather than rosdep: nav_main also declares hardware-only packages
-# (omnidriver, sllidar_ros2, the joy interface) that the sim never runs.
+# (sllidar_ros2, the joy interface) that the sim never runs.
 RUN apt-get update && apt-get install -y \
     ros-${ROS_DISTRO}-navigation2 \
     ros-${ROS_DISTRO}-nav2-bringup \
@@ -86,9 +86,10 @@ RUN apt-get update && apt-get install -y \
     nlohmann-json3-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# Task managers and the task harness (BAML client, behaviour trees, tests, run videos)
+# Task managers and the task harness (BAML client, behaviour trees, tests, run videos),
+# plus pyserial for omnidriver's odrive_dashboard (--stm32)
 RUN pip3 install --no-cache-dir --break-system-packages --ignore-installed typing-extensions baml-py==0.86.1 py_trees==2.2.3 pydantic==2.12.5 pytest \
-    && apt-get update && apt-get install -y ffmpeg && rm -rf /var/lib/apt/lists/*
+    && apt-get update && apt-get install -y ffmpeg python3-serial && rm -rf /var/lib/apt/lists/*
 
 RUN mkdir -p /workspace && chown -R $USERNAME:$USERNAME /workspace \
     && echo "source /opt/ros/${ROS_DISTRO}/setup.bash" >> /home/$USERNAME/.bashrc \

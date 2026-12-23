@@ -6,7 +6,9 @@ sim.launch.py must be running with mobile_base:=true and the arena world, so tha
 """
 
 import os
+import tempfile
 
+import yaml
 from ament_index_python.packages import get_package_share_directory
 from frida_constants.navigation_constants import RETREAT_DISTANCE
 from frida_gz_sim.nav import SPAWN_POSE
@@ -20,6 +22,20 @@ from launch.actions import (
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node, SetParameter
+
+
+def sim_amcl_params(nav_main, spawn):
+    """The robot's amcl.yaml on sim time, starting at the spawn pose."""
+    with open(os.path.join(nav_main, "config", "omni_config", "amcl.yaml")) as f:
+        params = yaml.safe_load(f)
+    amcl = params["amcl"]["ros__parameters"]
+    amcl["use_sim_time"] = True
+    amcl["initial_pose"] = {"x": spawn[0], "y": spawn[1], "z": 0.0, "yaw": spawn[2]}
+    with tempfile.NamedTemporaryFile(
+        "w", prefix="amcl_sim_", suffix=".yaml", delete=False
+    ) as f:
+        yaml.safe_dump(params, f)
+    return f.name
 
 
 def launch_setup(context, *args, **kwargs):
@@ -57,6 +73,7 @@ def launch_setup(context, *args, **kwargs):
         ],
     )
 
+    localizer = LaunchConfiguration("localizer").perform(context)
     localization = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
             os.path.join(nav_main, "launch", "omni_setup", "localization.launch.py")
@@ -81,6 +98,9 @@ def launch_setup(context, *args, **kwargs):
         "use_static_map_server": "true",
         "map_yaml": map_path + ".yaml",
     }
+    if localizer == "amcl":
+        nav2_launch_arguments["use_amcl"] = "true"
+        nav2_launch_arguments["amcl_config_file"] = sim_amcl_params(nav_main, spawn)
     if nav2_config_file:
         nav2_launch_arguments["nav2_config_file"] = nav2_config_file
     else:
@@ -115,6 +135,7 @@ def launch_setup(context, *args, **kwargs):
                 "areas_map_name": map_name,
                 "default_base": "omnibase",
                 "nav_type": "2d",
+                "localizer": localizer,
             }
         ],
     )
@@ -185,7 +206,8 @@ def launch_setup(context, *args, **kwargs):
     return [
         SetParameter(name="use_sim_time", value=True),
         merger,
-        localization,
+        # Only one map -> odom publisher: AMCL runs inside the nav2 container
+        *([] if localizer == "amcl" else [localization]),
         nav2,
         nav2_sim_time,
         table_docker,
@@ -216,6 +238,11 @@ def generate_launch_description():
                     "empty to inherit its default (currently nav2_omni_limp.yaml, the "
                     "3-wheel limp profile the real robot is running)."
                 ),
+            ),
+            DeclareLaunchArgument(
+                "localizer",
+                default_value="slam_toolbox",
+                choices=["slam_toolbox", "amcl"],
             ),
             OpaqueFunction(function=launch_setup),
         ]

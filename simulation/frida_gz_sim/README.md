@@ -44,13 +44,15 @@ block until the whole stack is live (about a minute for manip, two to three for 
 | `--all` | Start both stacks in the arena world (the arena has no objects to pick) |
 | `--tm` | Run the pick-and-place task manager in the foreground |
 | `--nav-tm` | Run the navigation task manager in the foreground |
+| `--reconnect-test` | STM32 link faults on a running `--nav --stm32` sim |
 | `--rviz` | Open RViz again on a running sim (`--manip` / `--nav` already open it) |
 | `--status` | Show the running sim processes and their memory |
 | `--kill` | Kill the sim processes, keep the container |
 
 Flags: `--build` (object meshes + ROS workspace), `--build-image` (rebuild the
 Docker image), `--headless` (no Gazebo window), `--no-rviz` (no RViz),
-`--moveit-rviz` (also open MoveIt's own RViz), plus the usual `--stop`, `--down`,
+`--moveit-rviz` (also open MoveIt's own RViz), `--stm32` (with `--nav`: drive the
+base through the real `odrive_dashboard`, see [STM32 link](#stm32-link)), plus the usual `--stop`, `--down`,
 `--recreate` and `--clean`. The Gazebo window and RViz open by default and X
 access is granted for you; on a loaded machine `--headless --no-rviz` leaves more
 CPU for the physics.
@@ -255,6 +257,34 @@ at 10 Hz). `-p scenarios:=corner_turn,fast_walk` selects scenarios,
 Watch it on `/sim/overview_camera/image` or RViz (`--rviz`, the person shows up in
 the laser scan).
 
+### STM32 link
+
+`./run.sh simulation --nav --stm32` puts the real `odrive_dashboard` between nav2
+and the base, talking to `fake_stm32.py` over a virtual serial port, and localizes
+with AMCL like the robot does. Without the flag the sim is unchanged.
+
+- `fake_stm32.py` speaks the firmware's serial protocol: 3 s of boot, silence while
+  it arms the axes, odometry back at zero after a reset, 300 ms command watchdog.
+  It drives Gazebo on `/sim/cmd_vel`; Gazebo's perfect odometry moves to
+  `/sim/gt_odom`, so `/odom` and its TF come from the dashboard.
+- Inject a fault with a string on `/sim/stm32/fault`: `unplug 5` (seconds; add
+  `keep` for a board that did not lose power), `mute` (port open, no data),
+  `txstall` (stops accepting writes), `cut` (half a line), `push 0 0.2 0 2`
+  (someone moves the base: vx vy wz seconds).
+- `sim_reconnect_test.py` sends goals, injects the fault 1 m into each one and
+  grades the arrival against the true Gazebo pose (0.45 m, 25 deg):
+
+```bash
+./run.sh simulation --nav --stm32
+./run.sh simulation --reconnect-test
+# goal type : fault : repetitions
+RECONNECT_ARGS="area:reset:5 pose:long:3" ./run.sh simulation --reconnect-test
+```
+
+`area` goals go through `nav_central`; `pose` goals go straight to nav2 like
+"Send Goal" in nav_ui. The fake board does not model the ST-Link, the ODrives or
+wheel slip: it checks our side of the link, not the hardware.
+
 ## Debugging headless
 
 - `/sim/overview_camera/image` is a fixed camera watching the robot and tables.
@@ -302,7 +332,8 @@ packages are the most likely breakage.
   drives through one instead of bumping into it. Check the Gazebo pose, not just
   the nav result.
 - Odometry comes straight from Gazebo's `OdometryPublisher` plugin (ground truth),
-  not from the real STM32/ODrive/EKF chain, and the wheel joints in `robot.xacro`
+  not from the real STM32/ODrive/EKF chain (`--stm32` adds the serial link and the
+  dashboard, still on ground truth), and the wheel joints in `robot.xacro`
   are fixed (cosmetic only) — the base moves as a single rigid body via
   `VelocityControl`. This sim validates the nav2 stack (planner, costmaps,
   behavior tree, nav_central), but not STM firmware, per-wheel IK, encoder
