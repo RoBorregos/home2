@@ -113,7 +113,7 @@ service clients**, whose names come from `frida_constants.navigation_constants`:
 |---|---|---|---|
 | `move_to_location(location, sublocation="")` | `MOVE_LOCATION_SERVICE` | `MoveLocation` | **Drive to a named area/sublocation** from `areas.json`. Empty sublocation → `"safe_place"`. Returns `(Status, error_str)`. |
 | `get_path_info(location_b, sublocation_b, location_a="", sublocation_a="")` | `NAV_QUERY_SERVICE` | `NavQuery` | **Plan-only**: real path distance (m) between two areas (or from current pose) **without moving**. Returns `(Status, {"distance": float})`. Used to pick the nearest of several goals. |
-| `dock_table(offset=0.0)` | `DOCK_TABLE_SERVICE` | `DockTable` | **Perpendicular-approach** the table/shelf in front of the robot for manipulation. `offset` = desired front gap (m). |
+| `dock_table(offset=0.0, surface_type="", target=None, check_reach=False)` | `DOCK_TABLE_SERVICE` | `DockTable` | **Perpendicular-approach** the table/shelf in front of the robot for manipulation, in front of `target` when given. `surface_type` picks the distance (`approach_profiles.yaml`); `offset` is the deprecated way. |
 | `check_door()` | `CHECK_DOOR_SERVICE` | `CheckDoor` | Blocks until the door in front opens (lidar-based). Returns when open. |
 | `retrieve_areas()` | `AREAS_SERVICE` | `MapAreas` | Dump the live `areas.json` (named locations + sublocations) as a dict. Falls back to the on-disk backup if the service is down. |
 
