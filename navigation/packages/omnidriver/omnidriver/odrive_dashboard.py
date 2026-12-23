@@ -344,14 +344,14 @@ class ODriveDashboardNode(Node):
         self.declare_parameter('follow_base_yaw_enabled', False)
         self._baud = baud
         self._ser_lock = threading.Lock()
-        try:
-            self.ser = serial.Serial(port, baud, timeout=0.1, write_timeout=0.5)
-            self.get_logger().info(f"Serial: {port} @ {baud}")
-        except serial.SerialException as e:
-            self.get_logger().warn(f"Serial unavailable ({e}) — running in demo mode")
-            self.ser = None
-            self._demo = True
-        self.get_logger().info(f"Serial: {port} @ {baud}")
+        self._reopen = False  # set by the writer; only _receiver closes the port
+        self.ser = None
+        if not self._demo:
+            try:
+                self.ser = serial.Serial(port, baud, timeout=0.1, write_timeout=0.5)
+                self.get_logger().info(f"Serial: {port} @ {baud}")
+            except serial.SerialException as e:
+                self.get_logger().warn(f"Serial unavailable ({e}), will keep looking for it")
 
         self.tx_vx: float = 0.0
         self.tx_vy: float = 0.0
@@ -635,6 +635,12 @@ class ODriveDashboardNode(Node):
     # ── periodic TX ───────────────────────────────────────────────────────────
 
     def _send_control_cmd(self):
+        # The published pose is pinned after a reconnect, so any motion now would
+        # be invisible to the odometry and the robot would end up off its goal.
+        if self._odom_reanchor or self._odom_hold > 0:
+            self._serial_write("1 0.0000 0.0000 0.0000")
+            self.tx_count += 1
+            return
         wz = self.tx_wz
         # Follow mode: add the reactive "unload-the-arm" base yaw if enabled and
         # FRESH (<0.5 s). Stale or disabled -> normal driving is unchanged.
@@ -687,23 +693,39 @@ class ODriveDashboardNode(Node):
             try:
                 self.ser.write((text + '\r\n').encode())
             except serial.SerialTimeoutException:
-                # TX stalled (ST-Link not accepting): drop this command. Closing
-                # here would hang draining the stuck queue; replug the ST-Link.
+                # TX stalled (ST-Link not accepting) while telemetry may still
+                # flow: the base would ignore every command until a replug.
                 self.get_logger().error(
-                    "Serial write timeout: STM link not accepting data",
+                    "Serial write timeout: STM link not accepting data, reopening",
                     throttle_duration_sec=5.0)
+                self._reopen = True
             except serial.SerialException as e:
                 self.get_logger().error(f"Serial write: {e}")
-                try:
-                    self.ser.close()
-                except Exception:
-                    pass
-                self.ser = None
+                self._reopen = True
 
     # ── RX thread ─────────────────────────────────────────────────────────────
 
+    def _close_serial(self):
+        """Drop the link. Only _receiver calls this, so nobody closes the port
+        under a blocked readline()."""
+        with self._ser_lock:
+            ser, self.ser = self.ser, None
+            self._reopen = False
+        # Never replay the last velocity on reconnect: Nav2 may have given up on
+        # the goal meanwhile. A live source refreshes it within one period.
+        self.tx_vx = self.tx_vy = self.tx_wz = 0.0
+        try:
+            ser.reset_output_buffer()  # or close() waits for a stuck queue to drain
+        except Exception:
+            pass
+        try:
+            ser.close()
+        except Exception:
+            pass
+
     def _receiver(self):
         reconnect_delay = 2.0
+        last_rx = time.monotonic()
         skip_line = True  # the first line after opening the port starts mid-line
         while rclpy.ok():
             # No lock here: _serial_write holds it across a blocking write, and if
@@ -717,11 +739,13 @@ class ODriveDashboardNode(Node):
                 self.get_logger().info(f"Reconnecting serial on {port}...")
                 try:
                     new_ser = serial.Serial(port, self._baud, timeout=0.1, write_timeout=0.5)
-                    with self._ser_lock:
-                        self.ser = new_ser
                     self.discovered_node_ids.clear()
+                    # Before the writer sees the port: it must not move the base yet
                     self._odom_reanchor = True
                     skip_line = True
+                    last_rx = time.monotonic()
+                    with self._ser_lock:
+                        self.ser = new_ser
                     self.get_logger().info(f"Serial reconnected: {port}")
                 except Exception as e:
                     self.get_logger().warn(
@@ -729,23 +753,28 @@ class ODriveDashboardNode(Node):
                     time.sleep(reconnect_delay)
                 continue
 
+            silent = time.monotonic() - last_rx > self._RX_SILENCE_S
+            if silent:
+                self.get_logger().error(
+                    f"No telemetry for {self._RX_SILENCE_S:.0f}s, reopening the port")
+            if silent or self._reopen:
+                self._close_serial()
+                time.sleep(0.5)
+                continue
             try:
                 raw_line = ser.readline()
-            except Exception as e:  # close() from the writer makes readline raise TypeError
+            except Exception as e:
                 self.get_logger().error(f"Serial read: {e}")
-                with self._ser_lock:
-                    if self.ser is ser:
-                        try:
-                            self.ser.close()
-                        except Exception:
-                            pass
-                        self.ser = None
+                self._close_serial()
                 time.sleep(0.5)
                 continue
             # No terminator = the read timed out mid-line (link dying). Its last
             # number is cut short but still parses, so it must not reach ROS.
+            # Whatever comes next is its tail, which parses as a line of its own.
             if not raw_line.endswith(b'\n'):
+                skip_line = skip_line or bool(raw_line)
                 continue
+            last_rx = time.monotonic()
             if skip_line:
                 skip_line = False
                 continue
@@ -768,6 +797,9 @@ class ODriveDashboardNode(Node):
     # rate, so OK / WARN / LOST is a sensible split.
     _LINK_OK_S   = 0.5
     _LINK_WARN_S = 2.0
+    # Reopen the port after this long without a line. The firmware goes quiet for up
+    # to ~9 s while it waits for the ODrives and arms them, so keep it above that.
+    _RX_SILENCE_S = 10.0
     # Raw odometry step between two consecutive samples that can only be a
     # firmware reset (or a garbled line), never real motion. Tune on the robot.
     _ODOM_JUMP_M   = 0.5
@@ -876,8 +908,8 @@ class ODriveDashboardNode(Node):
         # 0/1), the pose stays pinned to the last one: the EKF restarts from
         # zero and keeps shifting until the axes are armed. A raw jump further
         # than the base can move between two samples re-anchors too.
-        # ponytail: the hold assumes the base is not moving; a push during the
-        # boot goes unseen. Re-localize on release if that ever matters.
+        # _send_control_cmd commands zero velocity meanwhile; if someone pushes the
+        # base, the localizer corrects it after /odrive/odom_reanchored.
         q = odom_msg.pose.pose.orientation
         raw = (o_x, o_y, math.atan2(2.0 * (q.w * q.z + q.x * q.y),
                                     1.0 - 2.0 * (q.y * q.y + q.z * q.z)))
