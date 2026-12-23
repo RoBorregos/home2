@@ -1,0 +1,45 @@
+# RoboCup@Home 2027 rulebook, 5.1 Human Robot Interaction Challenge (max 7:00 minutes).
+# count = how many times a row can score; scenario = the only one where it can.
+task: hric
+time_limit_s: 420
+rows:
+  - {id: requester, label: "Detect and identify requester", points: 50, count: 4}
+  - {id: social_approach, label: "Socially aware approach", points: 25, count: 4}
+  - {id: position, label: "Interaction position", points: 25, count: 4}
+  - {id: attention, label: "Attention on speaker", points: 50, count: 4}
+  - {id: closing_check, label: "Closing check", points: 25, count: 4}
+  - {id: conclude, label: "Conclude interaction", points: 25, count: 4}
+  - {id: s1_answer, scenario: s1, label: "Information: answer question", points: 200, count: 1}
+  - {id: s2_detect, scenario: s2, label: "Missing information: detect missing information", points: 50, count: 1}
+  - {id: s2_clarify, scenario: s2, label: "Missing information: clarify missing information", points: 100, count: 1}
+  - {id: s2_answer, scenario: s2, label: "Missing information: answer question correctly", points: 100, count: 1}
+  - {id: s3_initial, scenario: s3, label: "Interrupted: answer initial question", points: 75, count: 1}
+  - {id: s3_stop, scenario: s3, label: "Interrupted: stop speaking on interruption", points: 125, count: 1}
+  - {id: s3_resume, scenario: s3, label: "Interrupted: resume, revise, or conclude response", points: 100, count: 1}
+  - {id: s3_adapt, scenario: s3, label: "Interrupted: adapt to new information", points: 125, count: 1}
+  - {id: s3_updated, scenario: s3, label: "Interrupted: answer updated request", points: 100, count: 1}
+  - {id: s3_context, scenario: s3, label: "Interrupted: keep context", points: 75, count: 1}
+  - {id: s4_include, scenario: s4, label: "Two guests: include second guest", points: 75, count: 1}
+  - {id: s4_speaker, scenario: s4, label: "Two guests: follow speaker changes", points: 125, count: 1}
+  - {id: s4_initial, scenario: s4, label: "Two guests: answer initial questions", points: 100, count: 1}
+  - {id: s4_asking, scenario: s4, label: "Two guests: answer the asking guest", points: 125, count: 1}
+  - {id: s4_followups, scenario: s4, label: "Two guests: answer follow-ups from context", points: 175, count: 1}
+  - {id: non_requester, label: "Approach a person who did not request assistance", points: -50, count: 4}
+  - {id: wrong_association, label: "Incorrectly associate people, requests, responses, or conversational context", points: -25, count: 4}
+  - {id: abandoned, label: "Abandon an interaction without appropriate closure", points: -25, count: 4}
+
+# The rulebook gives no numbers for these: they are the harness's own limits.
+limits:
+  # Closest the robot may pass to people it is not going to talk to (m)
+  personal_space: 0.5
+  # Distance to the guest when greeting [min, max] (m) and how far the base may face away (deg)
+  position_distance: [0.6, 1.5]
+  position_heading: 30
+  # The camera looks at someone within this angle (deg), for this share of the conversation
+  gaze_angle: 15
+  gaze_share: 0.7
+  # Time to turn to a new speaker (s) and share of the changes that must be followed
+  speaker_change: 3.0
+  speaker_share: 0.66
+  # Time to go quiet after the guest starts to interrupt (s)
+  stop_time: 1.5

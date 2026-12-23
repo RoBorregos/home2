@@ -42,9 +42,11 @@ Tasks:
   --nav            Start the navigation sim (arena from the robocup2026_1 map)
   --all            Start both stacks in the arena world (no objects to pick there)
   --task <name>    Run a real task manager on a seeded rulebook scenario and score it
-                   (ppc; flags: --seed N, --gui). Report in docker/simulation/logs/runs/
+                   (ppc, hric; flags: --seed N, --gui). Report in docker/simulation/logs/runs/
+                   hric also takes --only s1,s2,s3,s4, --llm real|scripted and
+                   --interruption stop|natural
   --scenario <f>   Replay a saved scenario.json
-  --suite          Run several seeds and summarize (flags: --tasks ppc --seeds 1,2,3)
+  --suite          Run several seeds and summarize (flags: --tasks ppc,hric --seeds 1,2,3)
   --test           Run the harness unit tests
   --tm             Run the pick-and-place task manager (foreground)
   --nav-tm         Run the navigation task manager (foreground)
@@ -70,6 +72,7 @@ Examples:
   ./run.sh simulation --follow-test
   ./run.sh simulation --manip --headless --no-rviz
   ./run.sh simulation --task ppc --seed 3
+  ./run.sh simulation --task hric --seed 1 --llm scripted
 USAGE
 }
 
@@ -101,7 +104,7 @@ mkdir -p build install log cache/gz cache/ultralytics logs
 
 COMPOSE="docker compose -f $COMPOSE_FILE"
 SETUP="source /opt/ros/jazzy/setup.bash && source /usr/local/bin/cyclonedds_setup.sh && if [ -f install/setup.bash ]; then source install/setup.bash; fi"
-PACKAGES="frida_interfaces frida_constants frida_gz_sim frida_task_sim task_manager manipulation_general xarm6_ikfast_plugin nav_main map_context ira_laser_tools"
+PACKAGES="frida_interfaces frida_constants frida_gz_sim frida_task_sim nlp task_manager manipulation_general xarm6_ikfast_plugin nav_main map_context ira_laser_tools"
 IGNORE="realsense_gazebo_plugin xarm_gazebo mujoco_ros2_control mujoco_spawn vamp vamp_moveit_plugin omnidriver sllidar_ros2 p9n_node p9n_interface"
 
 ensure_container() {
