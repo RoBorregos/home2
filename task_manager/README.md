@@ -1,8 +1,8 @@
-# Task manager behaviour trees
+# Task manager
 
-Read this before writing or changing a task manager. New tasks follow this design;
+New task managers are written as behaviour trees. Read this before writing or changing one;
 Pick and Place (`scripts/pickandplace_task_manager.py`) is the reference. Paths are
-relative to `task_manager/`, and Python modules live in `task_manager/task_manager/`.
+relative to this folder, and Python modules such as `utils/bt.py` live in `task_manager/`.
 
 ## Layers
 
@@ -108,7 +108,7 @@ Each run creates `<log_dir>/<date>_<time>/` with:
 - `run_log.jsonl`: one line per leaf with its name, result, duration and error detail.
 - `state_<n>_<leaf>.json`: the state after that leaf, ready for `state_file`.
 
-To run the task in simulation, see `simulation/frida_task_sim/README.md` at the repo root.
+To run the task in simulation, see the [task simulator README](../simulation/frida_task_sim/README.md).
 
 ## Adding a task
 
