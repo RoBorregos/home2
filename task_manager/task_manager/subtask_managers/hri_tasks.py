@@ -8,6 +8,7 @@ import json
 import os
 import re
 import time
+import uuid
 
 # from datetime import datetime
 from typing import Callable, List, Optional, Union
@@ -22,6 +23,8 @@ from frida_constants.hri_constants import (
     DISPLAY_CAPTURE_TOPIC,
     DISPLAY_IMAGE_TOPIC,
     DISPLAY_PUBLISHER,
+    DISPLAY_TOUCH_ANSWER_TOPIC,
+    DISPLAY_TOUCH_QUESTION_TOPIC,
     EXTRACT_DATA_SERVICE,
     FIND_CLOSEST_SERVICE,
     GRAMMAR_SERVICE,
@@ -224,6 +227,12 @@ class HRITasks:
         )
         self.answers_publisher = self.node.create_publisher(String, ANSWER_PUBLISHER, 10)
         self.questions_publisher = self.node.create_publisher(String, DISPLAY_PUBLISHER, 10)
+        self.touch_question_publisher = self.node.create_publisher(
+            String, DISPLAY_TOUCH_QUESTION_TOPIC, 10
+        )
+        self._touch_id = None
+        self._touch_answer = None
+        self.node.create_subscription(String, DISPLAY_TOUCH_ANSWER_TOPIC, self._on_touch_answer, 10)
         self.add_entry_service = self.node.create_client(AddEntry, ADD_ENTRY_SERVICE)
         self.query_entry_service = self.node.create_client(QueryEntry, QUERY_ENTRY_SERVICE)
         self.find_closest_service = self.node.create_client(FindClosest, FIND_CLOSEST_SERVICE)
@@ -944,6 +953,8 @@ class HRITasks:
         max_audio_length: float = 13.0,
         priority: Priority = Priority.MUST,
         on_answer: Optional[Callable[[str], None]] = None,
+        display_fallback: bool = False,
+        display_timeout: float = 30.0,
     ):
         """
         Method to confirm a specific question. It includes auto-retry.
@@ -964,6 +975,9 @@ class HRITasks:
             on_answer: called with each answer right before it is confirmed (and again after a
                 correction), so work that depends on it can start while the robot asks for
                 confirmation
+            display_fallback: once retries run out, ask the guest to type the answer on the
+                touchscreen (see ask_on_display); on its timeout the result is TIMEOUT as before
+            display_timeout: seconds the touchscreen waits for a typed answer
         Returns:
             Status: the status of the execution
             str: answer to the question
@@ -1112,11 +1126,80 @@ class HRITasks:
             ) < min_wait_between_retries:
                 rclpy.spin_once(self.node, timeout_sec=0.1)
 
+        # Only reached when speech failed: every speech success returns above
+        if display_fallback and (
+            not self.budget or self.budget.allows(priority, display_timeout, extra=True)
+        ):
+            self.say("Sorry, I couldn't hear you. Please type your answer on the screen.")
+            words = hotwords.split(",") if isinstance(hotwords, str) else list(hotwords or [])
+            suggestions = options or [w.strip() for w in words if w.strip()]
+            s, typed = self.ask_on_display(question, suggestions, display_timeout)
+            if s == Status.EXECUTION_SUCCESS and typed:
+                try:
+                    typed = self._match_answer(typed, options, remap)[0]
+                except Exception as e:
+                    print("Failed matching typed answer:", e)
+                if on_answer is not None:
+                    on_answer(typed)
+                return Status.EXECUTION_SUCCESS, typed
+
         Logger.warn(
             self.node,
             "Ask and confirm timed out for question: " + question,
         )
         return Status.TIMEOUT, None
+
+    def _on_touch_answer(self, msg: String):
+        try:
+            data = json.loads(msg.data)
+        except json.JSONDecodeError:
+            return
+        # A late answer to an earlier prompt must not count
+        if isinstance(data, dict) and self._touch_id and data.get("id") == self._touch_id:
+            self._touch_answer = str(data.get("answer") or "")
+
+    @mockable(return_value=(Status.TIMEOUT, ""))
+    def ask_on_display(
+        self, question: str, suggestions: Optional[List[str]] = None, timeout: float = 30.0
+    ) -> tuple:
+        """Show a touch keyboard on the display and wait for the typed answer.
+
+        Returns:
+            Status: EXECUTION_SUCCESS with the answer, or TIMEOUT with "" (never blocks longer)
+            str: the typed answer
+        """
+        self._touch_id = uuid.uuid4().hex[:8]
+        self._touch_answer = None
+        payload = json.dumps(
+            {
+                "id": self._touch_id,
+                "question": question,
+                "suggestions": list(suggestions or []),
+                "timeout": timeout,
+            }
+        )
+        Logger.info(self.node, f"Asking on display: {question}")
+        start = time.monotonic()
+        last_publish = -1.0
+        try:
+            while time.monotonic() - start < timeout and self._touch_answer is None:
+                # The topic is volatile, so republish in case the display (re)connected
+                if time.monotonic() - last_publish >= 1.0:
+                    self.touch_question_publisher.publish(String(data=payload))
+                    last_publish = time.monotonic()
+                rclpy.spin_once(self.node, timeout_sec=0.1)
+        finally:
+            self.touch_question_publisher.publish(
+                String(data=json.dumps({"id": self._touch_id, "close": True}))
+            )
+            self._touch_id = None
+
+        answer = (self._touch_answer or "").strip()
+        if answer:
+            Logger.info(self.node, f"Answer typed on display: {answer}")
+            return Status.EXECUTION_SUCCESS, answer
+        Logger.warn(self.node, f"No answer typed on display for: {question}")
+        return Status.TIMEOUT, ""
 
     @mockable(
         _mock_callback=lambda self, keywords, *args, **kwargs: (

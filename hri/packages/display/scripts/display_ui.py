@@ -29,6 +29,10 @@ from rcl_interfaces.msg import Log
 from std_msgs.msg import Empty, Float32, Int32, String
 from sensor_msgs.msg import Image
 from cv_bridge import CvBridge
+from frida_constants.hri_constants import (
+    DISPLAY_TOUCH_ANSWER_TOPIC,
+    DISPLAY_TOUCH_QUESTION_TOPIC,
+)
 from frida_constants.vision_constants import (
     CHAIR_REMOVAL_IMAGE_TOPIC,
     IMAGE_TOPIC,
@@ -45,6 +49,7 @@ from PyQt5.QtWidgets import (
     QGridLayout,
     QHBoxLayout,
     QLabel,
+    QLineEdit,
     QMainWindow,
     QPushButton,
     QScrollArea,
@@ -323,6 +328,8 @@ class DisplaySignals(QObject):
     heard_buffered = pyqtSignal(str)  # "heard" text held back while listening
     capture_added = pyqtSignal(str, QImage)  # label, snapshot
     keyword_detected = pyqtSignal(str)  # also shown on the overlay while listening
+    touch_question = pyqtSignal(object)  # {id, question, suggestions, timeout}
+    touch_close = pyqtSignal(str)  # question id
 
 
 class EvidenceRecorder:
@@ -437,6 +444,14 @@ class DisplayRosNode(Node):
             String, "/hri/display/frida_questions", self._on_question, 10
         )
         self.create_subscription(
+            String, DISPLAY_TOUCH_QUESTION_TOPIC, self._on_touch_question, 10
+        )
+        # Logged from the topic so evidence is only written from the spin thread
+        self.create_subscription(
+            String, DISPLAY_TOUCH_ANSWER_TOPIC, self._on_touch_answer, 10
+        )
+        self._touch_shown_id = None
+        self.create_subscription(
             String, "/hri/display/task_status", self._on_task_status, 10
         )
         self.create_subscription(
@@ -471,6 +486,9 @@ class DisplayRosNode(Node):
             Empty, "/hri/display/speaker_test", 10
         )
         self.answer_pub = self.create_publisher(String, "/hri/display/answers", 10)
+        self.touch_answer_pub = self.create_publisher(
+            String, DISPLAY_TOUCH_ANSWER_TOPIC, 10
+        )
 
         self._subscribe_video(self.video_topic)
 
@@ -548,6 +566,31 @@ class DisplayRosNode(Node):
         if msg.data.strip():
             self.evidence.log_message("question", msg.data)
         self.signals.question_received.emit(msg.data)
+
+    def _on_touch_question(self, msg: String):
+        try:
+            data = json.loads(msg.data)
+        except json.JSONDecodeError:
+            self.get_logger().warn(f"Bad touch question JSON: {msg.data!r}")
+            return
+        if not isinstance(data, dict) or not data.get("id"):
+            return
+        qid = str(data["id"])
+        if data.get("close"):
+            self.signals.touch_close.emit(qid)
+            return
+        if qid != self._touch_shown_id:  # the robot republishes it every second
+            self._touch_shown_id = qid
+            self.evidence.log_message("touch_question", str(data.get("question", "")))
+        self.signals.touch_question.emit(data)
+
+    def _on_touch_answer(self, msg: String):
+        try:
+            answer = str(json.loads(msg.data).get("answer") or "")
+        except (json.JSONDecodeError, AttributeError):
+            return
+        if answer:
+            self._emit_message("user_message", answer)
 
     def _on_task_status(self, msg: String):
         self.signals.task_status_changed.emit(msg.data == "active")
@@ -669,6 +712,11 @@ class DisplayRosNode(Node):
     def publish_answer(self, text: str):
         self.answer_pub.publish(String(data=text))
 
+    def publish_touch_answer(self, qid: str, text: str):
+        self.touch_answer_pub.publish(
+            String(data=json.dumps({"id": qid, "answer": text}))
+        )
+
 
 class QuestionDialog(QDialog):
     answered = pyqtSignal(str)
@@ -713,6 +761,202 @@ class QuestionDialog(QDialog):
             self._send()
         else:
             super().keyPressEvent(event)
+
+
+TOUCH_KEY_ROWS = ("QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM")
+TOUCH_MAX_SUGGESTIONS = 6
+TOUCH_KEY_SIZE = 80
+
+
+def match_suggestions(text: str, suggestions, limit: int = TOUCH_MAX_SUGGESTIONS):
+    """Case-insensitive: options starting with the text, then any word starting with it
+    ("juice" finds "orange juice", but "an" doesn't find "Morgan")."""
+    typed = text.strip().lower()
+    if not typed:
+        return []
+    prefix = [s for s in suggestions if s.lower().startswith(typed)]
+    word = [
+        s
+        for s in suggestions
+        if s not in prefix and any(w.startswith(typed) for w in s.lower().split())
+    ]
+    return (prefix + word)[:limit]
+
+
+class TouchInputOverlay(QWidget):
+    """Full-window touch keyboard used when speech failed (hri_tasks.ask_on_display).
+
+    Hides itself on Send, on a close message or when its countdown ends; the
+    robot waits for the same timeout, so a guest who walks away never blocks it.
+    """
+
+    answered = pyqtSignal(str, str)  # question id, text
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setAttribute(Qt.WA_StyledBackground, True)
+        self.setStyleSheet(f"TouchInputOverlay {{ background-color: {BG_DARK}; }}")
+        self._id = None
+        self._suggestions = []
+        self._remaining = 0
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(32, 24, 32, 24)
+        layout.setSpacing(14)
+
+        self.question_label = QLabel()
+        self.question_label.setAlignment(Qt.AlignCenter)
+        self.question_label.setWordWrap(True)
+        self.question_label.setFont(QFont("Sans Serif", 32, QFont.Bold))
+        layout.addWidget(self.question_label)
+
+        hint = QLabel("Tap the letters or a suggestion, then press Send")
+        hint.setAlignment(Qt.AlignCenter)
+        hint.setStyleSheet(f"color: {TEXT_GRAY}; font-size: 20px;")
+        layout.addWidget(hint)
+
+        self.edit = QLineEdit()
+        self.edit.setAlignment(Qt.AlignCenter)
+        self.edit.setFont(QFont("Sans Serif", 36, QFont.Bold))
+        self.edit.setMinimumHeight(96)
+        self.edit.setStyleSheet(
+            f"background-color: {BG_DARKER}; color: {TEXT_LIGHT};"
+            f"border: 2px solid {BLUE}; border-radius: 12px; padding: 4px 16px;"
+        )
+        self.edit.textChanged.connect(self._on_text_changed)
+        self.edit.returnPressed.connect(self._send)
+        layout.addWidget(self.edit)
+
+        # Fixed pool of chips, shown/hidden as the guest types
+        suggestion_row = QHBoxLayout()
+        suggestion_row.addStretch()
+        self._chips = []
+        for _ in range(TOUCH_MAX_SUGGESTIONS):
+            chip = QPushButton()
+            chip.setFocusPolicy(Qt.NoFocus)
+            chip.setMinimumHeight(72)
+            chip.setStyleSheet(
+                f"color: {AMBER}; background-color: rgba(245,158,11,38);"
+                "border: 2px solid rgba(245,158,11,120); border-radius: 14px;"
+                "padding: 6px 22px; font-size: 26px; font-weight: bold;"
+            )
+            chip.clicked.connect(lambda _c=False, b=chip: self._pick(b.text()))
+            chip.hide()
+            self._chips.append(chip)
+            suggestion_row.addWidget(chip)
+        suggestion_row.addStretch()
+        self._suggestion_area = QWidget()
+        self._suggestion_area.setMinimumHeight(80)
+        self._suggestion_area.setLayout(suggestion_row)
+        layout.addWidget(self._suggestion_area)
+
+        for row in TOUCH_KEY_ROWS:
+            row_layout = QHBoxLayout()
+            row_layout.addStretch()
+            for letter in row:
+                row_layout.addWidget(
+                    self._key(letter, lambda _c=False, ch=letter: self._type(ch))
+                )
+            row_layout.addStretch()
+            layout.addLayout(row_layout)
+
+        bottom = QHBoxLayout()
+        bottom.addStretch()
+        clear = self._key("Clear", self.edit.clear, width=170)
+        clear.setStyleSheet(f"background-color: {BORDER_LIGHT};")
+        bottom.addWidget(clear)
+        bottom.addWidget(self._key("Space", lambda: self.edit.insert(" "), width=340))
+        bottom.addWidget(self._key("\u232b Delete", self.edit.backspace, width=240))
+        self.send_button = self._key("Send \u2714", self._send, width=260)
+        self.send_button.setStyleSheet(
+            "QPushButton { background-color: #059669; }"
+            f"QPushButton:disabled {{ background-color: {TEXT_GRAY}; color: {BG_DARKER}; }}"
+        )
+        bottom.addWidget(self.send_button)
+        bottom.addStretch()
+        layout.addLayout(bottom)
+
+        self.countdown_label = QLabel()
+        self.countdown_label.setAlignment(Qt.AlignCenter)
+        self.countdown_label.setStyleSheet(f"color: {TEXT_GRAY}; font-size: 18px;")
+        layout.addWidget(self.countdown_label)
+
+        self._timer = QTimer(self)
+        self._timer.setInterval(1000)
+        self._timer.timeout.connect(self._tick)
+        self.hide()
+
+    def _key(self, text: str, slot, width: int = TOUCH_KEY_SIZE) -> QPushButton:
+        button = QPushButton(text)
+        button.setFocusPolicy(Qt.NoFocus)  # keep the cursor in the text field
+        button.setFixedSize(width, TOUCH_KEY_SIZE)
+        button.setFont(QFont("Sans Serif", 26, QFont.Bold))
+        button.clicked.connect(slot)
+        return button
+
+    def _type(self, letter: str):
+        # Capitalize the first letter of each word, lowercase the rest (names read naturally)
+        before = self.edit.text()[: self.edit.cursorPosition()]
+        self.edit.insert(
+            letter if not before or before.endswith(" ") else letter.lower()
+        )
+
+    def _pick(self, text: str):
+        self.edit.setText(text)
+        self.edit.setFocus()
+
+    def _on_text_changed(self, text: str):
+        self.send_button.setEnabled(bool(text.strip()))
+        matches = match_suggestions(text, self._suggestions)
+        # Already picked: no need to keep offering it
+        if len(matches) == 1 and matches[0].lower() == text.strip().lower():
+            matches = []
+        for chip, match in zip(self._chips, matches + [None] * len(self._chips)):
+            chip.setVisible(match is not None)
+            if match is not None:
+                chip.setText(match)
+
+    def ask(self, data: dict):
+        qid = str(data.get("id"))
+        # The robot republishes each second until it gets the answer: never reopen or reset it
+        if qid == self._id:
+            return
+        self._id = qid
+        self._suggestions = [str(s) for s in data.get("suggestions") or []]
+        self.question_label.setText(str(data.get("question", "")))
+        self._remaining = max(1, int(float(data.get("timeout") or 30)))
+        self.edit.clear()
+        self._on_text_changed("")
+        self._update_countdown()
+        self._timer.start()
+        self.setGeometry(self.parent().rect())
+        self.show()
+        self.raise_()
+        self.edit.setFocus()
+
+    def close_question(self, qid: str):
+        if qid == self._id:
+            self._dismiss()
+
+    def _send(self):
+        text = self.edit.text().strip()
+        if text and self._id:
+            self.answered.emit(self._id, text)
+            self._dismiss()
+
+    def _tick(self):
+        self._remaining -= 1
+        if self._remaining <= 0:
+            self._dismiss()
+        else:
+            self._update_countdown()
+
+    def _update_countdown(self):
+        self.countdown_label.setText(f"Closes in {self._remaining} s")
+
+    def _dismiss(self):
+        self._timer.stop()
+        self.hide()
 
 
 class AudioOverlay(QWidget):
@@ -1255,6 +1499,11 @@ class BaseWindow(QMainWindow):
             ros_node.signals, ros_node.evidence.dir, self
         )
 
+        self.touch_overlay = TouchInputOverlay(self._central)
+        self.touch_overlay.answered.connect(ros_node.publish_touch_answer)
+        ros_node.signals.touch_question.connect(self.touch_overlay.ask)
+        ros_node.signals.touch_close.connect(self.touch_overlay.close_question)
+
         if with_dialogs:
             self.question_dialog = QuestionDialog(self)
             self.question_dialog.answered.connect(ros_node.publish_answer)
@@ -1286,6 +1535,8 @@ class BaseWindow(QMainWindow):
             }[state]
             self.audio_overlay.show_state(label)
             self._audio_timeout_timer.start(AUDIO_STATE_TIMEOUT_MS)
+            if self.touch_overlay.isVisible():
+                self.touch_overlay.raise_()  # the keyboard stays on top while open
         else:
             self.audio_overlay.clear()
             self._audio_timeout_timer.stop()
@@ -1299,6 +1550,7 @@ class BaseWindow(QMainWindow):
     def resizeEvent(self, event):
         super().resizeEvent(event)
         self.audio_overlay.setGeometry(self._central.rect())
+        self.touch_overlay.setGeometry(self._central.rect())
 
 
 class SplitWindow(BaseWindow):
@@ -1481,6 +1733,8 @@ class SteppedWindow(BaseWindow):
             self._position_restore_fab()
             self.restore_fab.show()
             self.restore_fab.raise_()
+        if self.touch_overlay.isVisible():
+            self.touch_overlay.raise_()
 
     def _show_start_overlay(self):
         self.start_overlay.setGeometry(self._central.rect())
