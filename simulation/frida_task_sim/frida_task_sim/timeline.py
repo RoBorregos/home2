@@ -27,7 +27,7 @@ def describe(event: dict) -> tuple[str, str] | None:
     if kind == "step":
         return DIM, f"step  {event['name']}"
     if kind == "start":
-        return BOLD, "START  button pressed"
+        return BOLD, "START"
     if kind == "door_open":
         return BOLD, "DOOR  the arena door opens"
     if kind == "at_table":
