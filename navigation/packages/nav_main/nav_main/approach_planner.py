@@ -197,15 +197,27 @@ def to_base_frame(point, x, y, yaw):
 
 
 def side_of(points, x, y, yaw, center_band=0.10):
-    """'left' | 'right' | 'center' of `points` (Nx2 world) seen from a base at
-    (x, y, yaw), by their mean lateral offset."""
+    """Side of `points` seen from a base at (x, y, yaw): 'left' | 'right' | 'center' | 'both'."""
     pts = np.asarray(points, dtype=float).reshape(-1, 2)
     if len(pts) == 0:
         return ""
-    lateral = float(np.mean([to_base_frame(p, x, y, yaw)[1] for p in pts]))
+    lat = np.array([to_base_frame(p, x, y, yaw)[1] for p in pts])
+    left, right = bool((lat > center_band).any()), bool((lat < -center_band).any())
+    if left and right:
+        # Something wide in front also reaches both sides: "both" only if the center is free.
+        return "center" if (np.abs(lat) <= center_band).any() else "both"
+    lateral = float(np.mean(lat))
     if abs(lateral) <= center_band:
         return "center"
     return "left" if lateral > 0 else "right"
+
+
+def in_reach_band(gap, yaw_err, lateral_err, profile, yaw_tol=0.10, lateral_tol=0.08):
+    """Gap inside the reach band and yaw/lateral errors within relaxed tolerances (rad, m)."""
+    if gap is None or yaw_err is None or lateral_err is None:
+        return False
+    return (profile.gap_min - 0.01 <= gap <= profile.gap_max + 0.01
+            and abs(yaw_err) <= yaw_tol and abs(lateral_err) <= lateral_tol)
 
 
 def ideal_candidate(candidates, profile):
@@ -263,7 +275,8 @@ def line_face_candidates(p1, p2, normal, front, half_width, profile, target=None
     length = float(np.linalg.norm(d))
     u = d / length if length > 1e-6 else np.array([-n[1], n[0]])
     yaw = math.atan2(n[1], n[0])
-    # Base centre may go up to `edge_margin` past each end of the face.
+    # Keep the base mostly in front of the face: centre can go up to
+    # `edge_margin` past each end (default half the base width).
     margin = half_width if edge_margin is None else edge_margin
     t_lo, t_hi = -margin, length + margin
     if target is not None:
@@ -353,34 +366,55 @@ def rank(candidates, profile, weights=None, grid=None, samples=None, robot=None,
     return valid, candidates
 
 
+def footprint_cost_field(grid, xs, ys, yaw, samples, ignore=None, unknown_cost=0):
+    """footprint_cost() at every lattice pose (xs[i], ys[j], yaw) at once: a C-space cost map."""
+    xs, ys = np.asarray(xs, dtype=float), np.asarray(ys, dtype=float)
+    # Unknown cells already replaced, plus a border that stands for "out of the grid".
+    cells = np.pad(grid.cells.T, 1, constant_values=-1).astype(np.int32)
+    cells[(cells < 0) | (cells == NO_INFORMATION)] = unknown_cost
+    field = np.zeros((len(xs), len(ys)), dtype=np.int32)
+    offsets = transform_points(np.asarray(samples, dtype=float), 0.0, 0.0, yaw)
+    for ox, oy in offsets:
+        wx, wy = xs + ox, ys + oy
+        mx = np.floor((wx - grid.origin_x) / grid.resolution).astype(int)
+        my = np.floor((wy - grid.origin_y) / grid.resolution).astype(int)
+        rows = cells.take(np.clip(mx + 1, 0, grid.width + 1), axis=0)
+        vals = rows.take(np.clip(my + 1, 0, grid.height + 1), axis=1)
+        if ignore is not None:
+            i, j = np.nonzero(vals > field)  # the rest cannot raise the maximum
+            vals[i, j] = np.where(ignore(np.stack([wx[i], wy[j]], axis=1)), 0, vals[i, j])
+        np.maximum(field, vals, out=field)
+    return field
+
+
 def footprint_astar(grid, start, goal, yaw, samples, ignore=None, step=None,
-                    cost_weight=1.0, max_expansions=20000):
-    """Holonomic A* over (x, y) at fixed heading `yaw` on `grid`: every node keeps
-    the whole footprint (`samples`) off lethal cells. For short approach legs on
-    the local costmap, where the obstacles nav2's planner lost (thin chair legs)
-    are known. Returns [(x, y), ...] from start to goal, or None."""
+                    cost_weight=1.0, max_expansions=20000, window=1.5):
+    """Fixed-heading footprint A* inside the start/goal box grown by `window` m; [(x, y)...] or None.
+    The lattice is anchored on the goal: rounding it could put it on the obstacle beside it."""
     step = step or grid.resolution
     sx, sy = start
     gx, gy = goal
 
     def key(x, y):
-        return (int(round((x - sx) / step)), int(round((y - sy) / step)))
+        return (int(round((x - gx) / step)), int(round((y - gy) / step)))
 
     def world(k):
-        return sx + k[0] * step, sy + k[1] * step
+        return gx + k[0] * step, gy + k[1] * step
 
-    free_cache = {}
+    start_k, goal_k = key(sx, sy), (0, 0)
+    pad = int(math.ceil(window / step))
+    i_lo, i_hi = min(0, start_k[0]) - pad, max(0, start_k[0]) + pad
+    j_lo, j_hi = min(0, start_k[1]) - pad, max(0, start_k[1]) + pad
+    field = footprint_cost_field(grid, gx + np.arange(i_lo, i_hi + 1) * step,
+                                 gy + np.arange(j_lo, j_hi + 1) * step, yaw, samples, ignore)
 
     def cost(k):
-        if k not in free_cache:
-            x, y = world(k)
-            free_cache[k] = footprint_cost(grid, x, y, yaw, samples, ignore)
-        return free_cache[k]
+        if not (i_lo <= k[0] <= i_hi and j_lo <= k[1] <= j_hi):
+            return LETHAL  # outside the search window
+        return int(field[k[0] - i_lo, k[1] - j_lo])
 
-    goal_k = key(gx, gy)
     if cost(goal_k) >= LETHAL:
         return None
-    start_k = (0, 0)
     moves = [(dx, dy, math.hypot(dx, dy)) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if dx or dy]
     h = lambda k: math.hypot(k[0] - goal_k[0], k[1] - goal_k[1])  # noqa: E731
     openq = [(h(start_k), 0.0, start_k)]
@@ -395,8 +429,7 @@ def footprint_astar(grid, start, goal, yaw, samples, ignore=None, step=None,
                 path.append(world(k))
                 k = came[k]
             path.reverse()
-            path[-1] = (gx, gy)
-            return path
+            return [(sx, sy)] + (path[1:] or [(gx, gy)])
         if gk > g.get(k, math.inf):
             continue
         expansions += 1
@@ -413,14 +446,23 @@ def footprint_astar(grid, start, goal, yaw, samples, ignore=None, step=None,
     return None
 
 
-def halfplane_ignore(point_on_face, normal, margin):
-    """Ignore cells on/behind a flat face: (p - face) . n > -margin."""
+def halfplane_ignore(point_on_face, normal, margin, p1=None, p2=None, extend=0.0):
+    """Ignore cells on/behind a flat face: (p - face) . n > -margin. With `p1`-`p2`, only
+    along that segment (+ `extend`), so something flush beside the surface still counts."""
     p0 = np.asarray(point_on_face, dtype=float)
     n = np.asarray(normal, dtype=float)
     n = n / (np.linalg.norm(n) + 1e-12)
+    if p1 is None or p2 is None:
+        def fn(world):
+            return (world - p0) @ n > -margin
+        return fn
+    u = np.array([-n[1], n[0]])
+    t1, t2 = sorted((float((np.asarray(p1, dtype=float) - p0) @ u),
+                     float((np.asarray(p2, dtype=float) - p0) @ u)))
 
     def fn(world):
-        return (world - p0) @ n > -margin
+        t = (world - p0) @ u
+        return ((world - p0) @ n > -margin) & (t >= t1 - extend) & (t <= t2 + extend)
     return fn
 
 
@@ -439,7 +481,7 @@ def load_weights(data, key):
 
 
 def load_profiles(data):
-    """Parse the `profiles` mapping of approach_profiles.yaml."""
+    """Parse a profile mapping of approach_profiles.yaml (`surfaces` or `points`)."""
     out = {}
     for name, p in (data or {}).items():
         out[name] = ReachProfile(float(p["gap"]), float(p["gap_min"]),
