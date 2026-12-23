@@ -87,6 +87,20 @@ harness's own limits are at the end of `config/scoresheets/hric.yaml`.
 
 Not covered: the real gesture detector, face recognition, STT, echo and noise.
 
+### What the robot still lacks
+
+Seen in the sim runs of December 2026, with the task manager as it is:
+
+| Gap | Effect | Issue |
+|---|---|---|
+| The arm turns to a new speaker at 0.15 rad/s, after about 2 s to notice them | It takes 3.4 to 6.4 s, so "follow speaker changes" is lost | #1612 |
+| Only the word "stop" interrupts the robot | A guest who just starts talking is talked over | #1606 |
+| The approach path ignores bystanders | It passed 0.39 m from one | #1613 |
+| After a failed goal the task manager waits 90 s | Two failed goals cost most of a room's points | #1651 |
+| A guest who calls the robot must also raise a hand | The robot cannot find them by voice | #1611 |
+
+"About 2 s to notice" is the delay the stand-in copies from the real talking detector.
+
 ## Run directory
 
 `docker/simulation/logs/runs/<task>_seed<N>_<time>/`
