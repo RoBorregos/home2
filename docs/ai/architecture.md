@@ -10,7 +10,7 @@ Each area typically corresponds to a set of ROS 2 packages and containers:
 - **Human-Robot Interaction (HRI)**: Manages communication with users through voice, visual interfaces, and social behaviors.
 - **Navigation**: Responsible for localization, mapping, and path planning.
 - **Manipulation**: Controls the robotic arms and grippers for tasks like picking and placing objects.
-- **Integration**: Orchestrates the interaction between multiple areas to fulfill complex service robot challenges.
+- **Integration**: Orchestrates the interaction between multiple areas to fulfill complex service robot challenges. New task managers are written as behaviour trees; see [Task manager behaviour trees](task_manager_bt.md).
 
 ## Execution Model
 
