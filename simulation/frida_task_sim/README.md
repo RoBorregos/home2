@@ -94,6 +94,7 @@ Seen in the sim runs of December 2026, with the task manager as it is:
 | Gap | Effect | Issue |
 |---|---|---|
 | The arm turns to a new speaker at 0.15 rad/s, after about 2 s to notice them | It takes 3.4 to 6.4 s, so "follow speaker changes" is lost | #1612 |
+| A second guest outside the camera view is not noticed when they talk | Their question joins the first guest's conversation and both follow-ups fail (seed 9) | #1608, #1612 |
 | Only the word "stop" interrupts the robot | A guest who just starts talking is talked over | #1606 |
 | The approach path ignores bystanders | It passed 0.39 m from one | #1613 |
 | After a failed goal the task manager waits 90 s | Two failed goals cost most of a room's points | #1651 |
