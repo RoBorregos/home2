@@ -1791,10 +1791,23 @@ class TableDocker(Node):
                         grid, pose[0], pose[1], pose[2], self._fp_samples, ignore) >= ap.LETHAL:
                     self._stop()
                     return False, self._memory_hit_msg(grid, pose, ignore)
+                # Something seen since the path was made: stop with room left to go around it.
+                if grid is not None and self._blocked_ahead(grid, pts, yaws, idx, ignore):
+                    self._stop()
+                    return False, "new obstacle on the path"
             self._publish_cmd(vx, vy, wz)
             time.sleep(dt)
         self._stop()
         return False, "aborted (shutdown)"
+
+    def _blocked_ahead(self, grid, pts, yaws, idx, ignore, distance=0.40):
+        """Whether the footprint hits something on the next `distance` m of the path."""
+        for i in range(idx + 1, len(pts)):
+            if math.hypot(*(pts[i] - pts[idx])) > distance:
+                return False
+            if ap.footprint_cost(grid, pts[i][0], pts[i][1], yaws[i], self._fp_samples, ignore) >= ap.LETHAL:
+                return True
+        return False
 
     def _memory_hit_msg(self, grid, pose, ignore):
         """'remembered obstacle at the footprint' plus where it is (base_link)."""
@@ -2099,6 +2112,11 @@ class TableDocker(Node):
             self._remember = True
             self._plan = None
             self._blocked = None
+            scans = list(self._scan_buf)
+        # nav2's costmap can miss chair legs: start from what the lidar just saw.
+        for scan in scans:
+            if (self.get_clock().now() - RclpyTime.from_msg(scan.header.stamp)).nanoseconds * 1e-9 <= 2.0:
+                self._remember_scan_hits(scan)
         self._dock_deadline = self._now() + self.dock_timeout
         self._timings, self._path_used, self._degraded = {}, "", False
         self._nav2_awake = False
@@ -2257,7 +2275,9 @@ class TableDocker(Node):
                 break
             # Flat faces: look only at the strip ahead (a round table needs its arc).
             new, shift = self._replan(profile, plan, narrow=profile.shape == "line")
-            if shift <= self.refine_shift:
+            err = self._dock_errors()
+            # A small shift is worth a move only when the dock ended outside the band.
+            if shift <= self.refine_shift and (err is None or err[0] <= profile.gap_max):
                 break
             if shift > self.replan_shift + 0.10:
                 # A big jump is a different spot, not a correction: no blind moves.
@@ -2471,7 +2491,7 @@ class TableDocker(Node):
             n, q = pb["normal"], pb["q"]
             e_yaw = reduce_angle_mod_pi(math.atan2(n[1], n[0]))   # want robot +x along normal
             y_err = float(q[1])                                    # planned point straight ahead
-            clearance = float(n @ q) - self.front                  # robot front -> face
+            clearance = to_face = float(n @ q) - self.front        # robot front -> face
             front = self._live_front_clearance()
             if front is not None and abs(e_yaw) < 0.1:
                 clearance = min(clearance, front)                  # never closer than seen
@@ -2523,6 +2543,9 @@ class TableDocker(Node):
                 # The base coasts after the last command: judge the pose on a scan taken at rest.
                 if settled >= self.settle_cycles and self._scan_since(at_rest + Duration(seconds=0.2)):
                     self._stop()
+                    if to_face - gap > self.replan_shift + 0.10:
+                        # Next to something that is not the surface, such as a chair.
+                        return False, f"Something is in the way, {to_face:.2f}m before the surface"
                     self._publish_markers(self._face_in_base(), None)
                     return True, (f"Docked: gap={clearance:.3f}m (planned {gap:.2f}) "
                                   f"lateral_err={plan['lateral']:.2f}m "
