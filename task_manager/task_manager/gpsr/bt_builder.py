@@ -42,8 +42,15 @@ def _wrap_action(
     on_complete: Optional[Callable[[PlanAction, Any, Any], None]],
     retry_count: int,
     on_start: Optional[Callable[[PlanAction], None]] = None,
+    should_pause: Optional[Callable[[], bool]] = None,
 ) -> py_trees.behaviour.Behaviour:
-    leaf = ActionLeaf(plan_action, handlers, on_complete=on_complete, on_start=on_start)
+    leaf = ActionLeaf(
+        plan_action,
+        handlers,
+        on_complete=on_complete,
+        on_start=on_start,
+        should_pause=should_pause,
+    )
     kind = getattr(plan_action.action, "action", "")
     timeout = py_trees.decorators.Timeout(
         name=f"to({kind})",
@@ -66,6 +73,7 @@ def build_tree(
     on_fallback_entry: Optional[Callable[[], None]] = None,
     is_completed: Optional[Callable[[PlanAction], bool]] = None,
     on_action_start: Optional[Callable[[PlanAction], None]] = None,
+    should_pause: Optional[Callable[[], bool]] = None,
 ) -> py_trees.behaviour.Behaviour:
     """Build the GPSR behaviour tree for ``plan``.
 
@@ -94,6 +102,8 @@ def build_tree(
             restart).
         on_action_start: optional callback invoked before every action
             with ``(plan_action)``.
+        should_pause: optional predicate checked before every action; while
+            it is true the tree stays RUNNING without starting the action.
 
     Returns:
         the root Selector behaviour ready for ``tick()``.
@@ -102,7 +112,12 @@ def build_tree(
     for pa in plan.actions:
         interleaved_seq.add_child(
             _wrap_action(
-                pa, subtask_handlers, on_action_complete, retry_count, on_start=on_action_start
+                pa,
+                subtask_handlers,
+                on_action_complete,
+                retry_count,
+                on_start=on_action_start,
+                should_pause=should_pause,
             )
         )
 
@@ -126,6 +141,7 @@ def build_tree(
                 name=f"fallback_cmd{cmd_idx}",
                 is_completed=is_completed,
                 on_start=on_action_start,
+                should_pause=should_pause,
             )
         )
 

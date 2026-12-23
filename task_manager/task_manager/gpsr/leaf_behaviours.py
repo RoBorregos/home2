@@ -95,6 +95,7 @@ class ActionLeaf(py_trees.behaviour.Behaviour):
         on_complete: Optional[Callable[[PlanAction, Any, Any], None]] = None,
         name: Optional[str] = None,
         on_start: Optional[Callable[[PlanAction], None]] = None,
+        should_pause: Optional[Callable[[], bool]] = None,
     ):
         kind = getattr(plan_action.action, "action", "?")
         super().__init__(name=name or f"{kind}#{plan_action.source_cmd}.{plan_action.source_idx}")
@@ -103,8 +104,11 @@ class ActionLeaf(py_trees.behaviour.Behaviour):
         self._method = _resolve_method(kind, subtask_handlers)
         self._on_complete = on_complete
         self._on_start = on_start
+        self._should_pause = should_pause
 
     def update(self) -> py_trees.common.Status:
+        if self._should_pause is not None and self._should_pause():
+            return py_trees.common.Status.RUNNING
         if self._method is None:
             kind = getattr(self._plan_action.action, "action", "")
             self.logger.error(
@@ -140,6 +144,7 @@ class SequentialFallbackLeaf(py_trees.behaviour.Behaviour):
         name: Optional[str] = None,
         is_completed: Optional[Callable[[PlanAction], bool]] = None,
         on_start: Optional[Callable[[PlanAction], None]] = None,
+        should_pause: Optional[Callable[[], bool]] = None,
     ):
         if not per_command_actions:
             raise ValueError("SequentialFallbackLeaf requires at least one action")
@@ -154,7 +159,9 @@ class SequentialFallbackLeaf(py_trees.behaviour.Behaviour):
             (pa, _resolve_method(getattr(pa.action, "action", ""), subtask_handlers))
             for pa in per_command_actions
         ]
-        self._started = False
+        self._should_pause = should_pause
+        self._skip: Optional[List[bool]] = None  # computed on the first update
+        self._next = 0
 
     def _resume_skip_mask(self) -> List[bool]:
         """Compute which resolved actions to skip when resuming.
@@ -193,17 +200,21 @@ class SequentialFallbackLeaf(py_trees.behaviour.Behaviour):
         return skip
 
     def update(self) -> py_trees.common.Status:
-        if not self._started:
-            self._started = True
+        if self._skip is None:
+            self._skip = self._resume_skip_mask()
             if self._resolved:
                 cmd_idx = self._resolved[0][0].source_cmd
                 self.logger.info(
                     f"fallback running cmd_idx={cmd_idx}, " f"{len(self._resolved)} actions"
                 )
-        skip = self._resume_skip_mask()
-        for idx, (pa, method) in enumerate(self._resolved):
+        while self._next < len(self._resolved):
+            if self._should_pause is not None and self._should_pause():
+                return py_trees.common.Status.RUNNING
+            idx = self._next
+            pa, method = self._resolved[idx]
+            self._next += 1
             kind = getattr(pa.action, "action", "")
-            if skip[idx]:
+            if self._skip[idx]:
                 self.logger.info(f"resume: skipping {kind} cmd={pa.source_cmd} idx={pa.source_idx}")
                 continue
             if method is None:
