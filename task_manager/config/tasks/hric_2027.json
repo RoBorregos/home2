@@ -5,7 +5,7 @@
   "close_margin_s": 20,
   "search_s": 25,
   "search_pans": [0, -45, 45],
-  "gestures": ["raising_right_arm", "raising_left_arm"],
+  "gestures": ["raising_right_arm", "raising_left_arm", "waving"],
   "standoff_m": 1.0,
   "wake_keyword": "frida",
   "stop_keyword": "stop",
