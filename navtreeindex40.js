@@ -1,5 +1,15 @@
 var NAVTREEINDEX40 =
 {
+"md_docs_interfaces.html#autotoc_md328":[29,1],
+"md_docs_interfaces.html#autotoc_md329":[29,1,0],
+"md_docs_interfaces.html#autotoc_md330":[29,1,1],
+"md_docs_jetpack7_jazzy_migration.html":[30],
+"md_docs_jetpack7_jazzy_migration.html#autotoc_md332":[30,0],
+"md_docs_jetpack7_jazzy_migration.html#autotoc_md333":[30,1],
+"md_docs_jetpack7_jazzy_migration.html#autotoc_md334":[30,2],
+"md_docs_jetpack7_jazzy_migration.html#autotoc_md335":[30,3],
+"md_docs_jetpack7_jazzy_migration.html#autotoc_md336":[30,4],
+"md_docs_jetpack7_jazzy_migration.html#autotoc_md337":[30,5],
 "md_docs_jetpack7_jazzy_migration.html#autotoc_md338":[30,6],
 "md_docs_jetpack7_jazzy_migration.html#autotoc_md339":[30,7],
 "md_docs_jetpack7_jazzy_migration.html#autotoc_md340":[30,8],
@@ -239,15 +249,5 @@ var NAVTREEINDEX40 =
 "md_vision_benchmarks_embedding_gallery_README.html#autotoc_md174":[13,1],
 "md_vision_benchmarks_embedding_gallery_README.html#autotoc_md175":[13,2],
 "md_vision_benchmarks_embedding_gallery_README.html#autotoc_md176":[13,3],
-"md_vision_benchmarks_embedding_gallery_README.html#autotoc_md177":[13,4],
-"md_vision_benchmarks_embedding_gallery_README.html#autotoc_md178":[13,5],
-"md_vision_benchmarks_embedding_gallery_README.html#autotoc_md179":[13,6],
-"md_vision_packages_object_detector_2d_scripts_embedding_gallery_README.html":[14],
-"md_vision_packages_object_detector_2d_scripts_embedding_gallery_README.html#autotoc_md181":[14,0],
-"md_vision_packages_object_detector_2d_scripts_embedding_gallery_README.html#autotoc_md182":[14,1],
-"md_vision_packages_object_detector_2d_scripts_embedding_gallery_README.html#autotoc_md183":[14,2],
-"md_vision_packages_object_detector_2d_scripts_embedding_gallery_README.html#autotoc_md184":[14,3],
-"md_vision_packages_object_detector_2d_scripts_embedding_gallery_README.html#autotoc_md185":[14,4],
-"mediapipe__detector_8py.html":[44,0,7,1,1,1,0,2],
-"mediapipe__detector_8py.html#acac159582d35f5a57a1495ff048a645f":[44,0,7,1,1,1,0,2,1]
+"md_vision_benchmarks_embedding_gallery_README.html#autotoc_md177":[13,4]
 };

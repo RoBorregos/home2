@@ -109,6 +109,8 @@ Public Member Functions</h2></td></tr>
 <tr class="separator:af6198b105e940c993a532a8388b561f8"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a17aa6828b6f09a9f61e846cea2e60b88"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classtask__manager_1_1utils_1_1status_1_1Status.html">Status</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classtask__manager_1_1subtask__managers_1_1hri__tasks_1_1HRITasks.html#a17aa6828b6f09a9f61e846cea2e60b88">say</a> (self, str text, bool wait=True, float speed=1.15, <a class="el" href="classtask__manager_1_1utils_1_1time__budget_1_1Priority.html">Priority</a> priority=<a class="el" href="classtask__manager_1_1utils_1_1time__budget_1_1Priority.html#ac138ac810ad85f931d596710f247bcbf">Priority.MUST</a>)</td></tr>
 <tr class="separator:a17aa6828b6f09a9f61e846cea2e60b88"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:affdfe3f63c0e4e0f3e973c893f8bb07f"><td class="memItemLeft" align="right" valign="top">tuple[<a class="el" href="classtask__manager_1_1utils_1_1status_1_1Status.html">Status</a>, str]&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classtask__manager_1_1subtask__managers_1_1hri__tasks_1_1HRITasks.html#affdfe3f63c0e4e0f3e973c893f8bb07f">say_interruptible</a> (self, str text, tuple keywords=(&quot;stop&quot;,), float speed=1.15)</td></tr>
+<tr class="separator:affdfe3f63c0e4e0f3e973c893f8bb07f"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a18ea00517312c0385f571c8a9a7a1c95"><td class="memItemLeft" align="right" valign="top">bool|Future&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classtask__manager_1_1subtask__managers_1_1hri__tasks_1_1HRITasks.html#a18ea00517312c0385f571c8a9a7a1c95">check_coherence</a> (self, str text, bool is_async=False)</td></tr>
 <tr class="separator:a18ea00517312c0385f571c8a9a7a1c95"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a3645a215289e1cbe97c6196c6a09b216"><td class="memItemLeft" align="right" valign="top">str|Future&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classtask__manager_1_1subtask__managers_1_1hri__tasks_1_1HRITasks.html#a3645a215289e1cbe97c6196c6a09b216">extract_data</a> (self, query, complete_text, context=&quot;&quot;, is_async=False)</td></tr>
@@ -202,10 +204,14 @@ Public Attributes</h2></td></tr>
 <tr class="separator:a6bbd88d8fdeb1e95528d50098df3a931"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ae5c294eb45ec75f1040ca12a64e10372"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classtask__manager_1_1subtask__managers_1_1hri__tasks_1_1HRITasks.html#ae5c294eb45ec75f1040ca12a64e10372">keyword</a></td></tr>
 <tr class="separator:ae5c294eb45ec75f1040ca12a64e10372"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a797e07638121c1fcfc947ebe97babdbe"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classtask__manager_1_1subtask__managers_1_1hri__tasks_1_1HRITasks.html#a797e07638121c1fcfc947ebe97babdbe">keywords_heard</a></td></tr>
+<tr class="separator:a797e07638121c1fcfc947ebe97babdbe"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ae1ec14bb49746a256381d8df059d2789"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classtask__manager_1_1subtask__managers_1_1hri__tasks_1_1HRITasks.html#ae1ec14bb49746a256381d8df059d2789">budget</a></td></tr>
 <tr class="separator:ae1ec14bb49746a256381d8df059d2789"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a6fb0c4a15c5e029ca5d7e36263d50974"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classtask__manager_1_1subtask__managers_1_1hri__tasks_1_1HRITasks.html#a6fb0c4a15c5e029ca5d7e36263d50974">speak_service</a></td></tr>
 <tr class="separator:a6fb0c4a15c5e029ca5d7e36263d50974"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a2ed699b5c38118e71da22c1000549025"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classtask__manager_1_1subtask__managers_1_1hri__tasks_1_1HRITasks.html#a2ed699b5c38118e71da22c1000549025">stop_speaking_service</a></td></tr>
+<tr class="separator:a2ed699b5c38118e71da22c1000549025"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a034c2802fed0aab16f50ac298eb63ef7"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classtask__manager_1_1subtask__managers_1_1hri__tasks_1_1HRITasks.html#a034c2802fed0aab16f50ac298eb63ef7">extract_data_service</a></td></tr>
 <tr class="separator:a034c2802fed0aab16f50ac298eb63ef7"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:aff081fb19ba941a2838b3a722b99115f"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classtask__manager_1_1subtask__managers_1_1hri__tasks_1_1HRITasks.html#aff081fb19ba941a2838b3a722b99115f">task</a></td></tr>
@@ -307,6 +313,8 @@ Protected Member Functions</h2></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="pro-attribs" name="pro-attribs"></a>
 Protected Attributes</h2></td></tr>
+<tr class="memitem:a92288cbd2d7557c564c7143ae7e1005f"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classtask__manager_1_1subtask__managers_1_1hri__tasks_1_1HRITasks.html#a92288cbd2d7557c564c7143ae7e1005f">_stop_keywords</a></td></tr>
+<tr class="separator:a92288cbd2d7557c564c7143ae7e1005f"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:aec3fad2858fd217f545c00aa9b8c5beb"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classtask__manager_1_1subtask__managers_1_1hri__tasks_1_1HRITasks.html#aec3fad2858fd217f545c00aa9b8c5beb">_active_goals</a></td></tr>
 <tr class="separator:aec3fad2858fd217f545c00aa9b8c5beb"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:abd5d84b344792d31c248b3ab0bb18651"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classtask__manager_1_1subtask__managers_1_1hri__tasks_1_1HRITasks.html#abd5d84b344792d31c248b3ab0bb18651">_action_client</a></td></tr>
@@ -2222,6 +2230,47 @@ captures.jsonl) and shows it in the end-of-task gallery.
 when the time budget can no longer afford them (~15 chars per second of speech).</pre> 
 </div>
 </div>
+<a id="affdfe3f63c0e4e0f3e973c893f8bb07f" name="affdfe3f63c0e4e0f3e973c893f8bb07f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#affdfe3f63c0e4e0f3e973c893f8bb07f">&#9670;&#160;</a></span>say_interruptible()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"> tuple[<a class="el" href="classtask__manager_1_1utils_1_1status_1_1Status.html">Status</a>, str] task_manager.subtask_managers.hri_tasks.HRITasks.say_interruptible </td>
+          <td>(</td>
+          <td class="paramtype">&#160;</td>
+          <td class="paramname"><em>self</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">str&#160;</td>
+          <td class="paramname"><em>text</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">tuple &#160;</td>
+          <td class="paramname"><em>keywords</em> = <code>(&quot;stop&quot;,)</code>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float &#160;</td>
+          <td class="paramname"><em>speed</em> = <code>1.15</code>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<pre class="fragment">Speak until the guest says one of keywords. Returns (status, unsaid): on an
+interruption the status is TARGET_NOT_FOUND and unsaid starts at the sentence that was cut.</pre> 
+</div>
+</div>
 <a id="a07442c8596da91465171bef40d4eaff7" name="a07442c8596da91465171bef40d4eaff7"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a07442c8596da91465171bef40d4eaff7">&#9670;&#160;</a></span>send_display_answer()</h2>
 
@@ -2518,6 +2567,28 @@ Returns:
       <table class="memname">
         <tr>
           <td class="memname">task_manager.subtask_managers.hri_tasks.HRITasks._start_button_sub</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">protected</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a92288cbd2d7557c564c7143ae7e1005f" name="a92288cbd2d7557c564c7143ae7e1005f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a92288cbd2d7557c564c7143ae7e1005f">&#9670;&#160;</a></span>_stop_keywords</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">task_manager.subtask_managers.hri_tasks.HRITasks._stop_keywords</td>
         </tr>
       </table>
   </td>
@@ -2901,6 +2972,20 @@ Returns:
 
 </div>
 </div>
+<a id="a797e07638121c1fcfc947ebe97babdbe" name="a797e07638121c1fcfc947ebe97babdbe"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a797e07638121c1fcfc947ebe97babdbe">&#9670;&#160;</a></span>keywords_heard</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">task_manager.subtask_managers.hri_tasks.HRITasks.keywords_heard</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="a6bbd88d8fdeb1e95528d50098df3a931" name="a6bbd88d8fdeb1e95528d50098df3a931"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a6bbd88d8fdeb1e95528d50098df3a931">&#9670;&#160;</a></span>last_door_event</h2>
 
@@ -3155,6 +3240,20 @@ Returns:
       <table class="memname">
         <tr>
           <td class="memname">task_manager.subtask_managers.hri_tasks.HRITasks.start_button_clicked</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a2ed699b5c38118e71da22c1000549025" name="a2ed699b5c38118e71da22c1000549025"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a2ed699b5c38118e71da22c1000549025">&#9670;&#160;</a></span>stop_speaking_service</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">task_manager.subtask_managers.hri_tasks.HRITasks.stop_speaking_service</td>
         </tr>
       </table>
 </div><div class="memdoc">

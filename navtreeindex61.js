@@ -1,5 +1,17 @@
 var NAVTREEINDEX61 =
 {
+"test__hri__manager_8py.html#ab0d96c360f16ca4bf9e348545a3dd33d":[44,0,6,1,1,8,18],
+"test__hri__manager_8py.html#abb23aef8530c3d557e35e713c81183be":[44,0,6,1,1,8,32],
+"test__hri__manager_8py.html#ac330ac2e0246dd47c099911764ed1f04":[44,0,6,1,1,8,13],
+"test__hri__manager_8py.html#ac713b6ca58e1f79405b191962bd50523":[44,0,6,1,1,8,8],
+"test__hri__manager_8py.html#acba16bc04fcf4b594f5c4335ff8f9239":[44,0,6,1,1,8,26],
+"test__hri__manager_8py.html#ad0c1a984ac31ae73bc99c573fbcfbe1f":[44,0,6,1,1,8,11],
+"test__hri__manager_8py.html#ad1afdc4bd1aac351029411361b8c7f38":[44,0,6,1,1,8,31],
+"test__hri__manager_8py.html#ad6e339590c518dbf7c365f89e90b8be8":[44,0,6,1,1,8,36],
+"test__hri__manager_8py.html#adc9eb09510b4382c10329bd2d6aa0b63":[44,0,6,1,1,8,38],
+"test__hri__manager_8py.html#afab82146d21339556bbeec1207843778":[44,0,6,1,1,8,40],
+"test__hric__vision_8py.html":[44,0,6,1,1,9],
+"test__hric__vision_8py.html#a2db7dfb185f802c0957cfe40bf1382f9":[44,0,6,1,1,9,3],
 "test__hric__vision_8py.html#a3291e13d1f93a9beb5d433d8504a1159":[44,0,6,1,1,9,2],
 "test__hric__vision_8py.html#af14119504e89100b9ebff686bbcbc04c":[44,0,6,1,1,9,1],
 "test__manager_8py.html":[44,0,6,1,1,10],
@@ -237,17 +249,5 @@ var NAVTREEINDEX61 =
 "test__shelf__geometry_8py.html#a842cbf131c6c90b59e3b7fe3d7e0d807":[44,0,3,1,4,5,0,30],
 "test__shelf__geometry_8py.html#a850084446f40d37c38752c69e7756183":[44,0,3,1,4,5,0,36],
 "test__shelf__geometry_8py.html#a88ad93b6f2ea568646987c7f0167e5a7":[44,0,3,1,4,5,0,13],
-"test__shelf__geometry_8py.html#a8a6283277ed187947a35c9e0fb47b2b8":[44,0,3,1,4,5,0,25],
-"test__shelf__geometry_8py.html#a8ec638e2003af68214811460c59c6f05":[44,0,3,1,4,5,0,43],
-"test__shelf__geometry_8py.html#ab036592d18faa253c258786b6de6a5f1":[44,0,3,1,4,5,0,31],
-"test__shelf__geometry_8py.html#ab4d7d1ab15356652d92d3aa9aac0cd7b":[44,0,3,1,4,5,0,21],
-"test__shelf__geometry_8py.html#abb5102a27db778cfbcf81088d60fcc60":[44,0,3,1,4,5,0,27],
-"test__shelf__geometry_8py.html#ac53d91df424e5a21ca07d7e7c00a981d":[44,0,3,1,4,5,0,8],
-"test__shelf__geometry_8py.html#ac808c042f9567ea8a6d90c8ed994be57":[44,0,3,1,4,5,0,35],
-"test__shelf__geometry_8py.html#aca6b8ee5c85a8de3af10a804790c75ca":[44,0,3,1,4,5,0,37],
-"test__shelf__geometry_8py.html#ad1af1923a8e7d323c4fea6cdcfe55562":[44,0,3,1,4,5,0,26],
-"test__shelf__geometry_8py.html#ae9cf954ad8de253e495ff36c13ed77e4":[44,0,3,1,4,5,0,46],
-"test__shelf__geometry_8py.html#aea551b1d53a028454317455cf0cdee02":[44,0,3,1,4,5,0,16],
-"test__shelf__geometry_8py.html#aec29251514b91576097eb4af3d0bf799":[44,0,3,1,4,5,0,34],
-"test__shelf__geometry_8py.html#aef9a3c5cb3026a764ca63a67a4d140c2":[44,0,3,1,4,5,0,29]
+"test__shelf__geometry_8py.html#a8a6283277ed187947a35c9e0fb47b2b8":[44,0,3,1,4,5,0,25]
 };

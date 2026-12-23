@@ -8,6 +8,7 @@ var namespacetask__manager_1_1subtask__managers_1_1hri__tasks =
     [ "is_hotword_echo", "namespacetask__manager_1_1subtask__managers_1_1hri__tasks.html#a777191aced37b2e9d84283ee03b74eb2", null ],
     [ "match_hotwords", "namespacetask__manager_1_1subtask__managers_1_1hri__tasks.html#a5be58f8f40c0c8032fc87d8825022883", null ],
     [ "remove_punctuation", "namespacetask__manager_1_1subtask__managers_1_1hri__tasks.html#ad3289042cb213f59aa6594b68d43bd1a", null ],
+    [ "split_sentences", "namespacetask__manager_1_1subtask__managers_1_1hri__tasks.html#a312ee594e2b61734fccca003ecd572fc", null ],
     [ "InterpreterAvailableCommands", "namespacetask__manager_1_1subtask__managers_1_1hri__tasks.html#a44f64af8d322961b668968e808f3d511", null ],
     [ "node", "namespacetask__manager_1_1subtask__managers_1_1hri__tasks.html#a0a0bb2397299d3fff811cf842302b87d", null ],
     [ "try", "namespacetask__manager_1_1subtask__managers_1_1hri__tasks.html#ae0b3b1c391b51f0bfa80905dcb3cdce5", null ],

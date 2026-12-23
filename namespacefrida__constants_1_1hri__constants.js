@@ -43,6 +43,7 @@ var namespacefrida__constants_1_1hri__constants =
     [ "SPEAK_SERVICE", "namespacefrida__constants_1_1hri__constants.html#a1405902be9440099af248e891e6a796d", null ],
     [ "SPEAKER_TEST_TOPIC", "namespacefrida__constants_1_1hri__constants.html#aa31ca485491b4dd1df0e7d583aaf18bb", null ],
     [ "START_BUTTON_CLIENT", "namespacefrida__constants_1_1hri__constants.html#ab1a983b5885fb90a459dc54c41cf94d0", null ],
+    [ "STOP_SPEAKING_SERVICE", "namespacefrida__constants_1_1hri__constants.html#aa5543d2d56e1937b18a4bf131ffb7653", null ],
     [ "STT_ACTION_SERVER_NAME", "namespacefrida__constants_1_1hri__constants.html#a5a3605a4415d25cb9c77f3f904c2da29", null ],
     [ "STT_SERVICE_NAME", "namespacefrida__constants_1_1hri__constants.html#a05d8fa1eccd50686fbaff0e84170dcb9", null ],
     [ "TASK_STATUS_TOPIC", "namespacefrida__constants_1_1hri__constants.html#ae715c3040df8a138bc6ae9712daa9a93", null ],

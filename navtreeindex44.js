@@ -1,5 +1,16 @@
 var NAVTREEINDEX44 =
 {
+"namespacefrida__constants_1_1vision__constants.html#a255b2b0fb358a3fa07177abf65415c99":[42,0,54,6,52],
+"namespacefrida__constants_1_1vision__constants.html#a28ae7767028a1fb6be896bcdef1aae7e":[42,0,54,6,67],
+"namespacefrida__constants_1_1vision__constants.html#a2d1d397a25e8e57706939623c8941c68":[42,0,54,6,91],
+"namespacefrida__constants_1_1vision__constants.html#a303825d4cbbe9e2e6a578148e07e816c":[42,0,54,6,94],
+"namespacefrida__constants_1_1vision__constants.html#a3291271c82f20dc1ed484aa46aac41b8":[42,0,54,6,30],
+"namespacefrida__constants_1_1vision__constants.html#a34990348c9c206559e830f9c3a79a560":[42,0,54,6,22],
+"namespacefrida__constants_1_1vision__constants.html#a35f4947212352aa1acea10b9df27d3ed":[42,0,54,6,9],
+"namespacefrida__constants_1_1vision__constants.html#a36dd44d3155495112c9e8ccff83938c9":[42,0,54,6,58],
+"namespacefrida__constants_1_1vision__constants.html#a3aa821dd699a5d43dbd7a32417a38d95":[42,0,54,6,79],
+"namespacefrida__constants_1_1vision__constants.html#a4211ec5821d72ea37c79ae48043809ee":[42,0,54,6,106],
+"namespacefrida__constants_1_1vision__constants.html#a42da6e90bfe9dbee154e0b80cd9e36cd":[42,0,54,6,87],
 "namespacefrida__constants_1_1vision__constants.html#a42e694ea5c358b69d244199d28171a1b":[42,0,54,6,43],
 "namespacefrida__constants_1_1vision__constants.html#a4b8e111e56a54c09d20b165b64879b20":[42,0,54,6,19],
 "namespacefrida__constants_1_1vision__constants.html#a4cabd139758d428b8fc4b2affc500de8":[42,0,54,6,96],
@@ -238,16 +249,5 @@ var NAVTREEINDEX44 =
 "namespaceimage__orienter.html#a1b54ffbf3ba4107bf779bee3033a6e26":[42,0,82,2],
 "namespaceinflate__body__spheres.html":[42,0,83],
 "namespaceinflate__body__spheres.html#a1f90a775b7c2e98642874f82cef30e18":[42,0,83,2],
-"namespaceinflate__body__spheres.html#a616cda5cdffc4a2453f7755c4717ac4b":[42,0,83,0],
-"namespaceinflate__body__spheres.html#a9cd297cc022b9e6ed4bd24e40cedcd45":[42,0,83,1],
-"namespacelaunch__nav.html":[42,0,84],
-"namespacelaunch__nav.html#a030fad57712e00e24720791193679fbc":[42,0,84,17],
-"namespacelaunch__nav.html#a0d4772d90a1926c0d4403ecac96a8665":[42,0,84,2],
-"namespacelaunch__nav.html#a0f243d550a43b80aa507f845a9d4cf03":[42,0,84,18],
-"namespacelaunch__nav.html#a1eca33b263b3ea1e2b87696e1f9e71e3":[42,0,84,16],
-"namespacelaunch__nav.html#a246d97e0bb14d53dccb8a46a0ec8514e":[42,0,84,6],
-"namespacelaunch__nav.html#a2df0ee976d79351ff02d519353fc5231":[42,0,84,21],
-"namespacelaunch__nav.html#a39644ed5643c8fc098d8c93b370e3e81":[42,0,84,11],
-"namespacelaunch__nav.html#a3cdcaa925ed4e9485dc5cd79df94a4aa":[42,0,84,15],
-"namespacelaunch__nav.html#a3da170e4ebb2dd5830edfe36bd95d509":[42,0,84,7]
+"namespaceinflate__body__spheres.html#a616cda5cdffc4a2453f7755c4717ac4b":[42,0,83,0]
 };

@@ -1,5 +1,15 @@
 var NAVTREEINDEX41 =
 {
+"md_vision_benchmarks_embedding_gallery_README.html#autotoc_md178":[13,5],
+"md_vision_benchmarks_embedding_gallery_README.html#autotoc_md179":[13,6],
+"md_vision_packages_object_detector_2d_scripts_embedding_gallery_README.html":[14],
+"md_vision_packages_object_detector_2d_scripts_embedding_gallery_README.html#autotoc_md181":[14,0],
+"md_vision_packages_object_detector_2d_scripts_embedding_gallery_README.html#autotoc_md182":[14,1],
+"md_vision_packages_object_detector_2d_scripts_embedding_gallery_README.html#autotoc_md183":[14,2],
+"md_vision_packages_object_detector_2d_scripts_embedding_gallery_README.html#autotoc_md184":[14,3],
+"md_vision_packages_object_detector_2d_scripts_embedding_gallery_README.html#autotoc_md185":[14,4],
+"mediapipe__detector_8py.html":[44,0,7,1,1,1,0,2],
+"mediapipe__detector_8py.html#acac159582d35f5a57a1495ff048a645f":[44,0,7,1,1,1,0,2,1],
 "merge__multi_8launch_8py.html":[44,0,4,0,0,0,0],
 "merge__multi_8launch_8py.html#aed4bf9362e9c7a4f7e289108d2e92868":[44,0,4,0,0,0,0,0],
 "merger_8py.html":[44,0,6,2,0,3],
@@ -239,15 +249,5 @@ var NAVTREEINDEX41 =
 "namespacecore_1_1report.html#aa28adb34500c86773951c78ab0af54d8":[42,0,15,5,10],
 "namespacecore_1_1report.html#aa69d1cf93882bbcebd705ff43700fe48":[42,0,15,5,14],
 "namespacecore_1_1report.html#acb9d4ac575457df44f539555d6a2c797":[42,0,15,5,16],
-"namespacecore_1_1report.html#ad006332fc7b51fb4800551b40a13186d":[42,0,15,5,13],
-"namespacecore_1_1report.html#ae8fd03c442ff51b566228be32b0c7d5e":[42,0,15,5,12],
-"namespacecore_1_1report.html#aecae975092bc257b287ad107f65eee5e":[42,0,15,5,2],
-"namespacecore_1_1report.html#afa3e1d03634a7a29e05c9f2048d4451e":[42,0,15,5,0],
-"namespacecore_1_1tasks.html":[42,0,15,6],
-"namespacecore_1_1tasks.html#a6bb8946a6d0d0160f02a5fbcd07d795a":[42,0,15,6,6],
-"namespacecore_1_1tasks.html#a99507d9233f1f22342f4567ee509c804":[42,0,15,6,7],
-"namespacecore_1_1tasks.html#ada71ee0884d97526d55dbfaac7b2b534":[42,0,15,6,4],
-"namespacecore_1_1tasks.html#aec806d4e0787e2ea966eb52ce2a12885":[42,0,15,6,5],
-"namespacecustomer__node.html":[42,0,16],
-"namespacecustomer__node.html#a833621105374744f07f7b35488e88e28":[42,0,16,3]
+"namespacecore_1_1report.html#ad006332fc7b51fb4800551b40a13186d":[42,0,15,5,13]
 };
