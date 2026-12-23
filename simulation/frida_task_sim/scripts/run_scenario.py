@@ -43,6 +43,9 @@ GRACE = 20
 # Task runs judge task logic, not grasp quality: a close miss still counts as a grasp
 GRASP_MAX_GAP = 0.06
 
+# Images per second of the robot's camera; nothing in HRIC looks at them
+CAMERA_RATE = {"ppc": 5, "hric": 1}
+
 TASK_MANAGERS = {
     "ppc": ("pickandplace_task_manager.py", "PPC ready"),
     "hric": ("hric_2027_task_manager.py", "HRIC 2027 ready"),
@@ -206,7 +209,7 @@ def start_stack(stack: Stack, scenario: dict, run_dir: str, args):
             f"world:={run_dir}/world.sdf",
             "mobile_base:=true",
             "grasp_assist:=true",
-            "camera_rate:=5",
+            f"camera_rate:={CAMERA_RATE[scenario['task']]}",
             f"objects_file:={run_dir}/grasp_objects.json",
             f"grasp_max_gap:={GRASP_MAX_GAP}",
             f"spawn_x:={x}",

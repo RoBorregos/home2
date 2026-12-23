@@ -235,7 +235,7 @@ def _beside(arena, spot, door, gap=0.9) -> list[float]:
         angle = heading + math.radians(turn)
         x = round(spot[0] + gap * math.cos(angle), 2)
         y = round(spot[1] + gap * math.sin(angle), 2)
-        if arena.walls.is_free(x, y, 0.3):
+        if arena.walls.is_free(x, y, 0.3) and arena.walls.in_sight(door, (x, y)):
             return [x, y]
     raise RuntimeError(f"No free place beside {spot}")
 
