@@ -3,7 +3,8 @@
 """
 HRI Challenge 2027 (four conversation scenarios) as a behaviour tree driven by
 task_manager/config/tasks/hric_2027.json. Vision must run with --gpsr (gesture services).
-Debug: -p start_at:=rooms -p mock_areas:=navigation,vision -p step:=true -p spec_file:=<json>
+Debug: -p start_at:=rooms|retry -p state_file:=<snapshot.json>
+-p mock_areas:=navigation,vision -p step:=true -p spec_file:=<hric_2027.json>
 """
 
 import json
@@ -52,7 +53,7 @@ class Room:
 
 @dataclass
 class HRICState:
-    """What the task remembers; dumped after every leaf."""
+    """What the task remembers; dumped after every leaf and loadable with state_file."""
 
     started_at: float | None = None
     rooms: list = field(default_factory=list)
@@ -69,6 +70,12 @@ class HRICState:
     silences: int = 0
     finished: bool = False
     closed: bool = True
+
+    @classmethod
+    def from_dict(cls, d: dict) -> "HRICState":
+        d = dict(d)
+        d["rooms"] = [Room(**r) for r in d.get("rooms", [])]
+        return cls(**d)
 
 
 def load_spec(path: str = "") -> dict:
@@ -145,7 +152,7 @@ def ambiguity_note(text: str, areas: dict) -> str:
 class HRIC:
     """Task tree: one conversation flow for the four scenarios."""
 
-    PHASES = ("start", "rooms")
+    PHASES = ("start", "rooms", "retry")
 
     def __init__(self, sm, spec: dict, state: HRICState, node, clock=time.time):
         self.sm = sm
@@ -191,94 +198,47 @@ class HRIC:
         s.turns, s.heard, s.reply, s.intent, s.unsaid = [], "", "", "", ""
         s.interrupted, s.finished, s.closed, s.silences = False, False, True, 0
         self.requester_point = None
-        self.sm.manipulation.move_to_position("nav_pose")
-        return self.sm.nav.move_to_location(room.name, "")
+        return self.sm.composite.navigate_and_dock("", dock=False, room=room.name)
 
     def find_requester(self) -> Status:
-        """Sweep for a raised or waving hand; ask for one if nobody signals or only a voice is heard."""
-        vision, manipulation = self.sm.vision, self.sm.manipulation
-        manipulation.move_to_position("front_stare")
-        self.sm.hri.keywords_heard.clear()
-        end = self.elapsed() + self.spec["search_s"]
-        asked = False
-        while self.elapsed() < end:
-            for pan in self.spec["search_pans"]:
-                manipulation.pan_to(pan)
-                for gesture in self.spec["gestures"]:
-                    status, _ = vision.count_by_gesture(gesture)
-                    if status == OK and self.save_requester_point(vision.last_person_points):
-                        return OK
-                if self.sm.vision.mock_data:
-                    return OK
-                if self.spec["wake_keyword"] in self.sm.hri.keywords_heard and not asked:
-                    asked = True
-                    self.sm.hri.say("I heard you. Please raise your hand so I can find you.")
-                if self.elapsed() >= end:
-                    break
-            if not asked:
-                asked = True
-                self.sm.hri.say("If you need help, please raise your hand.")
-        return NOT_FOUND
-
-    def save_requester_point(self, points) -> bool:
-        """Keep the nearest point in the map frame, before the arm moves the camera."""
-        nearest = sorted(points, key=lambda p: p.point.x**2 + p.point.y**2 + p.point.z**2)
-        for point in nearest:
-            self.requester_point = self.sm.nav.to_map_point(point)
-            if self.requester_point is not None:
-                return True
-        return False
+        status, self.requester_point = self.sm.composite.find_person_by_gesture(
+            self.spec["gestures"],
+            timeout=self.spec["search_s"],
+            pans=self.spec["search_pans"],
+            wake_keyword=self.spec["wake_keyword"],
+        )
+        return status
 
     def approach(self) -> Status:
-        self.sm.manipulation.move_to_position("nav_pose")
-        status = OK
-        if self.requester_point is not None:
-            status, _ = self.sm.nav.approach_point(
-                self.requester_point, standoff=self.spec["standoff_m"]
-            )
-        self.sm.manipulation.move_to_position("front_stare")
-        return status
+        return self.sm.composite.approach_person(
+            self.requester_point, standoff=self.spec["standoff_m"]
+        )
 
     def greet(self) -> Status:
         self.state.closed = False
-        self.sm.vision.activate_face_recognition()
-        self.sm.manipulation.follow_face(True)
         text = "Hi, I'm Frida."
         if self.spec["announce_stop"]:
             text += " Say stop if you want to interrupt me."
-        self.sm.hri.say(text + " How can I help you?")
-        # The face node saves the largest face: the requester, right in front of the robot
-        self.sm.vision.save_face_name(self.state.requester)
-        return OK
+        return self.sm.composite.start_conversation(
+            self.state.requester, text + " How can I help you?"
+        )
 
     def listen(self) -> Status:
         s = self.state
-        hotwords = self.sm.hri.location_hotwords()
-        end = self.elapsed() + self.spec["start_silence_s"]
-        s.heard = ""
-        # The echo of Frida's last words can end a hear early, before the guest speaks
-        while not s.heard and self.elapsed() < end:
-            _, s.heard, _ = self.sm.hri.hear(
-                hotwords=hotwords,
-                silence_time=self.spec["silence_s"],
-                start_silence_time=self.spec["start_silence_s"],
-            )
-        only_stop = s.heard.lower().strip(" .,!?") == self.spec["stop_keyword"]
-        if only_stop:
+        _, s.heard, name = self.sm.composite.hear_speaker(
+            timeout=self.spec["start_silence_s"],
+            silence_time=self.spec["silence_s"],
+            hotwords=self.sm.hri.location_hotwords(),
+        )
+        if s.heard.lower().strip(" .,!?") == self.spec["stop_keyword"]:
             s.heard = ""
         if s.heard:
             s.silences = 0
-            s.speaker = self.current_speaker()
+            if name:
+                s.speaker = s.requester if name == s.requester else "other_guest"
             clip = getattr(self.sm.hri, "last_clip_id", "")  # audio in logs/hri_dataset
             s.turns.append({"who": s.speaker, "text": s.heard, "clip_id": clip})
         return OK
-
-    def current_speaker(self) -> str:
-        """The face node publishes the name of whoever moved their lips last."""
-        _, name = self.sm.vision.get_person_name()
-        if not name or self.sm.vision.mock_data:
-            return self.state.speaker
-        return self.state.requester if name == self.state.requester else "other_guest"
 
     def think(self) -> Status:
         s = self.state
@@ -353,28 +313,30 @@ class HRIC:
         return OK
 
     def close(self) -> Status:
-        if not self.state.closed:
-            self.sm.hri.say("Happy to help. Have a nice day, goodbye!")
-            self.state.closed = True
-        self.sm.manipulation.follow_face(False)
-        self.sm.vision.deactivate_face_recognition()
-        return OK
+        farewell = "" if self.state.closed else "Happy to help. Have a nice day, goodbye!"
+        self.state.closed = True
+        return self.sm.composite.end_conversation(farewell)
 
     # ── Loops ──
 
-    def next_room(self):
+    def next_with(self, status: str):
         if self.remaining() < self.spec["min_room_s"]:
             return None
-        rooms = self.state.rooms
-        untried = next((r for r in rooms if r.status == "pending"), None)
-        return untried or next((r for r in rooms if r.status == "skipped"), None)
+        return next((r for r in self.state.rooms if r.status == status), None)
+
+    def next_room(self):
+        return self.next_with("pending")
+
+    def next_retry(self):
+        return self.next_with("skipped")
 
     @staticmethod
-    def room_done(room: Room, ok: bool):
-        if ok:
-            room.status = "done"
-        else:
-            room.status = "skipped" if room.status == "pending" else "failed"
+    def done(room: Room, ok: bool):
+        room.status = "done" if ok else "skipped"
+
+    @staticmethod
+    def done_retry(room: Room, ok: bool):
+        room.status = "done" if ok else "failed"
 
     def next_turn(self):
         s = self.state
@@ -403,14 +365,17 @@ class HRIC:
         )
 
     def build_tree(self, start_at: str = "start"):
-        if start_at not in self.PHASES:
+        phases = {
+            "start": [Action("wait_door", self.wait_door)],
+            "rooms": [ForEach("rooms", self.next_room, self.visit, self.done)],
+            "retry": [ForEach("retry", self.next_retry, self.visit, self.done_retry)],
+        }
+        if start_at not in phases:
             raise ValueError(f"start_at must be one of {self.PHASES}")
-        children = [
-            optional(Action("load_arena", self.load_arena)),
-            ForEach("rooms", self.next_room, self.visit, self.room_done),
-        ]
-        if start_at == "start":
-            children.insert(1, Action("wait_door", self.wait_door))
+        # The arena facts are not in the state, so every start needs them
+        children = [optional(Action("load_arena", self.load_arena))]
+        for phase in self.PHASES[self.PHASES.index(start_at) :]:
+            children += phases[phase]
         return sequence("hric_2027", *children)
 
     def out_of_time(self) -> bool:
@@ -424,16 +389,21 @@ class HRIC2027TM(Node):
         super().__init__("hric_2027_task_manager")
         mock = self.declare_parameter("mock_areas", "").value
         self.start_at = self.declare_parameter("start_at", "start").value
+        state_file = self.declare_parameter("state_file", "").value
         spec_file = self.declare_parameter("spec_file", "").value
         self.step = self.declare_parameter("step", False).value
         self.log_dir = self.declare_parameter("log_dir", "~/.ros/hric_2027_runs").value
 
         mock_areas = [a.strip() for a in mock.split(",") if a.strip()]
         self.sm = SubtaskManager(self, task=Task.HRIC, mock_areas=mock_areas)
+        state = HRICState()
+        if state_file:
+            state = HRICState.from_dict(json.loads(Path(state_file).read_text()))
+        # Node clock so the time budget follows /clock under use_sim_time
         self.hric = HRIC(
             self.sm,
             load_spec(spec_file),
-            HRICState(),
+            state,
             self,
             clock=lambda: self.get_clock().now().nanoseconds / 1e9,
         )
@@ -442,6 +412,7 @@ class HRIC2027TM(Node):
     def run(self):
         hric = self.hric
         if self.start_at != "start":
+            # A snapshot's stamp comes from another run's clock
             hric.state.started_at = hric.clock()
         log = RunLog(
             self.log_dir,

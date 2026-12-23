@@ -11,7 +11,9 @@ import pytest
 
 ROOT = Path(__file__).parents[1]
 MOCKED = (
-    "rclpy rclpy.node ament_index_python ament_index_python.packages "
+    "rclpy rclpy.node rclpy.duration geometry_msgs geometry_msgs.msg tf2_ros tf2_geometry_msgs "
+    "frida_constants frida_constants.manipulation_constants frida_constants.vision_constants "
+    "frida_interfaces frida_interfaces.msg ament_index_python ament_index_python.packages "
     "task_manager.utils.colored_logger "
     "task_manager.utils.subtask_manager"
 ).split()
@@ -23,10 +25,16 @@ def tm(monkeypatch):
         monkeypatch.setitem(sys.modules, name, MagicMock())
     sys.modules["rclpy.node"].Node = object
     monkeypatch.syspath_prepend(str(ROOT))
-    path = ROOT / "scripts" / "hric_2027_task_manager.py"
-    spec = importlib.util.spec_from_file_location("hric_2027", path)
+    composite = ROOT / "task_manager" / "subtask_managers" / "composite_tasks.py"
+    module = load(monkeypatch, "hric_2027", ROOT / "scripts" / "hric_2027_task_manager.py")
+    module.CompositeTasks = load(monkeypatch, "composite_tasks", composite).CompositeTasks
+    return module
+
+
+def load(monkeypatch, name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
-    monkeypatch.setitem(sys.modules, "hric_2027", module)
+    monkeypatch.setitem(sys.modules, name, module)
     spec.loader.exec_module(module)
     return module
 
@@ -66,6 +74,11 @@ class World:
         self.sm.hri.last_clip_id = "clip1"
         self.sm.hri.hear.side_effect = self.hear
         self.sm.hri.answer_with_context.side_effect = self.answer
+        node = MagicMock()
+        node.get_clock().now = lambda: SimpleNamespace(nanoseconds=self.now * 1e9)
+        self.sm.composite = tm.CompositeTasks(
+            node, self.sm.vision, self.sm.nav, self.sm.manipulation, self.sm.hri
+        )
         rules = json.loads((ROOT / "config/tasks/hric_2027.json").read_text())
         rules.update(rooms=list(rooms), **spec)
         self.hric = tm.HRIC(self.sm, rules, tm.HRICState(), None, clock=lambda: self.now)
@@ -189,6 +202,34 @@ def test_room_without_requester_is_retried_last(tm, tmp_path):
     w.run(tmp_path)
     assert visited == ["kitchen", "living_room", "kitchen"]
     assert [r.status for r in w.hric.state.rooms] == ["done", "done"]
+
+
+def test_snapshot_continues_in_the_retry_phase(tm, tmp_path):
+    w = World(tm, [], [], rooms=("kitchen", "living_room"))
+    w.hric.state.rooms[0].status, w.hric.state.rooms[1].status = "done", "skipped"
+    state = tm.HRICState.from_dict(json.loads(json.dumps(tm.asdict(w.hric.state))))
+    hric = tm.HRIC(w.sm, w.hric.spec, state, None, clock=lambda: w.now)
+    state.started_at = 0.0
+    log = tm.RunLog(str(tmp_path), snapshot=lambda: {})
+    tm.TreeRunner(hric.build_tree("retry"), log, hric.out_of_time).run()
+    w.sm.nav.move_to_location.assert_called_once_with("living_room", "")
+    assert [r.status for r in state.rooms] == ["done", "done"]
+
+
+def test_silent_room_asks_for_a_raised_hand_and_fails(tm):
+    w = World(tm, [], [])
+    w.sm.vision.count_by_gesture.side_effect = lambda g: (w.gesture(g)[0] and tm.NOT_FOUND, 0)
+    assert w.hric.find_requester() == tm.NOT_FOUND
+    assert w.said == ["If you need help, please raise your hand."]
+
+
+def test_approach_uses_the_nearest_person(tm):
+    w = World(tm, [], [])
+    far, near = (SimpleNamespace(point=SimpleNamespace(x=0, y=0, z=z)) for z in (3, 1))
+    w.sm.vision.last_person_points = [far, near]
+    assert w.hric.find_requester() == tm.OK
+    w.hric.approach()
+    w.sm.nav.approach_point.assert_called_once_with(near, standoff=1.0)
 
 
 def test_talkative_guest_still_leaves_time_for_the_next_room(tm, tmp_path):
