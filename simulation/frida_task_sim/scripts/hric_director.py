@@ -47,6 +47,8 @@ GESTURE_DELAY, TALKING_DELAY = 0.5, 2.0
 FACE_HZ = 5.0
 # How far away someone can be greeted (m)
 GREETING_RANGE = 3.0
+# Angle from the camera axis of the people a greeting can be for (deg)
+GREETING_ANGLE = 25.0
 # Time between two calls of a guest who calls the robot (s)
 CALL_PERIOD = 6.0
 # Small movement of the guests while they talk (m, s)
@@ -192,8 +194,8 @@ class Director(Node):
     def after_robot_speech(self):
         if self.talk is None or not self.talk.closed or not self.room:
             return
-        self._judge_attention()
         if self.talk.scenario != "bystander":
+            self._judge_attention()
             self.served.add(self.room)
         self.note("closed", room=self.room, scenario=self.talk.scenario)
         self.room = ""
@@ -208,7 +210,9 @@ class Director(Node):
         if not near:
             self.note("scene", detail="the robot greets, but nobody is there")
             return
-        person = min(near, key=self.gaze_error)
+        # The greeting is for the closest person in front of the camera, not for one behind
+        ahead = [p for p in near if self.gaze_error(p) <= GREETING_ANGLE]
+        person = min(ahead or near, key=lambda p: math.dist(base[:2], p["pose"][:2]))
         self.room, self.greeted, self.speaker = (
             person["room"],
             person["id"],
