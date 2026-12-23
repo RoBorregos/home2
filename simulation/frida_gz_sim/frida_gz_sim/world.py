@@ -98,8 +98,12 @@ def build_world(
     walls_file: str,
     extra_models: str = "",
     keep_box=lambda x_min, y_min, x_max, y_max: True,
+    real_time_factor: float = 0.0,
 ) -> tuple[str, str]:
-    """(world SDF, walls OBJ). The world loads the mesh as walls_file, next to it."""
+    """(world SDF, walls OBJ). The world loads the mesh as walls_file, next to it.
+
+    real_time_factor 0 runs as fast as the machine can.
+    """
     with open(map_yaml) as f:
         meta = yaml.safe_load(f)
     image = meta["image"]
@@ -136,7 +140,7 @@ def build_world(
   <world name="{world_name}">
     <physics name="fixed_step" type="dart">
       <max_step_size>0.001</max_step_size>
-      <real_time_factor>0</real_time_factor>
+      <real_time_factor>{real_time_factor:g}</real_time_factor>
     </physics>
 
     <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"/>

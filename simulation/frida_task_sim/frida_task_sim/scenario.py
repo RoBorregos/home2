@@ -4,7 +4,8 @@ import json
 import math
 import random
 
-from frida_task_sim import catalog, venue as venues
+from frida_task_sim import catalog, people, questions, venue as venues
+from frida_task_sim.arena import Arena
 
 # Free space kept between two spawned objects (m)
 SPACING = 0.07
@@ -171,7 +172,83 @@ def ppc(seed: int, venue_name: str = "robocup2026_1") -> dict:
     }
 
 
-GENERATORS = {"ppc": ppc}
+# How a requester asks for attention; "calling" says the robot's name and raises no hand
+CUES = ("raising_right_arm", "raising_left_arm", "waving", "calling")
+
+
+def _facing(spot, target) -> float:
+    return round(math.atan2(target[1] - spot[1], target[0] - spot[0]), 2)
+
+
+def hric(seed: int, venue_name: str = "robocup2026_1") -> dict:
+    """HRI Challenge setup of the 2027 rulebook: one of the four scenarios per room."""
+    rng = random.Random(seed)
+    venue = venues.load(venue_name)
+    arena, cfg = Arena(venue), venue["hric"]
+    kinds = list(questions.SCENARIOS)
+    rng.shuffle(kinds)
+    cast, rooms = [], []
+    colours = sorted(people.COLOURS)
+    for room, kind in zip(cfg["spots"], kinds):
+        spots = [list(s) for s in cfg["spots"][room]]
+        door = arena.safe_place(room)
+        rng.shuffle(spots)
+        guests = [f"{room}_guest_1"]
+        roles = [("requester", spots[0])]
+        if kind == "s4":
+            # The second guest stands beside the first one, on the side with free space
+            guests.append(f"{room}_guest_2")
+            roles.append(("guest", _beside(arena, spots[0], door)))
+        elif kind in ("s1", "s2"):
+            away = max(spots[1:], key=lambda s: math.dist(s, spots[0]))
+            roles.append(("bystander", away))
+        shirts = rng.sample(colours, len(roles))
+        for i, (role, spot) in enumerate(roles):
+            cast.append(
+                {
+                    "id": f"{room}_{role if role == 'bystander' else f'guest_{i + 1}'}",
+                    "room": room,
+                    "role": role,
+                    "colour": shirts[i],
+                    "cue": rng.choice(CUES) if role == "requester" else "",
+                    "pose": [*spot, _facing(spot, door)],
+                }
+            )
+        steps = questions.BUILDERS[kind](rng, arena, room, guests)
+        rooms.append({"room": room, "scenario": kind, "steps": steps})
+    return {
+        "task": "hric",
+        "seed": seed,
+        "venue": venue_name,
+        "time_limit_s": 420,
+        "rooms": rooms,
+        "people": cast,
+        "objects": [],
+        "detector": {"seed": seed, "miss_rate": 0.0, "mislabel_rate": 0.0},
+    }
+
+
+def _beside(arena, spot, door, gap=0.9) -> list[float]:
+    """Free place at arm's length from a guest, both at the same distance from the door."""
+    heading = _facing(spot, door)
+    for turn in (90, -90, 120, -120, 60, -60):
+        angle = heading + math.radians(turn)
+        x = round(spot[0] + gap * math.cos(angle), 2)
+        y = round(spot[1] + gap * math.sin(angle), 2)
+        if arena.walls.is_free(x, y, 0.3):
+            return [x, y]
+    raise RuntimeError(f"No free place beside {spot}")
+
+
+def keep_only(scenario: dict, kinds: list[str]) -> dict:
+    """The same HRIC scenario with only some of the four conversations."""
+    rooms = [r for r in scenario["rooms"] if r["scenario"] in kinds]
+    names = {r["room"] for r in rooms}
+    cast = [p for p in scenario["people"] if p["room"] in names]
+    return {**scenario, "rooms": rooms, "people": cast}
+
+
+GENERATORS = {"ppc": ppc, "hric": hric}
 
 
 def generate(task: str, seed: int, venue_name: str = "robocup2026_1") -> dict:
