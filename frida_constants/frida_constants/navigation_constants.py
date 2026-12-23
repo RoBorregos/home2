@@ -41,7 +41,7 @@ PATROL_SCAN_YAW_TOLERANCE = 35.0  # deg of heading error still counted as scanne
 ### Move to location service
 MOVE_LOCATION_SERVICE = "/navigation/go_to_map_area"
 
-### Dock to table/shelf service (nav_central -> table_docker), with desired offset
+### Dock to table/shelf service (nav_central -> table_docker): surface type + optional target
 DOCK_TABLE_SERVICE = "/navigation/dock_table"
 GOAL_NAV_ACTION_SERVER = "/navigate_to_pose"
 
@@ -70,8 +70,20 @@ UNDOCK_SERVICE = (
 DOCK_PREVIEW_SERVICE = (
     "/navigation/preview_dock"  # std_srvs/Trigger: detect + show markers, no motion
 )
+# table_docker's typed dock (frida_interfaces/DockTable); nav_central forwards to it.
+DOCKER_DOCK_TABLE_SERVICE = "/table_docker/dock_table"
+# std_srvs/Trigger: table_docker asks nav_central to resume nav2, only when it needs MPPI.
+WAKE_NAV2_SERVICE = "/navigation/wake_nav2"
+# nav2 costmaps whose `footprint` parameter is the single source of the robot outline.
+LOCAL_COSTMAP_PARAMS = "/local_costmap/local_costmap"
+GLOBAL_COSTMAP_PARAMS = "/global_costmap/global_costmap"
 DOCKED_TOPIC = "/navigation/docked"  # std_msgs/Bool (latched): currently docked?
 RETREAT_DISTANCE = 0.2  # m the base backs off on undock (table_docker retreat_distance)
+# Hard cap (s, wall clock) per dock request; table_docker always answers within it.
+DOCK_BUDGET = 30.0  # table_docker dock_timeout default
+# Client waits = budget + caller overhead, so clients never give up before the docker.
+DOCK_CLIENT_TIMEOUT = DOCK_BUDGET + 20.0  # nav_central -> table_docker
+DOCK_TABLE_TIMEOUT = DOCK_BUDGET + 45.0  # task manager / UI -> nav_central
 POINT_CLOUD_TOPIC = "/point_cloud"  # filtered ZED cloud also used by nav2
 
 ### General Constants
@@ -130,9 +142,6 @@ FOLLOW_LOST_GOTO_TIMEOUT = 8.0  # s driving to the last-known position ("lost")
 FOLLOW_SEARCH_TIMEOUT = 15.0  # s sweeping in place there ("searching") before "gave_up"
 # Longest time navigation can stay out of "following" before reporting "gave_up".
 FOLLOW_RECOVERY_MAX_S = FOLLOW_LOST_GOTO_TIMEOUT + FOLLOW_SEARCH_TIMEOUT
-
-# Default docking offset (table_docker front_offset).
-DEFAULT_DOCK_OFFSET = 0.16
 
 # General constants
 GOAL_TOPIC = "/navigate_to_pose"

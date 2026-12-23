@@ -24,6 +24,7 @@ from frida_constants.navigation_constants import (
     FOLLOW_STATUS_IDLE,
     NAV_QUERY_SERVICE,
     DOCK_TABLE_SERVICE,
+    DOCK_TABLE_TIMEOUT,
     GO_TO_POSE_SERVICE,
     GET_ROBOT_POSE_SERVICE,
     APPROACH_POINT_SERVICE,
@@ -53,6 +54,8 @@ from task_manager.utils.status import Status
 from task_manager.utils.task import Task
 
 NAV_GOAL_TIMEOUT = 90.0
+# table_docker answers within DOCK_BUDGET; this adds nav_central's overhead.
+DOCK_TIMEOUT = DOCK_TABLE_TIMEOUT
 
 
 def _mock_pose():
@@ -86,6 +89,8 @@ class NavigationTasks:
         self.node = task_manager
         self.mock_data = mock_data
         self.task = task
+        # Diagnostics of the last dock_table call (see dock_table).
+        self.last_dock_result = {}
 
         # Action clients and services
         self.door_checking_srv = self.node.create_client(CheckDoor, CHECK_DOOR_SERVICE)
@@ -482,24 +487,55 @@ class NavigationTasks:
         )
         return (Status.EXECUTION_SUCCESS, {"distance": result.distance_meters})
 
+    def dock_table(
+        self, offset=0.0, surface_type: str = "", target=None, check_reach: bool = False
+    ):
+        """Dock at the surface in front, facing `target` (PointStamped) when given.
+        Diagnostics land in `last_dock_result`; `offset` is only for old callers."""
+        self.last_dock_result = {}
+        return self._dock_table(offset, surface_type, target, check_reach)
+
     @mockable(return_value=(Status.EXECUTION_SUCCESS, ""), delay=3)
     @service_check(
         "dock_table_srv",
         (Status.EXECUTION_ERROR, "Service not started"),
         timeout=SUBTASK_MANAGER.SERVICE_TIMEOUT.value,
     )
-    def dock_table(self, offset=0.0):
-        """Perpendicular-approach (dock to) the table/shelf in front of the robot.
-
-        offset: desired front offset in meters; 0.0 uses the docker default.
-        """
-        CLog.nav(self.node, "MOVE", f"Requesting table docking (offset={offset})")
+    def _dock_table(self, offset, surface_type, target, check_reach):
+        CLog.nav(
+            self.node,
+            "MOVE",
+            f"Requesting table docking (surface={surface_type or 'legacy'}, offset={offset})",
+        )
         request = DockTable.Request()
+        request.surface_type = surface_type
         request.offset = float(offset)
+        if target is not None:
+            request.target = target
+        request.check_reach = bool(check_reach and target is not None)
         future = self.dock_table_srv.call_async(request)
-        rclpy.spin_until_future_complete(self.node, future, timeout_sec=NAV_GOAL_TIMEOUT)
+        rclpy.spin_until_future_complete(self.node, future, timeout_sec=DOCK_TIMEOUT)
         result = future.result()
         if result is not None:
+            self.last_dock_result = {
+                "lateral_error": result.lateral_error,
+                "reach": result.reach,
+                "target_blocked": result.target_blocked,
+                "blocker": result.blocker if result.target_blocked else None,
+                "blocker_side": result.blocker_side,
+            }
+            if result.target_blocked:
+                CLog.nav(
+                    self.node,
+                    "DOCK",
+                    "Spot in front of the target blocked "
+                    + (
+                        "on both sides"
+                        if result.blocker_side == "both"
+                        else f"on the {result.blocker_side}"
+                    ),
+                    level="warn",
+                )
             if result.success:
                 CLog.nav(self.node, "SUCCESS", "Docked to table")
                 return (Status.EXECUTION_SUCCESS, "")

@@ -1,8 +1,28 @@
 # Request
 
-# Desired front offset for the approach (m). 0.0 -> use the docker default.
+# Key of nav_main/config/approach_profiles.yaml (table, counter, cabinet...): sets the
+# distance to the surface. Empty -> legacy `offset`.
+string surface_type
+# Optional object to work on (any TF frame). The base stands in front of it
+# instead of the centre of the detected face. Empty frame_id -> no target.
+geometry_msgs/PointStamped target
+# Check the arm's IK from the best poses before docking. Only with an object to grasp.
+bool check_reach
+# DEPRECATED (kept for old callers): legacy front offset (m) when surface_type is
+# empty. 0.0 -> the 'default' surface profile.
 float32 offset
 ---
 #Response
 bool success
 string error
+# Where the target ended up relative to the docked base (m, + = robot's left).
+# 0 without a target, NaN if the target given could not be located (no TF).
+float32 lateral_error
+# "ok" | "unreachable" (no checked candidate had IK; docked at the best free one)
+# | "unchecked" (not requested, no 3D target, or /compute_ik unavailable)
+string reach
+# Something blocks the pose in front of the target: its centre (map frame) and side
+# ("left" | "center" | "right" | "both").
+bool target_blocked
+geometry_msgs/PointStamped blocker
+string blocker_side
