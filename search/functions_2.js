@@ -41,5 +41,5 @@ var searchData=
   ['build_5fout_5fof_5fgallery_38',['build_out_of_gallery',['../namespacecore_1_1prepare__dataset.html#a5030fffe65b3658ca6885e646b96cc78',1,'core::prepare_dataset']]],
   ['build_5froadmap_39',['build_roadmap',['../structvamp_1_1planning_1_1PRM.html#acfe2e241ee7e65ec22f79f58e9515f2a',1,'vamp::planning::PRM']]],
   ['build_5fstrategies_40',['build_strategies',['../namespacepick__and__place_1_1pipelines_1_1strategies.html#a5f02f7d1242d947a1428fd6223e2363e',1,'pick_and_place::pipelines::strategies']]],
-  ['build_5ftree_41',['build_tree',['../classpickandplace__task__manager_1_1PickAndPlace.html#a1de4a5b462f81da8530393d5baa421ac',1,'pickandplace_task_manager.PickAndPlace.build_tree()'],['../namespacetask__manager_1_1gpsr_1_1bt__builder.html#ad44f94cc65e24a37aa206df9e358dc2e',1,'task_manager.gpsr.bt_builder.build_tree()']]]
+  ['build_5ftree_41',['build_tree',['../classpickandplace__task__manager_1_1PickAndPlace.html#a1de4a5b462f81da8530393d5baa421ac',1,'pickandplace_task_manager.PickAndPlace.build_tree()'],['../namespacetask__manager_1_1gpsr_1_1bt__builder.html#ad44f94cc65e24a37aa206df9e358dc2e',1,'task_manager.gpsr.bt_builder.build_tree()'],['../classhric__2027__task__manager_1_1HRIC.html#ab38f3df1966abbf880fd60f34ec6be7a',1,'hric_2027_task_manager.HRIC.build_tree()']]]
 ];

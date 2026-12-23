@@ -14,8 +14,9 @@ var searchData=
   ['roadmapnode_11',['RoadmapNode',['../structvamp_1_1planning_1_1RoadmapNode.html',1,'vamp::planning']]],
   ['roadmapsettings_12',['RoadmapSettings',['../structvamp_1_1planning_1_1RoadmapSettings.html',1,'vamp::planning']]],
   ['robotarm_13',['RobotArm',['../classpick__and__place_1_1robot_1_1arm_1_1RobotArm.html',1,'pick_and_place::robot::arm']]],
-  ['rossignals_14',['RosSignals',['../classnav__ui_1_1RosSignals.html',1,'nav_ui']]],
-  ['rrtc_15',['RRTC',['../structvamp_1_1planning_1_1RRTC.html',1,'vamp::planning']]],
-  ['rrtcsettings_16',['RRTCSettings',['../structvamp_1_1planning_1_1RRTCSettings.html',1,'vamp::planning']]],
-  ['runlog_17',['RunLog',['../classtask__manager_1_1utils_1_1bt_1_1RunLog.html',1,'task_manager::utils::bt']]]
+  ['room_14',['Room',['../classhric__2027__task__manager_1_1Room.html',1,'hric_2027_task_manager']]],
+  ['rossignals_15',['RosSignals',['../classnav__ui_1_1RosSignals.html',1,'nav_ui']]],
+  ['rrtc_16',['RRTC',['../structvamp_1_1planning_1_1RRTC.html',1,'vamp::planning']]],
+  ['rrtcsettings_17',['RRTCSettings',['../structvamp_1_1planning_1_1RRTCSettings.html',1,'vamp::planning']]],
+  ['runlog_18',['RunLog',['../classtask__manager_1_1utils_1_1bt_1_1RunLog.html',1,'task_manager::utils::bt']]]
 ];

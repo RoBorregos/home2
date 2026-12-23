@@ -212,6 +212,7 @@ var namespaces_dup =
       [ "generate_launch_description", "namespacehric.html#ad1dd056eac0c72bace8a6fdd839dd77d", null ],
       [ "launch_function", "namespacehric.html#a9ba344eaf004b5e2b4032d983f068469", null ]
     ] ],
+    [ "hric_2027_task_manager", "namespacehric__2027__task__manager.html", "namespacehric__2027__task__manager" ],
     [ "hric_commands", "namespacehric__commands.html", "namespacehric__commands" ],
     [ "hric_launch", "namespacehric__launch.html", [
       [ "generate_launch_description", "namespacehric__launch.html#a5dcfeb834a4cf01df9f2c377d4893dce", null ]
@@ -508,6 +509,7 @@ var namespaces_dup =
       [ "gc", "namespacetest__grasp__confirmation.html#ae6db20bc2ddc0c55e676f55ea5bc9562", null ]
     ] ],
     [ "test_hri_manager", "namespacetest__hri__manager.html", "namespacetest__hri__manager" ],
+    [ "test_hric_2027", "namespacetest__hric__2027.html", "namespacetest__hric__2027" ],
     [ "test_hric_vision", "namespacetest__hric__vision.html", "namespacetest__hric__vision" ],
     [ "test_manager", "namespacetest__manager.html", "namespacetest__manager" ],
     [ "test_manipulation_manager", "namespacetest__manipulation__manager.html", "namespacetest__manipulation__manager" ],

@@ -199,6 +199,12 @@ var annotated_dup =
     [ "help_me_carry", "namespacehelp__me__carry.html", [
       [ "HelpMeCarryTM", "classhelp__me__carry_1_1HelpMeCarryTM.html", "classhelp__me__carry_1_1HelpMeCarryTM" ]
     ] ],
+    [ "hric_2027_task_manager", "namespacehric__2027__task__manager.html", [
+      [ "HRIC", "classhric__2027__task__manager_1_1HRIC.html", "classhric__2027__task__manager_1_1HRIC" ],
+      [ "HRIC2027TM", "classhric__2027__task__manager_1_1HRIC2027TM.html", "classhric__2027__task__manager_1_1HRIC2027TM" ],
+      [ "HRICState", "classhric__2027__task__manager_1_1HRICState.html", "classhric__2027__task__manager_1_1HRICState" ],
+      [ "Room", "classhric__2027__task__manager_1_1Room.html", null ]
+    ] ],
     [ "hric_commands", "namespacehric__commands.html", [
       [ "HRICCommands", "classhric__commands_1_1HRICCommands.html", "classhric__commands_1_1HRICCommands" ]
     ] ],
@@ -569,6 +575,9 @@ var annotated_dup =
     ] ],
     [ "test_hri_manager", "namespacetest__hri__manager.html", [
       [ "TestHriManager", "classtest__hri__manager_1_1TestHriManager.html", "classtest__hri__manager_1_1TestHriManager" ]
+    ] ],
+    [ "test_hric_2027", "namespacetest__hric__2027.html", [
+      [ "World", "classtest__hric__2027_1_1World.html", "classtest__hric__2027_1_1World" ]
     ] ],
     [ "test_hric_vision", "namespacetest__hric__vision.html", [
       [ "HRICVisionTest", "classtest__hric__vision_1_1HRICVisionTest.html", "classtest__hric__vision_1_1HRICVisionTest" ]

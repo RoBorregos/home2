@@ -1,0 +1,25 @@
+var namespacetest__hric__2027 =
+[
+    [ "World", "classtest__hric__2027_1_1World.html", "classtest__hric__2027_1_1World" ],
+    [ "load", "namespacetest__hric__2027.html#a7e6be49550f40edc51dbf2e584087c8f", null ],
+    [ "test_ambiguity_note", "namespacetest__hric__2027.html#a2e3aec5c6d9242be2898649a2aee0e68", null ],
+    [ "test_answers_checks_and_closes", "namespacetest__hric__2027.html#a5a81771e831111b7aba22fab174b1ae6", null ],
+    [ "test_approach_uses_the_nearest_person", "namespacetest__hric__2027.html#a09866d173dac691a944581acfb95fb45", null ],
+    [ "test_interruption_reaches_the_llm_once_and_keeps_context", "namespacetest__hric__2027.html#af86728ce97e3b099d9ecb2a7d7d0194c", null ],
+    [ "test_listens_again_when_a_hear_ends_early", "namespacetest__hric__2027.html#acf079480bb0b4999c87b04d17ea7df10", null ],
+    [ "test_never_greets_without_reaching_the_guest", "namespacetest__hric__2027.html#a21114295ea33b46093df35bbb0dbd0e0", null ],
+    [ "test_parse_reply", "namespacetest__hric__2027.html#a9730bc6a84e458e35882508d48d772c3", null ],
+    [ "test_room_without_requester_is_retried_last", "namespacetest__hric__2027.html#a5563f0199b18027d53bae19df6d1ac6e", null ],
+    [ "test_rooms_are_kept_if_the_map_does_not_answer", "namespacetest__hric__2027.html#af4d56d989b8b1f3453b7d3e3fd9fe05d", null ],
+    [ "test_rooms_missing_in_the_map_are_reported_and_skipped", "namespacetest__hric__2027.html#abfa2ec8337dd170b5fa122dc4b5f32c5", null ],
+    [ "test_silent_room_asks_for_a_raised_hand_and_fails", "namespacetest__hric__2027.html#a447ac91d0f0529477f1917a15115c05f", null ],
+    [ "test_snapshot_continues_in_the_retry_phase", "namespacetest__hric__2027.html#acacbdcd5b0829804c4b858fb168670aa", null ],
+    [ "test_stop_alone_makes_frida_wait_for_the_guest", "namespacetest__hric__2027.html#ac1b494625dff13a0745fc0447c04f472", null ],
+    [ "test_talkative_guest_still_leaves_time_for_the_next_room", "namespacetest__hric__2027.html#a869c6f7bcb6cc5a1f4e305c1cdf5099b", null ],
+    [ "test_two_guests_are_told_apart", "namespacetest__hric__2027.html#a683120e4b35f59a1ea462fcdb6148f71", null ],
+    [ "tm", "namespacetest__hric__2027.html#aef978f0a58bfe05badeb9254ff2f9244", null ],
+    [ "AREAS", "namespacetest__hric__2027.html#a06ff2dc9702cba80dcca4d560362306e", null ],
+    [ "MOCKED", "namespacetest__hric__2027.html#a48d251ad0e3f3b35ceb72a83931a0aa3", null ],
+    [ "OBJECTS", "namespacetest__hric__2027.html#adf3445692838839f51cc93b8138c8e4b", null ],
+    [ "ROOT", "namespacetest__hric__2027.html#aba6e6a059348c6ed1abeb02766e2064c", null ]
+];
