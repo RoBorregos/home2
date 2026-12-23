@@ -69,11 +69,11 @@ ppc:
   trash: trash
   floor_trash: [0.45, -15.35]
 
-# HRIC: the robot starts outside the living room entrance
+# HRIC: the robot starts outside the laundry entrance (the exit area of the map)
 hric:
-  spawn: [-0.95, -6.40, 0.02, -1.62]
+  spawn: [3.30, -5.95, 0.02, -1.57]
   door:
-    center: [-0.93, -7.05]
+    center: [3.35, -6.62]
     size: [1.30, 0.05]
     opens_after_s: 5.0
   # Top camera over the whole arena [x, y, z]

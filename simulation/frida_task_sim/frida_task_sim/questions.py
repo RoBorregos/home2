@@ -105,9 +105,7 @@ def missing_information(rng, arena: Arena, room: str, guests: list[str]) -> list
             if at[1].endswith("table")
         )
         items = [spoken(i) for i in arena.categories[category]]
-        neighbour = next(
-            p for p in arena.furniture(home) if arena.nearest(home, p) == place
-        )
+        neighbour = arena.nearest(home, place)
         ask = "What is usually kept on the table?"
         clarify = "There are several tables in the arena. Which one do you mean?"
         detail = step(

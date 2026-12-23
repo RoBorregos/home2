@@ -6,6 +6,8 @@ from frida_task_sim import catalog, people, venue as venues
 
 WORLD_NAME = "task_sim"
 WALLS_FILE = "walls.obj"
+# Grasps need the short step; HRIC only drives and looks around (s)
+PHYSICS_STEP = {"ppc": 0.001, "hric": 0.002}
 
 OVERVIEW_POSITION = (0.3, -13.4, 7.0)
 OVERVIEW_CAMERA = """    <model name="overview_camera">
@@ -49,4 +51,5 @@ def build(scenario: dict, max_rtf: float = 0.0) -> tuple[str, str]:
         extra_models=models,
         keep_box=venues.keep_wall(venue),
         real_time_factor=max_rtf,
+        physics_step=PHYSICS_STEP[task],
     )
