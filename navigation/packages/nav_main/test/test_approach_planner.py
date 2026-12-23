@@ -212,6 +212,9 @@ def test_side_of():
     assert ap.side_of([], 0.0, 0.0, 0.0) == ""
     # A bin on one side and a person on the other: not "center".
     assert ap.side_of([(1.0, 0.5), (1.0, -0.5)], 0.0, 0.0, 0.0) == "both"
+    # A single chair, 40 cm wide, right in front.
+    chair = [(1.0, y) for y in np.linspace(-0.2, 0.2, 9)]
+    assert ap.side_of(chair, 0.0, 0.0, 0.0) == "center"
 
 
 def test_chair_in_front_of_target_is_reported_as_blocker():

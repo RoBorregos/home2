@@ -204,9 +204,8 @@ def side_of(points, x, y, yaw, center_band=0.10):
     lat = np.array([to_base_frame(p, x, y, yaw)[1] for p in pts])
     left, right = bool((lat > center_band).any()), bool((lat < -center_band).any())
     if left and right:
-        # e.g. a bin on one side and a person on the other: the mean would say
-        # "center" although nothing is in front.
-        return "both"
+        # Something wide in front also reaches both sides: "both" only if the center is free.
+        return "center" if (np.abs(lat) <= center_band).any() else "both"
     lateral = float(np.mean(lat))
     if abs(lateral) <= center_band:
         return "center"
