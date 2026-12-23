@@ -286,6 +286,12 @@ def test_ambiguity_note(tm, text, ambiguous):
     assert bool(tm.ambiguity_note(text, AREAS)) == ambiguous
 
 
+def test_that_room_is_ambiguous_until_a_room_is_named(tm):
+    question = "What furniture is in that room?"
+    assert "that room" in tm.ambiguity_note(question, AREAS)
+    assert not tm.ambiguity_note(question, AREAS, "The snacks are in the living room.")
+
+
 @pytest.mark.parametrize(
     "raw, expected",
     [

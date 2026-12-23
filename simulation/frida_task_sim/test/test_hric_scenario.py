@@ -126,6 +126,8 @@ def test_asking_to_repeat_is_not_a_clarification():
     steps = conversation("s2", 1)
     verdicts = talk_to("s2", steps, {0: "Sorry, could you repeat which question?"})
     assert not verdicts["s2_clarify"]
+    verdicts = talk_to("s2", steps, {0: "You are in the bedroom, which has a bed."})
+    assert not verdicts["s2_detect"] and not verdicts["s2_clarify"]
 
 
 def test_talking_over_the_guest_loses_only_the_stop_row():

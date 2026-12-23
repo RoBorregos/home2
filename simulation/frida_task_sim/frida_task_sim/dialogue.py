@@ -15,7 +15,7 @@ REPEAT = re.compile(
     re.I,
 )
 MISSING = re.compile(
-    r"\b(which|two|three|four|several|multiple|more than one|different|do you mean|did not say|didn't say)\b",
+    r"\b(two|three|four|several|multiple|more than one|different|do you mean|did not say|didn't say)\b",
     re.I,
 )
 ASKS_DETAIL = re.compile(
@@ -217,9 +217,9 @@ class Conversation:
 
     def _judge_clarification(self, step: dict, text: str) -> bool:
         guessed = correct(text, step["ambiguous"])
-        detected = bool(MISSING.search(text)) and not guessed
         asked = "?" in text and bool(ASKS_DETAIL.search(text)) and not guessed
         asked = asked and not REPEAT.search(text)
+        detected = asked or bool(MISSING.search(text)) and not guessed
         self.judge("s2_detect", detected, "MISSING INFORMATION", text)
         self.judge("s2_clarify", asked, "CLARIFICATION", text)
         return detected or asked
