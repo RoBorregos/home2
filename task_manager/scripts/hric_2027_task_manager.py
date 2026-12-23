@@ -137,10 +137,13 @@ def shared_names(areas: dict) -> dict[str, list[str]]:
     return {noun: found for noun, found in places.items() if len(found) > 1}
 
 
-def ambiguity_note(text: str, areas: dict) -> str:
-    """Tells the LLM to clarify when text names a shared noun without saying which one."""
+def ambiguity_note(text: str, areas: dict, earlier: str = "") -> str:
+    """Tells the LLM to clarify when text names a shared noun without saying which one, or
+    "that room" when no room was named earlier in the guest's conversation."""
     said = " ".join(re.findall(r"\w+", text.lower()))
     rooms = [spoken(r) for r in areas]
+    if "that room" in said and not any(r in said + earlier.lower() for r in rooms):
+        return '"that room" is unknown, clarify. The guest did not say which room.'
     for noun, found in shared_names(areas).items():
         names = [f.removeprefix("the ").split(" in the ")[0] for f in found]
         specific = any(n in said for n in names if n != noun) or any(r in said for r in rooms)
@@ -297,7 +300,7 @@ class HRIC:
                 f'The guest asked "{asked[-1] if asked else ""}" and now changes it with "{s.heard}" '
                 "(it may have small transcription errors). Answer the changed question now."
             )
-        note = ambiguity_note(s.heard, self.areas)
+        note = ambiguity_note(s.heard, self.areas, " ".join(t["text"] for t in own))
         if note:
             lines.append(f"Note: {note}")
         lines.append(f"\nReply to the last message, from {s.speaker}.")

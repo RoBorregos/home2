@@ -87,7 +87,7 @@ class Director(Node):
         self.inside = ""
         self.last_call = -CALL_PERIOD
         self.gaze = [0, 0]
-        # Speaker changes: [person, deadline, followed]
+        # Speaker changes: [person, when, seconds until the robot looked or None]
         self.changes: list[list] = []
 
         group = ReentrantCallbackGroup()
@@ -187,8 +187,7 @@ class Director(Node):
         self.speaker = person
         self.talkers.append((person, self.now() + TALKING_DELAY))
         if changed:
-            deadline = self.now() + self.limits["speaker_change"]
-            self.changes.append([person, deadline, False])
+            self.changes.append([person, self.now(), None])
 
     def after_robot_speech(self):
         if self.talk is None or not self.talk.closed or not self.room:
@@ -258,9 +257,12 @@ class Director(Node):
         good = share >= self.limits["gaze_share"]
         self.judge("attention", good, "GAZE", f"on the speaker {share:.0%} of the time")
         if self.talk.scenario == "s4":
-            followed, count = sum(c[2] for c in self.changes), len(self.changes)
-            good = count > 0 and followed / count >= self.limits["speaker_share"]
-            detail = f"followed {followed} of {count} speaker changes"
+            times = [c[2] for c in self.changes]
+            limit = self.limits["speaker_change"]
+            followed = sum(t is not None and t <= limit for t in times)
+            good = bool(times) and followed / len(times) >= self.limits["speaker_share"]
+            spent = ", ".join("never" if t is None else f"{t:.1f} s" for t in times)
+            detail = f"followed {followed} of {len(times)} speaker changes ({spent})"
             self.judge("s4_speaker", good, "SPEAKER", detail)
 
     def _watch(self):
@@ -287,9 +289,10 @@ class Director(Node):
         looking = self.gaze_error(self.cast[self.speaker]) <= self.limits["gaze_angle"]
         turning = False
         for change in self.changes:
-            if now <= change[1] and change[0] == self.speaker:
+            if change is self.changes[-1] and change[2] is None and looking:
+                change[2] = now - change[1]
+            if now - change[1] <= self.limits["speaker_change"]:
                 turning = True
-                change[2] = change[2] or looking
         if not turning:
             self.gaze[1] += 1
             self.gaze[0] += looking

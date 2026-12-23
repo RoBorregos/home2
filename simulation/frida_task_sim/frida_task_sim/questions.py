@@ -131,7 +131,9 @@ def missing_information(rng, arena: Arena, room: str, guests: list[str]) -> list
             all=[names(beside)],
         )
     else:
-        home = rng.choice(("kitchen", "laundry", "living_room"))
+        home = rng.choice(
+            [r for r in ("kitchen", "laundry", "living_room") if r != room]
+        )
         ask = "What furniture is in that room?"
         clarify = "You did not say the room. Which room do you mean?"
         detail = furniture_in(arena, who, home, say=f"I mean the {spoken(home)}.")
