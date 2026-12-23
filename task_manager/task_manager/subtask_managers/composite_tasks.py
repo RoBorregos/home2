@@ -314,12 +314,17 @@ class CompositeTasks:
                 return point
         return None
 
-    def approach_person(self, point, standoff: float = 1.0) -> Status:
+    def approach_person(self, point, standoff: float = 1.0, attempts: int = 2) -> Status:
         """Drive to standoff meters from a person and look at them; a None point only looks."""
         self.manipulation.move_to_position("nav_pose")
         status = Status.EXECUTION_SUCCESS
-        if point is not None:
+        for attempt in range(1, attempts + 1):
+            if point is None:
+                break
             status, _ = self.nav.approach_point(point, standoff=standoff)
+            if status == Status.EXECUTION_SUCCESS:
+                break
+            CLog.nav(self.node, "FAIL", f"Approach failed {attempt}/{attempts}.", level="warn")
         self.manipulation.move_to_position("front_stare")
         return status
 

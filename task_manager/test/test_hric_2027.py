@@ -232,6 +232,33 @@ def test_approach_uses_the_nearest_person(tm):
     w.sm.nav.approach_point.assert_called_once_with(near, standoff=1.0)
 
 
+@pytest.mark.parametrize("failures, status", [(1, "done"), (2, "done"), (4, "failed")])
+def test_never_greets_without_reaching_the_guest(tm, tmp_path, failures, status):
+    w = World(tm, [], [])
+    results = iter([tm.NOT_FOUND] * failures)
+    w.sm.nav.approach_point.side_effect = lambda *_, **__: (next(results, tm.OK), "")
+    w.run(tmp_path)
+    assert w.hric.state.rooms[0].status == status
+    assert any("I'm Frida" in s for s in w.said) == (status == "done")
+    # Two tries per visit; the second visit is the retry phase
+    assert w.sm.nav.move_to_location.call_count == (1 if failures == 1 else 2)
+
+
+def test_rooms_missing_in_the_map_are_reported_and_skipped(tm, tmp_path):
+    w = World(tm, [], [], rooms=("laundry", "kitchen"))
+    w.run(tmp_path)
+    assert w.said[0] == "Warning, these rooms are not in my map: laundry."
+    assert [r.status for r in w.hric.state.rooms] == ["failed", "done"]
+    w.sm.nav.move_to_location.assert_called_once_with("kitchen", "")
+
+
+def test_rooms_are_kept_if_the_map_does_not_answer(tm, tmp_path):
+    w = World(tm, [], [])
+    w.sm.nav.retrieve_areas.return_value = (tm.NOT_FOUND, "")
+    w.run(tmp_path)
+    assert w.hric.state.rooms[0].status == "done"
+
+
 def test_talkative_guest_still_leaves_time_for_the_next_room(tm, tmp_path):
     w = World(
         tm,

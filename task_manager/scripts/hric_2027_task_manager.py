@@ -184,7 +184,21 @@ class HRIC:
         status, areas = self.sm.nav.retrieve_areas()
         self.areas = areas if isinstance(areas, dict) else {}
         self.facts = arena_facts(self.areas, self.sm.hri.objects_data, self.spec["facts"])
+        self.drop_unknown_rooms()
         return status
+
+    def drop_unknown_rooms(self):
+        """Report the rooms of the spec that the map does not have, instead of failing on the way."""
+        if not self.areas:
+            CLog.nav(self.node, "MAP", "No areas, the rooms were not checked.", level="warn")
+            return
+        missing = [r for r in self.state.rooms if "safe_place" not in self.areas.get(r.name, {})]
+        for room in missing:
+            room.status = "failed"
+        if missing:
+            names = ", ".join(spoken(r.name) for r in missing)
+            CLog.nav(self.node, "MAP", f"Rooms not in the map: {names}.", level="error")
+            self.sm.hri.say(f"Warning, these rooms are not in my map: {names}.")
 
     def go_to_room(self, room: Room) -> Status:
         s = self.state
@@ -358,7 +372,7 @@ class HRIC:
             f"room_{room.name}",
             Action("go_to_room", lambda: self.go_to_room(room)),
             Action("find_requester", self.find_requester),
-            optional(Action("approach_requester", self.approach)),
+            Action("approach_requester", self.approach),
             Action("greet", self.greet),
             ForEach("converse", self.next_turn, self.turn, lambda *_: None),
             Action("close", self.close),
