@@ -48,7 +48,6 @@ class GPSRSingleTask(GenericTask):
         self._shelf_objects: dict[int, list[str]] = {}  # the scan's labels per level
         self.shelf_level_heights: dict[int, float] = {}  # measured, 1 = lowest
         self._shelf_measured = False  # the scan boxes are only valid until the base moves
-        self._docked_here = False  # docked at last_location since arriving there
 
     ## Nav
     def go_to(self, command: GoTo):
@@ -85,7 +84,6 @@ class GPSRSingleTask(GenericTask):
         result, error = self.subtask_manager.nav.move_to_location(location.area, location.subarea)
         self.last_location = target
         self._shelf_measured = False
-        self._docked_here = False
         return result, "arrived to:" + command.location_to_go
 
     def navigate_to(self, location: str, sublocation: str = "", say: bool = True):
@@ -100,7 +98,6 @@ class GPSRSingleTask(GenericTask):
         result, error = self.subtask_manager.nav.move_to_location(location, sublocation)
         self.last_location = sublocation if sublocation else location
         self._shelf_measured = False
-        self._docked_here = False
         return result
 
     ## Manipulation
@@ -144,13 +141,12 @@ class GPSRSingleTask(GenericTask):
             return "table"
         return None
 
-    def _dock_here(self) -> None:
-        """Planned dock at the furniture in front, once per stop: pick and place at
-        the same stop reuse it. The arm must be tucked (nav_pose) while docking."""
-        if self._docked_here:
+    def _dock_here(self, fallback: str | None = None) -> None:
+        """Planned dock at the furniture in front, reused until the base moves. `fallback` is
+        the surface for other furniture (None: no dock). The arm must be tucked while docking."""
+        if self.subtask_manager.nav.docked:
             return
-        self._docked_here = True
-        surface = self._surface_type()
+        surface = self._surface_type() or fallback
         if surface is None:
             self.subtask_manager.nav.node.get_logger().info(
                 f"No dock at '{self.last_location}': not a dockable surface"
@@ -234,7 +230,7 @@ class GPSRSingleTask(GenericTask):
         if isinstance(command, dict):
             command = PickObject(**command)
         # Shelves need room for the arm to reach in; tables are docked close.
-        self._dock_here()
+        self._dock_here(fallback="default")
         self.subtask_manager.hri.publish_display_topic(DETECTIONS_IMAGE_TOPIC)
 
         if self._at_shelf_furniture():

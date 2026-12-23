@@ -87,7 +87,9 @@ class RestaurantTaskManager(Node):
 
         # Per-cycle state (reset by _reset_cycle)
         self.target_person_point = None  # caller, map frame
-        self.serve_table = None  # {'table_point', 'customers', 'orders', 'approach_pose'}
+        self.serve_table = (
+            None  # {'table_point', 'from_scan', 'customers', 'orders', 'approach_pose'}
+        )
         self.current_customer_index = 0
         self.current_delivery_item_index = 0
         self.approach_attempts = 0
@@ -451,6 +453,7 @@ class RestaurantTaskManager(Node):
                 Logger.warn(self, "Table scan failed. Falling back to the caller position.")
                 self.serve_table = {
                     "table_point": self.target_person_point,
+                    "from_scan": False,  # a person's position: not a place to dock at
                     "customers": [self.target_person_point],
                     "orders": [],
                     "approach_pose": None,
@@ -479,6 +482,7 @@ class RestaurantTaskManager(Node):
                 candidate_tables.append(
                     {
                         "table_point": table_map,
+                        "from_scan": True,
                         "customers": customer_points,
                         "orders": [],
                         "approach_pose": None,
@@ -622,7 +626,9 @@ class RestaurantTaskManager(Node):
                         Logger.warn(self, "Return to table failed, delivering from here.")
                     # Final perpendicular docking so the place happens at a safe,
                     # repeatable distance from the tabletop.
-                    dock_status = self._dock_to_table(target=table.get("table_point"))
+                    dock_status = self._dock_to_table(
+                        target=table["table_point"] if table["from_scan"] else None
+                    )
                     if dock_status != Status.EXECUTION_SUCCESS:
                         Logger.warn(self, "Table docking failed, placing from approach pose.")
                     self.subtask_manager.hri.say(f"Here is your {item}.")

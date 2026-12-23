@@ -25,6 +25,7 @@ from frida_constants.navigation_constants import (
     NAV_QUERY_SERVICE,
     DOCK_TABLE_SERVICE,
     DOCK_TABLE_TIMEOUT,
+    DOCKED_TOPIC,
     GO_TO_POSE_SERVICE,
     GET_ROBOT_POSE_SERVICE,
     APPROACH_POINT_SERVICE,
@@ -45,7 +46,7 @@ from frida_interfaces.srv import (
     PlanPatrol,
 )
 from rclpy.qos import DurabilityPolicy, QoSProfile
-from std_msgs.msg import String
+from std_msgs.msg import Bool, String
 from std_srvs.srv import SetBool
 
 from task_manager.utils.decorators import mockable, service_check
@@ -91,6 +92,8 @@ class NavigationTasks:
         self.task = task
         # Diagnostics of the last dock_table call (see dock_table).
         self.last_dock_result = {}
+        # Whether the base is still where it docked; any later motion clears it.
+        self.docked = False
 
         # Action clients and services
         self.door_checking_srv = self.node.create_client(CheckDoor, CHECK_DOOR_SERVICE)
@@ -121,6 +124,12 @@ class NavigationTasks:
             String,
             FOLLOW_STATUS_TOPIC,
             self._follow_status_cb,
+            QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL),
+        )
+        self.node.create_subscription(
+            Bool,
+            DOCKED_TOPIC,
+            self._docked_cb,
             QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL),
         )
 
@@ -408,6 +417,7 @@ class NavigationTasks:
         When False: the active goal is cancelled and nav params are restored.
         """
         CLog.nav(self.node, "MOVE", f"Follow person: {follow}")
+        self.docked = False  # following moves the base without an undock
         request = SetBool.Request()
         request.data = follow
         future = self.follow_person_srv.call_async(request)
@@ -418,6 +428,11 @@ class NavigationTasks:
             return (Status.EXECUTION_SUCCESS, result.message)
         CLog.nav(self.node, "ERROR", "Follow person service failed")
         return (Status.EXECUTION_ERROR, "Follow person failed")
+
+    def _docked_cb(self, msg: Bool):
+        # Only dock_table sets it: a late "docked" must not undo a motion that came after.
+        if not msg.data:
+            self.docked = False
 
     def _follow_status_cb(self, msg: String):
         self._follow_status = msg.data
@@ -493,7 +508,10 @@ class NavigationTasks:
         """Dock at the surface in front, facing `target` (PointStamped) when given.
         Diagnostics land in `last_dock_result`; `offset` is only for old callers."""
         self.last_dock_result = {}
-        return self._dock_table(offset, surface_type, target, check_reach)
+        self.docked = False
+        status, error = self._dock_table(offset, surface_type, target, check_reach)
+        self.docked = status == Status.EXECUTION_SUCCESS
+        return status, error
 
     @mockable(return_value=(Status.EXECUTION_SUCCESS, ""), delay=3)
     @service_check(
