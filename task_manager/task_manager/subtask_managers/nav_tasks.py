@@ -431,8 +431,11 @@ class NavigationTasks:
         result = future.result()
         if result is not None:
             if result.success:
-                CLog.nav(self.node, "SUCCESS",
-                         f"Relocalized at {location} (score={result.match_score:.2f})")
+                CLog.nav(
+                    self.node,
+                    "SUCCESS",
+                    f"Relocalized at {location} (score={result.match_score:.2f})",
+                )
                 return (Status.EXECUTION_SUCCESS, "")
             else:
                 CLog.nav(self.node, "ERROR", f"Relocalize failed: {result.error}")

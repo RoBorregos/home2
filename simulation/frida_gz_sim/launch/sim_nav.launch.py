@@ -195,8 +195,10 @@ def launch_setup(context, *args, **kwargs):
         TimerAction(period=10.0, actions=[nav_central]),
         # After nav_central, so the pose is not delivered before the node that waits for it
         TimerAction(
-            period=12.0, actions=[initial_pose],
-            condition=IfCondition(LaunchConfiguration("use_initial_pose"))),
+            period=12.0,
+            actions=[initial_pose],
+            condition=IfCondition(LaunchConfiguration("use_initial_pose")),
+        ),
         # After nav_central, whose areas service it asks for the furniture poses
         TimerAction(period=14.0, actions=[semantic_nav]),
     ]
