@@ -53,7 +53,7 @@ Navigation, MoveIt, the pick and place pipeline and the task manager are the rea
 Runs `hric_2027_task_manager.py` with its own `hric_2027.json`. The seed puts one of the four
 scenarios in each room and picks the guests' places, cues (raised hand, waving or calling
 "Frida") and questions. The robot starts outside the laundry entrance and the clock starts
-when the door opens.
+when the door opens. The world is the navigation map as walls, with no PPC furniture.
 
 ```bash
 ./run.sh simulation --task hric --seed 1 --only s1,s3        # only some scenarios

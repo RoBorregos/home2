@@ -38,7 +38,9 @@ def build(scenario: dict, max_rtf: float = 0.0) -> tuple[str, str]:
     models += venues.door_sdf(venues.setup(venue, task)["door"])
     for person in scenario.get("people", []):
         models += people.person_sdf(person)
-    for name, f in venue["furniture"].items():
+    # Only PPC needs furniture to pick from; the others keep the one mapped as walls
+    ppc = task == "ppc"
+    for name, f in venue["furniture"].items() if ppc else ():
         models += venues.furniture_sdf(name, f)
     for obj in scenario["objects"]:
         models += catalog.model_sdf(obj["id"], obj["name"], obj["pose"])
@@ -49,7 +51,7 @@ def build(scenario: dict, max_rtf: float = 0.0) -> tuple[str, str]:
         collisions=False,
         walls_file=WALLS_FILE,
         extra_models=models,
-        keep_box=venues.keep_wall(venue),
+        **({"keep_box": venues.keep_wall(venue)} if ppc else {}),
         real_time_factor=max_rtf,
         physics_step=PHYSICS_STEP[task],
     )

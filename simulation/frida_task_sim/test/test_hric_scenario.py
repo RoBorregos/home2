@@ -4,7 +4,13 @@ import math
 
 import pytest
 
-from frida_task_sim import scenario as scenarios, scoring, venue as venues, world
+from frida_task_sim import (
+    report,
+    scenario as scenarios,
+    scoring,
+    venue as venues,
+    world,
+)
 from frida_task_sim.arena import Arena
 from frida_task_sim.dialogue import Conversation, correct
 
@@ -88,6 +94,7 @@ def test_the_world_has_the_people_and_the_door():
     assert "<real_time_factor>1</real_time_factor>" in built
     assert all(f'name="{p["id"]}"' in built for p in scenario["people"])
     assert f'name="{venues.DOOR_MODEL}"' in built
+    assert 'name="dinner_table"' not in built
 
 
 @pytest.mark.parametrize("kind", ["s1", "s2", "s3", "s4"])
@@ -209,3 +216,12 @@ def test_penalties_and_repeated_rows():
     score = scoring.score(scenario, events, {})
     assert score["total"] == 50 - 50 - 25
     assert score["max_in_sim"] == 200 + 200
+
+
+def test_the_report_covers_a_room_where_nobody_asks(tmp_path):
+    scenario = scenarios.keep_only(scenarios.generate("hric", 3), ["s1"])
+    for person in scenario["people"]:
+        person["cue"] = ""
+    score = scoring.score(scenario, [], {})
+    report.write(str(tmp_path), scenario, score, [], "completed")
+    assert "| none | not started |" in (tmp_path / "report.md").read_text()

@@ -53,7 +53,9 @@ def _rooms(scenario: dict, events: list) -> list[list[str]]:
             ]
         slowest = f"{max(calls):.1f} s" if calls else "-"
         name, kind = room["room"], room["scenario"]
-        rows.append([name, kind, cues[name], spent, str(len(calls)), slowest])
+        rows.append(
+            [name, kind, cues.get(name, "none"), spent, str(len(calls)), slowest]
+        )
     return rows
 
 
