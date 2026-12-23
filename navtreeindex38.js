@@ -1,5 +1,7 @@
 var NAVTREEINDEX38 =
 {
+"index.html#autotoc_md363":[0,2],
+"index.html#autotoc_md364":[0,3],
 "index.html#autotoc_md365":[0,4],
 "index.html#autotoc_md366":[0,5],
 "index.html#autotoc_md367":[0,6],
@@ -247,7 +249,5 @@ var NAVTREEINDEX38 =
 "manipulation__constants_8py.html#aeea4aa8b33083068c17925172ed1bd2b":[44,0,1,0,3,50],
 "manipulation__constants_8py.html#af55ce2d4d10ba27a67ce252b5388d79b":[44,0,1,0,3,83],
 "manipulation__constants_8py.html#af8b011a4e4212fb9450412d1c99bffc2":[44,0,1,0,3,14],
-"manipulation__constants_8py.html#af9a02a63f5f786598e17b38c153a64bc":[44,0,1,0,3,23],
-"manipulation__constants_8py.html#af9d0103144937989c937241d2944eae5":[44,0,1,0,3,1],
-"manipulation__constants_8py.html#afb44d7214e7e343d9f0c7162e2550bc8":[44,0,1,0,3,61]
+"manipulation__constants_8py.html#af9a02a63f5f786598e17b38c153a64bc":[44,0,1,0,3,23]
 };

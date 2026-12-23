@@ -1,5 +1,7 @@
 var NAVTREEINDEX44 =
 {
+"namespacefrida__constants_1_1vision__constants.html#a42e694ea5c358b69d244199d28171a1b":[42,0,54,6,43],
+"namespacefrida__constants_1_1vision__constants.html#a4b8e111e56a54c09d20b165b64879b20":[42,0,54,6,19],
 "namespacefrida__constants_1_1vision__constants.html#a4cabd139758d428b8fc4b2affc500de8":[42,0,54,6,96],
 "namespacefrida__constants_1_1vision__constants.html#a4d85a9d03193ed8a392d06543ede1428":[42,0,54,6,59],
 "namespacefrida__constants_1_1vision__constants.html#a4f1a9aa60634d84c2d9ed3cc92933a8a":[42,0,54,6,111],
@@ -247,7 +249,5 @@ var NAVTREEINDEX44 =
 "namespacelaunch__nav.html#a2df0ee976d79351ff02d519353fc5231":[42,0,84,21],
 "namespacelaunch__nav.html#a39644ed5643c8fc098d8c93b370e3e81":[42,0,84,11],
 "namespacelaunch__nav.html#a3cdcaa925ed4e9485dc5cd79df94a4aa":[42,0,84,15],
-"namespacelaunch__nav.html#a3da170e4ebb2dd5830edfe36bd95d509":[42,0,84,7],
-"namespacelaunch__nav.html#a4c9f86d0f37d390231dea2f12029bc78":[42,0,84,8],
-"namespacelaunch__nav.html#a57e87166d8c220a27ed62563585c7391":[42,0,84,9]
+"namespacelaunch__nav.html#a3da170e4ebb2dd5830edfe36bd95d509":[42,0,84,7]
 };

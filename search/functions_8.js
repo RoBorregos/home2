@@ -1,6 +1,6 @@
 var searchData=
 [
-  ['halfplane_5fignore_0',['halfplane_ignore',['../namespacenav__main_1_1approach__planner.html#ae24b9902a740cd23a955da6ffda160c0',1,'nav_main::approach_planner']]],
+  ['halfplane_5fignore_0',['halfplane_ignore',['../namespacenav__main_1_1approach__planner.html#a6703335046326ed03ab399012b43d5f0',1,'nav_main::approach_planner']]],
   ['halton_1',['Halton',['../structvamp_1_1rng_1_1Halton.html#a17bfec479726f662f8991c9bc8caa2a9',1,'vamp::rng::Halton::Halton(std::initializer_list&lt; FloatT &gt; v) noexcept'],['../structvamp_1_1rng_1_1Halton.html#a5fd97379a572045e977dfb6983a23aa0',1,'vamp::rng::Halton::Halton(Configuration b_in) noexcept'],['../structvamp_1_1rng_1_1Halton.html#a07ea61081521201ca4fb2d90611983b2',1,'vamp::rng::Halton::Halton()']]],
   ['handle_5fcereal_5fspill_2',['handle_cereal_spill',['../class__storing__groceries_1_1StoringGroceriesTM.html#a2e2ff0b17b97db281ab0f0d6347941b9',1,'_storing_groceries::StoringGroceriesTM']]],
   ['handle_5fcolor_3',['handle_color',['../namespacevamp_1_1pybullet__interface.html#a8c05920848d3cd0ce9ab8c58645cbe38',1,'vamp::pybullet_interface']]],

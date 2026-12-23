@@ -1,5 +1,7 @@
 var NAVTREEINDEX35 =
 {
+"doing__laundry_8launch_8py.html#adb8dec639762b94af76da7878d735ef8":[44,0,6,1,0,6,0],
+"doing__laundry__task__manager_8py.html":[44,0,6,1,3],
 "doing__laundry__task__manager_8py.html#a2bae9a5395b03b1a3230f16c3c809bf5":[44,0,6,1,3,5],
 "doing__laundry__task__manager_8py.html#a7bb2438ef00c6e505f5b11c8355e1aa9":[44,0,6,1,3,2],
 "doing__laundry__task__manager_8py.html#a8ab163e0bce0780df198e565ec65146d":[44,0,6,1,3,3],
@@ -247,7 +249,5 @@ var NAVTREEINDEX35 =
 "follow__planner_8py.html#a51492e74ac08d266ab7958ce949c32a8":[44,0,4,0,2,1,3,6],
 "follow__planner_8py.html#a5b8447962fe03b88bf26c1c76aabfc51":[44,0,4,0,2,1,3,11],
 "follow__planner_8py.html#a5e4d14cde5c8e56bc0e4a3a0f7c298eb":[44,0,4,0,2,1,3,10],
-"follow__planner_8py.html#a6432d7c38b34a3e93f5b48c11222f4ac":[44,0,4,0,2,1,3,3],
-"follow__planner_8py.html#a65aef110c34765a50c0164bd7a03f342":[44,0,4,0,2,1,3,8],
-"follow__planner_8py.html#aafd1a58fa7f521a52194ca01c57ec06b":[44,0,4,0,2,1,3,1]
+"follow__planner_8py.html#a6432d7c38b34a3e93f5b48c11222f4ac":[44,0,4,0,2,1,3,3]
 };

@@ -1,5 +1,7 @@
 var NAVTREEINDEX37 =
 {
+"globals_defs.html":[44,1,6],
+"globals_enum.html":[44,1,4],
 "globals_eval.html":[44,1,5],
 "globals_func.html":[44,1,1],
 "globals_type.html":[44,1,3],
@@ -247,7 +249,5 @@ var NAVTREEINDEX37 =
 "index.html#autotoc_md359":[0,0,0],
 "index.html#autotoc_md360":[0,0,1],
 "index.html#autotoc_md361":[0,0,2],
-"index.html#autotoc_md362":[0,1],
-"index.html#autotoc_md363":[0,2],
-"index.html#autotoc_md364":[0,3]
+"index.html#autotoc_md362":[0,1]
 };

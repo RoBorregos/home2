@@ -1,5 +1,7 @@
 var NAVTREEINDEX41 =
 {
+"merge__multi_8launch_8py.html":[44,0,4,0,0,0,0],
+"merge__multi_8launch_8py.html#aed4bf9362e9c7a4f7e289108d2e92868":[44,0,4,0,0,0,0,0],
 "merger_8py.html":[44,0,6,2,0,3],
 "merger_8py.html#a0576effb917d1d7ef4c4a86c4f01c781":[44,0,6,2,0,3,13],
 "merger_8py.html#a23a128ee3f3a9ab2fae5cfe2cd612f15":[44,0,6,2,0,3,11],
@@ -86,7 +88,7 @@ var NAVTREEINDEX41 =
 "namespaceMoveItServo.html":[42,0,99],
 "namespacePlanner.html":[42,0,114],
 "namespaceServo.html":[42,0,137],
-"namespaceXArmServices.html":[42,0,192],
+"namespaceXArmServices.html":[42,0,193],
 "namespace__merger__helpers.html":[42,0,0],
 "namespace__merger__helpers.html#a056d68161319e031c8117b0c17139a70":[42,0,0,2],
 "namespace__merger__helpers.html#a20f7b77cae141c9ab743e8adf4bb6b50":[42,0,0,4],
@@ -247,7 +249,5 @@ var NAVTREEINDEX41 =
 "namespacecore_1_1tasks.html#ada71ee0884d97526d55dbfaac7b2b534":[42,0,15,6,4],
 "namespacecore_1_1tasks.html#aec806d4e0787e2ea966eb52ce2a12885":[42,0,15,6,5],
 "namespacecustomer__node.html":[42,0,16],
-"namespacecustomer__node.html#a833621105374744f07f7b35488e88e28":[42,0,16,3],
-"namespacecustomer__node.html#ab7c1993bdcc545b0ed49c72b6a36f73b":[42,0,16,1],
-"namespacecustomer__node.html#ad8e46526be151f8b9b38ea6b9f91bd1b":[42,0,16,2]
+"namespacecustomer__node.html#a833621105374744f07f7b35488e88e28":[42,0,16,3]
 };

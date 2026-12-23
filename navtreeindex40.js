@@ -1,5 +1,7 @@
 var NAVTREEINDEX40 =
 {
+"md_docs_jetpack7_jazzy_migration.html#autotoc_md338":[30,6],
+"md_docs_jetpack7_jazzy_migration.html#autotoc_md339":[30,7],
 "md_docs_jetpack7_jazzy_migration.html#autotoc_md340":[30,8],
 "md_docs_jetpack7_jazzy_migration.html#autotoc_md341":[30,9],
 "md_docs_resource_consumption_26.html":[31],
@@ -247,7 +249,5 @@ var NAVTREEINDEX40 =
 "md_vision_packages_object_detector_2d_scripts_embedding_gallery_README.html#autotoc_md184":[14,3],
 "md_vision_packages_object_detector_2d_scripts_embedding_gallery_README.html#autotoc_md185":[14,4],
 "mediapipe__detector_8py.html":[44,0,7,1,1,1,0,2],
-"mediapipe__detector_8py.html#acac159582d35f5a57a1495ff048a645f":[44,0,7,1,1,1,0,2,1],
-"merge__multi_8launch_8py.html":[44,0,4,0,0,0,0],
-"merge__multi_8launch_8py.html#aed4bf9362e9c7a4f7e289108d2e92868":[44,0,4,0,0,0,0,0]
+"mediapipe__detector_8py.html#acac159582d35f5a57a1495ff048a645f":[44,0,7,1,1,1,0,2,1]
 };

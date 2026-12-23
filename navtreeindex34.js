@@ -1,5 +1,7 @@
 var NAVTREEINDEX34 =
 {
+"collision_2math_8hh_source.html":[44,0,3,1,7,2,0,0,1,5],
+"colored__logger_8py.html":[44,0,6,2,2,2],
 "colored__logger_8py.html#a2e9693062dcffe46a119336e7741f3fc":[44,0,6,2,2,2,4],
 "colored__logger_8py.html#a416192077f1be5e35474b8dbe599de8f":[44,0,6,2,2,2,3],
 "colored__logger_8py.html#acf7155779537a3153bce705c38d79b02":[44,0,6,2,2,2,2],
@@ -247,7 +249,5 @@ var NAVTREEINDEX34 =
 "dock__to__handle_8py.html":[44,0,3,1,4,3,0],
 "dock__to__handle_8py.html#a59f9e6aafea864ead0f0351ff90215b6":[44,0,3,1,4,3,0,1],
 "doing__laundry_8launch_8py.html":[44,0,6,1,0,6],
-"doing__laundry_8launch_8py.html#a5484971fda232c2271c7e033fb82a335":[44,0,6,1,0,6,1],
-"doing__laundry_8launch_8py.html#adb8dec639762b94af76da7878d735ef8":[44,0,6,1,0,6,0],
-"doing__laundry__task__manager_8py.html":[44,0,6,1,3]
+"doing__laundry_8launch_8py.html#a5484971fda232c2271c7e033fb82a335":[44,0,6,1,0,6,1]
 };
