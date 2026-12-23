@@ -12,6 +12,7 @@ import types
 from unittest.mock import MagicMock
 
 import pytest
+from frida_constants.task_clock import TaskClock
 
 # Sibling ROS packages that only provide transport helpers to the code under
 # test. Each entry is imported for real first; a stub appears only on failure.
@@ -79,13 +80,7 @@ def _no_real_sleeping(monkeypatch):
     seconds each, minutes across the suite. None of it affects the logic under
     test, which drives fakes rather than hardware.
     """
-    for module in (
-        "pick_and_place.pipelines.pick",
-        "pick_and_place.pipelines.pour",
-        "pick_and_place.robot.arm",
-    ):
-        if module in sys.modules:
-            monkeypatch.setattr(f"{module}.time.sleep", lambda _: None, raising=False)
+    monkeypatch.setattr(TaskClock, "sleep", lambda self, seconds: None)
 
 
 def pytest_report_header(config):
