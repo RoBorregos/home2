@@ -129,7 +129,7 @@ class TTSService(tts_pb2_grpc.TTSServiceServicer):
 
     def _play_audio_chunk(self, audio_data, context):
         """Play audio chunk using pygame mixer."""
-        if not self.playback_available:
+        if not self.playback_available or not context.is_active():
             return
 
         audio_int16 = np.int16(np.clip(audio_data, -1, 1) * 32767)
