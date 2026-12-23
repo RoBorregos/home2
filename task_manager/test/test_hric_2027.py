@@ -63,6 +63,8 @@ class World:
         self.sm.nav.move_to_location.return_value = (ok, "")
         self.sm.nav.approach_point.return_value = (ok, "")
         self.sm.nav.to_map_point.side_effect = lambda p: p
+        self.sm.nav.get_area_for_point.return_value = (ok, {"area": ""})
+        self.sm.nav.mock_data = False
         self.sm.vision.mock_data = False
         self.sm.vision.last_person_points = [point]
         self.sm.vision.count_by_gesture.side_effect = self.gesture
@@ -230,6 +232,17 @@ def test_approach_uses_the_nearest_person(tm):
     assert w.hric.find_requester() == tm.OK
     w.hric.approach()
     w.sm.nav.approach_point.assert_called_once_with(near, standoff=1.0)
+
+
+def test_ignores_people_seen_in_another_room(tm):
+    w = World(tm, [], [])
+    w.hric.state.room = "kitchen"
+    other, here = (SimpleNamespace(point=SimpleNamespace(x=0, y=0, z=z)) for z in (1, 3))
+    w.sm.vision.last_person_points = [other, here]
+    rooms = {id(other): "living_room", id(here): "kitchen"}
+    w.sm.nav.get_area_for_point.side_effect = lambda p: (tm.OK, {"area": rooms[id(p)]})
+    assert w.hric.find_requester() == tm.OK
+    assert w.hric.requester_point is here
 
 
 @pytest.mark.parametrize("failures, status", [(1, "done"), (2, "done"), (4, "failed")])
