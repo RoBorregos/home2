@@ -10,7 +10,7 @@ from rcl_interfaces.msg import Parameter, ParameterValue, ParameterType
 from rcl_interfaces.srv import SetParameters
 from nav2_msgs.srv import ManageLifecycleNodes, ClearEntireCostmap
 from nav2_msgs.action import NavigateToPose, ComputePathToPose
-from action_msgs.msg import GoalStatus
+from action_msgs.msg import GoalStatus, GoalStatusArray
 from sensor_msgs.msg import LaserScan
 from rtabmap_msgs.srv import GetMap
 from std_srvs.srv import Empty, Trigger, SetBool
@@ -291,16 +291,31 @@ class Nav_Central(Node):
         # After an STM32 reconnect the dashboard re-anchors the odometry, but the
         # robot may have moved while the link was down. Re-seed AMCL around the
         # current pose. Own group: the relocalization sleeps ~2 s.
+        reloc_group = MutuallyExclusiveCallbackGroup()
+        self.create_subscription(
+            EmptyMsg, '/odrive/odom_reanchored', self._odom_reanchored_callback, 10,
+            callback_group=reloc_group)
         if self.localizer == 'amcl':
-            reloc_group = MutuallyExclusiveCallbackGroup()
             self._initial_pose_pub = self.create_publisher(
                 PoseWithCovarianceStamped, INITIAL_POSE_TOPIC, 10)
             # Nav2 AMCL registers its services in the node's namespace, not ~/.
             self._nomotion_client = self.create_client(
                 Empty, '/request_nomotion_update', callback_group=reloc_group)
-            self.create_subscription(
-                EmptyMsg, '/odrive/odom_reanchored', self._odom_reanchored_callback, 10,
-                callback_group=reloc_group)
+
+        # A pose sent straight to Nav2 (Send Goal in nav_ui, RViz) has nobody to
+        # retry it, unlike the goals of this node. If Nav2 aborts it while the STM32
+        # is unplugged, send it again once the odometry is back.
+        self._direct_goal = None
+        self._direct_goal_time = None
+        self._direct_goal_aborted = None  # when, in seconds
+        self._odom_lost = False  # odometry stopped and has not been re-anchored yet
+        self._direct_goal_pub = self.create_publisher(PoseStamped, '/goal_pose', 10)
+        self.create_subscription(PoseStamped, '/goal_pose', self._direct_goal_callback, 10)
+        # Nav2 has nothing to cancel once it aborted, so nav_ui tells us directly
+        self.create_subscription(
+            EmptyMsg, '/navigation/goal_cancelled', self._forget_direct_goal, 10)
+        self.create_subscription(
+            GoalStatusArray, '/navigate_to_pose/_action/status', self._goal_status_callback, 10)
 
         #Setup and Configuration
         self._setup_done = False
@@ -353,6 +368,13 @@ class Nav_Central(Node):
         """General topics and tf monitor """
         if self.tf_listener is None:
             self.tf_listener = tf2_ros.TransformListener(self.tf_buffer, self)
+
+        try:
+            odom = self.tf_buffer.lookup_transform('odom', 'base_link', rclpy.time.Time())
+            age = self.get_clock().now() - rclpy.time.Time.from_msg(odom.header.stamp)
+            self._odom_lost = self._odom_lost or age > Duration(seconds=1.0)
+        except tf2_ros.TransformException:
+            pass
 
         # Check if the SLAM backend crashed (was loaded but its topic disappeared)
         if self.rtabmap_loaded and not self.check_for_topics({self.slam_check_topic}):
@@ -661,7 +683,47 @@ class Nav_Central(Node):
     _RELOC_VAR = 0.25
     _RELOC_UPDATES = 10
 
+    # Nobody expects the base to move on its own long after the goal was aborted
+    _RESEND_MAX_S = 120.0
+
+    def _direct_goal_callback(self, msg):
+        self._direct_goal = msg
+        self._direct_goal_time = self.get_clock().now().nanoseconds / 1e9
+        self._direct_goal_aborted = None
+
+    def _forget_direct_goal(self, _msg=None):
+        self._direct_goal = None
+
+    def _goal_status_callback(self, msg):
+        if self._direct_goal is None or not msg.status_list:
+            return
+        latest = max(msg.status_list,
+                     key=lambda s: (s.goal_info.stamp.sec, s.goal_info.stamp.nanosec))
+        accepted = latest.goal_info.stamp.sec + latest.goal_info.stamp.nanosec / 1e9
+        if accepted < self._direct_goal_time - 0.5:
+            return  # still the goal before this one
+        if latest.status in (GoalStatus.STATUS_SUCCEEDED, GoalStatus.STATUS_CANCELED):
+            self._direct_goal = None
+        # Any other abort stays aborted: a later reconnect must not move the robot.
+        if latest.status == GoalStatus.STATUS_ABORTED and self._odom_lost:
+            self._direct_goal_aborted = (
+                self._direct_goal_aborted or self.get_clock().now().nanoseconds / 1e9)
+        else:
+            self._direct_goal_aborted = None
+
     def _odom_reanchored_callback(self, _msg):
+        if self.localizer == 'amcl':
+            self._relocalize()
+        self._odom_lost = False
+        goal = self._direct_goal
+        now = self.get_clock().now()
+        if (goal is not None and self._direct_goal_aborted
+                and now.nanoseconds / 1e9 - self._direct_goal_aborted < self._RESEND_MAX_S):
+            self.nav_logger("warn", "Reconnect -> resending the goal Nav2 aborted without odometry")
+            goal.header.stamp = now.to_msg()
+            self._direct_goal_pub.publish(goal)
+
+    def _relocalize(self):
         if not self._initial_pose_set:
             return  # the operator has not placed the robot yet
         tf = self._robot_tf()
@@ -931,6 +993,7 @@ class Nav_Central(Node):
 
     def _ready_to_drive(self, tag):
         """Resume SLAM + Nav2 and clear costmaps. False if navigation isn't up."""
+        self._forget_direct_goal()  # this goal replaces it
         self._set_paused(False)
         if self.nav2_paused or not self.rtabmap_loaded:
             self.nav_logger("error", f"{tag} -> Navigation not initialized")

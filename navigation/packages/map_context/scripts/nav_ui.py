@@ -19,6 +19,7 @@ from nav_msgs.msg import OccupancyGrid, Path
 from nav_msgs.srv import GetMap
 from geometry_msgs.msg import PoseStamped, PoseWithCovarianceStamped
 from std_srvs.srv import Empty
+from std_msgs.msg import Empty as EmptyMsg
 from tf2_ros import TransformException
 from tf2_ros.buffer import Buffer
 from tf2_ros.transform_listener import TransformListener
@@ -191,6 +192,8 @@ class NavRosNode(Node):
         self.create_subscription(
             GoalStatusArray, '/navigate_to_pose/_action/status', self.nav_status_callback, 10)
 
+        self.goal_cancelled_pub = self.create_publisher(
+            EmptyMsg, '/navigation/goal_cancelled', 10)
         # Service client for cancelling navigation goals
         self.cancel_nav_client = self.create_client(
             CancelGoal, '/navigate_to_pose/_action/cancel_goal')
@@ -605,6 +608,8 @@ class NavRosNode(Node):
 
     def cancel_nav(self):
         """Cancel all navigation goals."""
+        # nav_central resends a goal lost to an STM32 disconnect; this one is not wanted
+        self.goal_cancelled_pub.publish(EmptyMsg())
         if not self.cancel_nav_client.service_is_ready():
             self.get_logger().warn('Cancel service not available')
             return
