@@ -24,6 +24,8 @@ from task_manager.utils.subtask_manager import SubtaskManager
 from task_manager.utils.task import Task
 
 OK = Status.EXECUTION_SUCCESS
+# Re-dock in front of the next object when it is farther than this (m) to the side
+REDOCK_LATERAL = 0.25
 PPC_STEP_TOPIC = "/pickandplace/display/task_step"
 DISPLAY_ALIASES = {"wait_start": "wait_for_button", "navigate_to_table": "cleanup_loop"}
 DISPLAY_STEPS = {
@@ -47,6 +49,7 @@ DISPLAY_STEPS = {
 class Item:
     name: str
     status: str = "pending"  # pending | picked | placed | skipped | failed
+    map_point: list | None = None  # where it was seen (map frame); the dock target
 
 
 @dataclass
@@ -118,24 +121,39 @@ class PickAndPlace:
         self.state.started_at = self.clock()
         return OK
 
-    def go(self, place: str) -> Status:
-        if self.state.location == place:
+    def go(self, place: str, item: Item | None = None) -> Status:
+        """Drive and dock at `place`; with an item seen there, dock in front of it."""
+        point = item.map_point if item else None
+        if self.state.location == place and not self.far_to_the_side(point):
             return OK
         dock = place not in self.spec["trash"]
-        # Stand-off per surface; 0 keeps the docker default
-        offset = self.spec.get("dock_offsets", {}).get(place, 0.0)
-        status = self.sm.composite.navigate_and_dock(place, dock=dock, offset=offset)
+        surface = self.spec.get("dock_surfaces", {}).get(place, "default")
+        target = self.sm.composite.stamped(point, "map") if point else None
+        status = self.sm.composite.navigate_and_dock(
+            place, dock=dock, surface_type=surface, target=target
+        )
         self.state.location = place if status == OK else None
         return status
+
+    def far_to_the_side(self, point) -> bool:
+        """Whether a map point sits too far to the side of the docked base."""
+        if not point:
+            return False
+        local = self.sm.composite.transform_point(point, "map", "base_link")
+        return local is not None and abs(local[1]) > REDOCK_LATERAL
 
     def perceive_table(self) -> Status:
         self.go(self.spec["table"])
         status, dets = self.sm.composite.detect_on_surface()
         # Objects on furniture behind the table are in view too; only the table's count
         near = [d for d in dets or [] if self.on_table(d)]
-        self.state.objects = [Item(d.classname) for d in near]
+        self.state.objects = [Item(d.classname, map_point=self.map_point(d)) for d in near]
         self.sm.composite.announce_objects([o.name for o in self.state.objects])
         return status
+
+    def map_point(self, detection):
+        point = self.sm.composite.detection_point(detection, "map")
+        return list(point) if point else None
 
     def on_table(self, detection) -> bool:
         point = self.sm.composite.detection_point(detection)
@@ -219,7 +237,7 @@ class PickAndPlace:
         table, dest = self.spec["table"], self.destination(obj.name)
         return sequence(
             f"clean_{obj.name}",
-            Action("navigate_to_table", lambda: self.go(table)),
+            Action("navigate_to_table", lambda: self.go(table, obj)),
             Action("ensure_gripper_empty", self.free_gripper),
             Action("pick_object", lambda: self.pick(obj, table)),
             Action("navigate_to_placement", lambda: self.go(dest)),

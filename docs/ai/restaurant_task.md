@@ -62,7 +62,7 @@ WAIT_FOR_BUTTON → START (save bar/origin pose)
    labels every caller in the full frame on the tracker topic.
 5. **Docking**: always through the task manager's `_dock_to_table()` — it tucks
    the arm in `nav_pose` first (arm must be inside the footprint at the 0.32 m
-   dock offset), then `dock_table(offset=0.32)`.
+   dock offset), then `dock_table(surface_type="serving_table", target=...)`.
 
 ## False-customer filtering (public raising phones in the recording zone)
 
