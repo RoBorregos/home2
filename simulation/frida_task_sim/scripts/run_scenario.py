@@ -150,8 +150,11 @@ def prepare(args) -> tuple[dict, str]:
     )
     os.makedirs(run_dir, exist_ok=True)
     scenarios.save(scenario, os.path.join(run_dir, "scenario.json"))
+    world, walls = worlds.build(scenario)
     with open(os.path.join(run_dir, "world.sdf"), "w") as f:
-        f.write(worlds.build(scenario))
+        f.write(world)
+    with open(os.path.join(run_dir, worlds.WALLS_FILE), "w") as f:
+        f.write(walls)
     grasp = {
         "world": worlds.WORLD_NAME,
         "objects": {

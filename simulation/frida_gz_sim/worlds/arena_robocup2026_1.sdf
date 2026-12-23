@@ -4,7 +4,7 @@
   <world name="arena_robocup2026_1">
     <physics name="fixed_step" type="dart">
       <max_step_size>0.001</max_step_size>
-      <real_time_factor>1.0</real_time_factor>
+      <real_time_factor>0</real_time_factor>
     </physics>
 
     <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"/>

@@ -34,7 +34,7 @@ def test_objects_spawn_on_their_surface():
 
 def test_world_contains_every_entity():
     scenario = scenarios.generate("ppc", 1)
-    sdf = world.build(scenario)
+    sdf, _ = world.build(scenario)
     for obj in scenario["objects"]:
         assert f'<model name="{obj["id"]}">' in sdf
     assert '<model name="cabinet">' in sdf

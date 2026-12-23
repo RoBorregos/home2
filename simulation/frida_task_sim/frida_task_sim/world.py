@@ -5,6 +5,7 @@ from frida_gz_sim.world import build_world
 from frida_task_sim import catalog, venue as venues
 
 WORLD_NAME = "task_sim"
+WALLS_FILE = "walls.obj"
 
 OVERVIEW_CAMERA = """    <model name="overview_camera">
       <static>true</static>
@@ -25,8 +26,8 @@ OVERVIEW_CAMERA = """    <model name="overview_camera">
 """
 
 
-def build(scenario: dict) -> str:
-    """SDF world string for a scenario, in map coordinates."""
+def build(scenario: dict) -> tuple[str, str]:
+    """(world SDF, walls OBJ) of a scenario, in map coordinates."""
     venue = venues.load(scenario["venue"])
     models = OVERVIEW_CAMERA + venues.door_sdf(venue)
     for name, f in venue["furniture"].items():
@@ -38,6 +39,7 @@ def build(scenario: dict) -> str:
         WORLD_NAME,
         wall_height=1.2,
         collisions=False,
+        walls_file=WALLS_FILE,
         extra_models=models,
         keep_box=venues.keep_wall(venue),
     )

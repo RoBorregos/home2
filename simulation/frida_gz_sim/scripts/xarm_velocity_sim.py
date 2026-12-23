@@ -7,8 +7,6 @@ along that direction, timed at the commanded speed and sent to the trajectory co
 until the velocity is zeroed or the mode changes.
 """
 
-import time
-
 import numpy as np
 import rclpy
 import tf2_ros
@@ -46,9 +44,6 @@ class XArmVelocitySim(Node):
         super().__init__("xarm_velocity_sim")
         group = ReentrantCallbackGroup()
         self.mode = 1
-        # Sim seconds per wall second, so commanded speeds hold in wall time
-        self.rtf = 1.0
-        self._last_tick = None
         self.velocity = np.zeros(3)
         self.joints: dict[str, float] = {}
         self.tf_buffer = tf2_ros.Buffer()
@@ -79,10 +74,7 @@ class XArmVelocitySim(Node):
         self.create_service(
             MoveVelocity, XARM_MOVEVELOCITY_SERVICE, self._ok, callback_group=group
         )
-        # Wall clock: robot_states must keep flowing whatever the real-time factor
-        self.create_timer(
-            1.0 / RATE, self._step, callback_group=group, clock=rclpy.clock.Clock()
-        )
+        self.create_timer(1.0 / RATE, self._step, callback_group=group)
         self.get_logger().info("xArm velocity-mode emulator ready")
 
     def _on_joints(self, msg: JointState):
@@ -123,16 +115,7 @@ class XArmVelocitySim(Node):
         except tf2_ros.TransformException:
             return None
 
-    def _update_rtf(self):
-        tick = (time.monotonic(), self.get_clock().now().nanoseconds / 1e9)
-        if self._last_tick is not None and tick[0] > self._last_tick[0]:
-            rtf = (tick[1] - self._last_tick[1]) / (tick[0] - self._last_tick[0])
-            if 0.05 < rtf < 2.0:
-                self.rtf = 0.9 * self.rtf + 0.1 * rtf
-        self._last_tick = tick
-
     def _step(self):
-        self._update_rtf()
         tcp = self.tcp()
         if tcp is None:
             return
@@ -148,8 +131,7 @@ class XArmVelocitySim(Node):
     def _start_line(self):
         """Plan a straight TCP line along the commanded velocity and stream it."""
         tcp = self.tcp()
-        # The pick pipeline times its moves on the wall clock; the controller runs on sim time
-        speed = float(np.linalg.norm(self.velocity)) / self.rtf
+        speed = float(np.linalg.norm(self.velocity))
         if (
             tcp is None
             or len(self.joints) < len(JOINTS)
@@ -184,7 +166,7 @@ class XArmVelocitySim(Node):
             return
         self.get_logger().info(
             f"Straight line: {len(points)} points, {result.fraction * MAX_TRAVEL * 1000:.0f} mm "
-            f"at {speed * 1000:.0f} mm/s sim (rtf {self.rtf:.2f})"
+            f"at {speed * 1000:.0f} mm/s"
         )
         names = result.solution.joint_trajectory.joint_names
         order = [names.index(j) for j in JOINTS]

@@ -121,6 +121,12 @@ ros2 service call /navigation/go_to_map_area frida_interfaces/srv/MoveLocation \
 ros2 topic pub -r 10 /sim/cmd_vel geometry_msgs/msg/Twist '{linear: {x: 0.2}}'
 ```
 
+### Speed
+
+Worlds have no real-time cap, so the sim runs as fast as the machine allows. Nodes that
+time robot motion must use `frida_constants.task_clock.TaskClock`: the wall clock on the
+robot, `/clock` in sim. Set `real_time_factor` to 1 in the world to run at real time.
+
 ### Looking at the sim
 
 ```bash
@@ -155,8 +161,7 @@ Sim-only pieces:
 - `xarm_velocity_sim.py` serves the xArm driver API the pick pipeline calls directly
   for its final approach (`/xarm/set_mode`, `/xarm/set_state`,
   `/xarm/vc_set_cartesian_velocity`) and publishes `/xarm/robot_states`. A cartesian
-  velocity becomes a straight MoveIt path timed at the commanded speed, scaled by the
-  real-time factor because the pipeline times its moves on the wall clock.
+  velocity becomes a straight MoveIt path timed at the commanded speed in sim time.
 - The sim arm exposes joint effort, which the force-guarded descent of flat objects
   uses to detect contact with the table.
 - `cloud_frame_fix.py` republishes the Gazebo cloud on the ZED topic in the
