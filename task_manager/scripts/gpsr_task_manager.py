@@ -4,6 +4,7 @@
 Task Manager for GPSR task of Robocup @Home 2026
 """
 
+import json
 import time
 from datetime import datetime
 
@@ -12,6 +13,7 @@ from frida_constants.hri_constants import (
     GPSR_COMMAND_INDEX_TOPIC,
     GPSR_PLAN_TOPIC,
     GPSR_TASK_STEP_TOPIC,
+    KEYWORD_TOPIC,
     ANSWER_PUBLISHER,
 )
 from frida_constants.vision_constants import IMAGE_ORIENTED_TOPIC
@@ -23,6 +25,12 @@ from tf2_ros import Buffer, TransformListener
 import py_trees
 
 from task_manager.gpsr.bt_builder import build_tree, render_tree_ascii
+from task_manager.gpsr.command_change import (
+    CHANGE_INSTRUCTION,
+    describe_commands,
+    parse_change,
+    replan,
+)
 from task_manager.gpsr.merger import merge
 from task_manager.gpsr.plan_checklist import PlanChecklist
 from task_manager.gpsr.timeouts import GLOBAL_BUDGET_S, PARALLEL_INTERPRET_TIMEOUT_S
@@ -30,7 +38,7 @@ from task_manager.subtask_managers.gpsr_single_tasks import GPSRSingleTask
 from task_manager.subtask_managers.gpsr_tasks import GPSRTask
 
 # from task_manager.subtask_managers.gpsr_test_commands import get_gpsr_comands
-from task_manager.utils.baml_client.types import CommandListLLM
+from task_manager.utils.baml_client.types import CommandListLLM, PlaceObject
 from task_manager.utils.colored_logger import CLog
 from task_manager.utils.status import Status
 from task_manager.utils.subtask_manager import SubtaskManager, Task
@@ -38,6 +46,8 @@ from task_manager.utils.subtask_manager import SubtaskManager, Task
 ATTEMPT_LIMIT = 3
 MAX_COMMANDS = 3
 BATCH_SIZE = 3
+CHANGE_KEYWORD = "frida"
+CHANGE_ATTEMPTS = 2
 
 PLAN_REWRITE_INSTRUCTION = (
     "Rewrite this robot plan as one short spoken announcement, first person, "
@@ -127,6 +137,17 @@ class GPSRTM(Node):
         self.parallel_interpret = bool(
             self.get_parameter("parallel_interpret").get_parameter_value().bool_value
         )
+        # Let the operator call the robot by name mid-run to change one element of a command
+        self.declare_parameter("command_change", False)
+        self.command_change = bool(
+            self.get_parameter("command_change").get_parameter_value().bool_value
+        )
+        self._change_listening = False  # a plan is running and can still be changed
+        self._change_requested = False
+        if self.command_change:
+            self._saying_name_until = 0.0
+            self.create_subscription(String, KEYWORD_TOPIC, self._on_keyword, 10)
+            self.create_subscription(String, "/speech/text_spoken", self._on_spoken, 10)
         # command text -> (interpreter future, coherence future), started before confirmation
         self._pending_interpretations: dict[str, tuple] = {}
         self.test_nl_commands = list(
@@ -137,6 +158,7 @@ class GPSRTM(Node):
             self.current_state = GPSRTM.TaskStates.WAITING_FOR_COMMAND
 
         self.batched_commands: list = []
+        self.batched_texts: list[str] = []  # what the operator said for each one
         self._location_cache: dict[str, tuple[float, float] | None] = {}
         # Live areas table (poses) fetched once per planning session via the
         # retrieve_areas service; falls back to nav.areas_backup when the
@@ -145,6 +167,8 @@ class GPSRTM(Node):
         # (source_cmd, source_idx) of actions that succeeded in the interleaved
         # branch, so the sequential fallback can resume instead of restarting.
         self._completed: set[tuple[int, int]] = set()
+        self._current_step = None  # PlanAction started last
+        self._last_step: tuple[int, int] | None = None  # the same one, if it succeeded
 
         # TF for resolving robot pose at batch start (used as the planning
         # origin so the merger optimises travel relative to where the robot
@@ -271,6 +295,8 @@ class GPSRTM(Node):
 
     def _on_action_start(self, plan_action):
         kind = getattr(plan_action.action, "action", "?")
+        self._current_step = plan_action
+        self._last_step = None  # a step that fails can leave the robot anywhere
         self.subtask_manager.hri.publish_display_step(f"executing:{kind}", GPSR_TASK_STEP_TOPIC)
         self._checklist.start(plan_action)
         self._publish_checklist()
@@ -286,7 +312,8 @@ class GPSRTM(Node):
 
     def _on_action_complete(self, plan_action, status, result):
         if status == Status.EXECUTION_SUCCESS:
-            self._completed.add((plan_action.source_cmd, plan_action.source_idx))
+            self._last_step = (plan_action.source_cmd, plan_action.source_idx)
+            self._completed.add(self._last_step)
         self._checklist.finish(plan_action, status == Status.EXECUTION_SUCCESS)
         self._publish_checklist()
         self._capture_command(plan_action.action, status, result)
@@ -347,9 +374,96 @@ class GPSRTM(Node):
         rclpy.spin_until_future_complete(self, future, timeout_sec=remaining)
         return future.result() if future.done() else None
 
+    def _on_spoken(self, msg: String) -> None:
+        """The robot introduces itself by name: that must not count as a call."""
+        if CHANGE_KEYWORD in msg.data.lower():
+            self._saying_name_until = time.monotonic() + len(msg.data) / 12 + 2.0
+
+    def _on_keyword(self, msg: String) -> None:
+        """Runs while a step blocks: answer now, the change is asked once the step ends."""
+        try:
+            keyword = json.loads(msg.data).get("keyword", "")
+        except (ValueError, AttributeError):
+            return
+        if keyword != CHANGE_KEYWORD or not self._change_listening or self._change_requested:
+            return
+        if time.monotonic() < self._saying_name_until:
+            return
+        # There a person is talking to the robot and may say its name
+        if self._current_step and self._current_step.action.action == "answer_question":
+            return
+        CLog.fsm(self, "CHANGE", "Called while executing, pausing after this step.")
+        self._change_requested = True
+        self.subtask_manager.hri.say("I heard you. One moment, please.", wait=False)
+
+    def _ask_change(self) -> tuple[int, list] | None:
+        """(command index, new actions) of the change the operator asks for, or None."""
+        hri = self.subtask_manager.hri
+        active = self._current_step.source_cmd if self._current_step else 0
+        context = describe_commands(self.batched_texts, active)
+        question = "How can I help you?"
+        for _ in range(CHANGE_ATTEMPTS):
+            hri.say(question)
+            question = "Sorry, I did not get that. What do you want to change?"
+            status, heard, _ = hri.hear(hotwords=hri.names_hotwords)
+            if status != Status.EXECUTION_SUCCESS:
+                continue
+            status, reply = hri.answer_with_context(CHANGE_INSTRUCTION + heard, context)
+            change = parse_change(reply, self.batched_texts, heard)
+            self.get_logger().info(f"Change requested: '{heard}' -> {change}")
+            if status != Status.EXECUTION_SUCCESS or change is None:
+                continue
+            index, text = change
+            future = hri.command_interpreter(text, is_async=True)
+            _, answer = hri.confirm(f"The new command is: {text}. Is that right?", retries=2)
+            if answer != "yes":
+                continue
+            deadline = time.monotonic() + PARALLEL_INTERPRET_TIMEOUT_S
+            status, actions = self._await_result(future, deadline) or (None, [])
+            if status != Status.EXECUTION_SUCCESS or not actions:
+                self.get_logger().warning(f"Could not interpret the new command: {text}")
+                return None
+            self.batched_texts[index] = text
+            return index, actions
+        return None
+
+    def _change_plan(self):
+        """Ask for the change and return the new plan, or None to go on with the current one."""
+        try:
+            change = self._ask_change()
+        except Exception as e:  # noqa: BLE001 — a failed dialog must not end the batch
+            self.get_logger().warning(f"Command change failed: {e}")
+            change = None
+        self._change_requested = False
+        if change is None:
+            self.subtask_manager.hri.say("I will continue with the original command.", wait=False)
+            return None
+        index, actions = change
+        commands, self._completed, plan = replan(
+            [c.commands for c in self.batched_commands],
+            self._completed,
+            self._last_step,
+            index,
+            actions,
+            PlaceObject(action="place_object"),
+            locator=self._resolve_xy,
+            origin=self._current_robot_xy(),
+        )
+        self.batched_commands = [CommandListLLM(commands=c) for c in commands]
+        self._last_step = None
+        # The referee interrupts only once
+        self._change_listening = False
+        self.get_logger().info(f"Plan after the change: {[str(a.action) for a in plan.actions]}")
+        self._show_new_checklist(plan.actions)
+        self.subtask_manager.hri.say("Understood. I will do that instead.", wait=False)
+        return plan
+
     def _execute_interleaved_batch(self):
         """Plan + tick the py_trees tree for the current batch."""
         self._completed.clear()
+        self._current_step = None
+        self._last_step = None
+        self._change_requested = False
         plan = merge(
             self.batched_commands,
             locator=self._resolve_xy,
@@ -363,7 +477,37 @@ class GPSRTM(Node):
         spoken = self._spoken_merged_plan(plan)
         self.subtask_manager.hri.say(f"I will now execute the merged plan: {spoken}")
         self.subtask_manager.hri.publish_display_step("executing", GPSR_TASK_STEP_TOPIC)
+        root = self._build_batch_tree(plan)
+        self._change_listening = self.command_change
+        started = time.monotonic()
 
+        terminal = (
+            py_trees.common.Status.SUCCESS,
+            py_trees.common.Status.FAILURE,
+            py_trees.common.Status.INVALID,
+        )
+        while rclpy.ok():
+            root.tick_once()
+            if self._change_requested:
+                new_plan = self._change_plan()
+                if new_plan is not None:
+                    left = GLOBAL_BUDGET_S - (time.monotonic() - started)
+                    root = self._build_batch_tree(new_plan, max(left, 1.0))
+                    continue
+            if root.status in terminal:
+                break
+            rclpy.spin_once(self, timeout_sec=0.0)
+            time.sleep(0.1)
+
+        self._change_listening = False
+        self.get_logger().info(f"Batch tree finished with status={root.status}")
+        self._checklist.close()
+        self._publish_checklist()
+        self._location_cache.clear()
+        self._areas = None
+
+    def _build_batch_tree(self, plan, budget_s: float = GLOBAL_BUDGET_S):
+        """Behaviour tree of ``plan``, already set up."""
         fallback_lines = ["Falling back to the sequential plan."]
         for cmd_idx, per_cmd in enumerate(plan.fallback):
             if not per_cmd:
@@ -387,10 +531,11 @@ class GPSRTM(Node):
             subtask_handlers=[self.gpsr_tasks, self.gpsr_individual_tasks],
             on_action_complete=self._on_action_complete,
             retry_count=2,
-            global_budget_s=GLOBAL_BUDGET_S,
+            global_budget_s=budget_s,
             on_fallback_entry=_announce_fallback,
             is_completed=lambda pa: (pa.source_cmd, pa.source_idx) in self._completed,
             on_action_start=self._on_action_start,
+            should_pause=lambda: self._change_requested,
         )
         self.get_logger().info("Behaviour tree:\n" + render_tree_ascii(root))
 
@@ -399,24 +544,7 @@ class GPSRTM(Node):
             tree.setup(timeout=15.0)
         except Exception as e:  # noqa: BLE001
             self.get_logger().warning(f"tree setup raised: {e}")
-
-        terminal = (
-            py_trees.common.Status.SUCCESS,
-            py_trees.common.Status.FAILURE,
-            py_trees.common.Status.INVALID,
-        )
-        while rclpy.ok():
-            tree.tick()
-            if root.status in terminal:
-                break
-            rclpy.spin_once(self, timeout_sec=0.0)
-            time.sleep(0.1)
-
-        self.get_logger().info(f"Batch tree finished with status={root.status}")
-        self._checklist.close()
-        self._publish_checklist()
-        self._location_cache.clear()
-        self._areas = None
+        return root
 
     def _execute_sequential_fallback(self, batched_commands):
         """Last-ditch path when py_trees is unavailable."""
@@ -592,6 +720,7 @@ class GPSRTM(Node):
 
                 if self.interleave_enabled:
                     self.batched_commands.append(CommandListLLM(commands=self.commands))
+                    self.batched_texts.append(user_command)
                     self._publish_command_index(self.executed_commands + len(self.batched_commands))
                     # Preview while the rest are heard: commands in order, unmerged.
                     preview = merge(self.batched_commands).fallback
@@ -623,6 +752,7 @@ class GPSRTM(Node):
             self._execute_interleaved_batch()
             self.executed_commands += batch_count
             self.batched_commands = []
+            self.batched_texts = []
             self.subtask_manager.hri.say(
                 "I have finished executing your commands. I will return to the start position.",
                 wait=False,
