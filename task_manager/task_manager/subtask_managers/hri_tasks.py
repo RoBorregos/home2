@@ -10,7 +10,7 @@ import re
 import time
 
 # from datetime import datetime
-from typing import List, Union
+from typing import Callable, List, Optional, Union
 
 import rclpy
 from ament_index_python.packages import get_package_share_directory
@@ -41,6 +41,7 @@ from frida_constants.hri_constants import (
     TASK_STEP_TOPIC,
     TIMEOUT,
     KEYWORD_TOPIC,
+    LOCATION_HOTWORDS_RETRY,
     DISPLAY_KEYWORD_TOPIC,
     EI_DETECTION_TOPIC,
     DOORBELL_ARMED_TOPIC,
@@ -93,6 +94,7 @@ from task_manager.utils.decorators import mockable, service_check
 from task_manager.utils.logger import Logger
 from task_manager.utils.status import Status
 from task_manager.utils.task import Task
+from task_manager.utils.time_budget import Priority
 
 InterpreterAvailableCommands = Union[
     CommandListLLM,
@@ -153,16 +155,33 @@ def format_transcription(text: str) -> str:
     return remove_punctuation(text).split(" ")
 
 
+def _words(s: str) -> str:
+    return " ".join(re.sub(r"[^\w\s]", " ", s.lower()).split())
+
+
+def is_hotword_echo(text: str, hotwords: str) -> bool:
+    """True if text looks like Whisper echoing (part of) the hotword prompt on silence.
+
+    That is the full hotword string, or 2+ hotwords with no other words ("living room, office").
+    A single echoed hotword can't be told apart from the user saying it.
+    """
+    text, hotwords = text.strip(), hotwords.strip()
+    if not text or text == hotwords:
+        return bool(text)
+    keys = {_words(h) for h in hotwords.split(",")} - {""}
+    said = f" {_words(text)} "
+    found = [k for k in keys if f" {k} " in said]
+    vocab = {w for k in keys for w in k.split()}
+    return len(found) >= 2 and set(said.split()) <= vocab
+
+
 def match_hotwords(text: str, hotwords: str, exclude: str = "") -> str:
     """Return the only hotword (comma-separated list) said in text, "" if none or several.
 
     Hyphens and punctuation count as spaces so "coca-cola" matches "coca cola", and a hotword
     contained in a longer matched one ("tea" in "iced tea") is not counted twice.
     """
-
-    def words(s: str) -> str:
-        return " ".join(re.sub(r"[^\w\s]", " ", s.lower()).split())
-
+    words = _words
     said = f" {words(text)} "
     excluded = words(exclude)
     found = {}
@@ -188,6 +207,8 @@ class HRITasks:
         self.door_event_detected = False
         self.last_door_event = ""
         self.keyword = ""
+        # TimeBudget set by the task manager; None = no deadline, nothing is ever skipped
+        self.budget = None
         self.speak_service = self.node.create_client(Speak, SPEAK_SERVICE)
         self.extract_data_service = self.node.create_client(ExtractInfo, EXTRACT_DATA_SERVICE)
         self.task = task
@@ -277,6 +298,7 @@ class HRITasks:
             Task.DOING_LAUNDRY: all_services,
             Task.DEMO: all_services,
             Task.RESTAURANT: all_services,
+            Task.FINALS: all_services,
             Task.DEBUG: all_services,
         }
 
@@ -299,6 +321,10 @@ class HRITasks:
             self.names = json.load(file)["names"]
 
         self.names_hotwords = ", ".join(self.names)
+        # Set by SubtaskManager; navigation's areas are the source of truth for location hotwords.
+        self.nav = None
+        self._location_hotwords = ""
+        self._location_hotwords_expiry = 0.0  # when to ask nav again; inf once nav answered
 
         if not self.mock_data:
             self.setup_services()
@@ -321,8 +347,14 @@ class HRITasks:
 
     @mockable(return_value=Status.EXECUTION_SUCCESS)
     @service_check("speak_service", Status.SERVICE_CHECK, TIMEOUT)
-    def say(self, text: str, wait: bool = True, speed: float = 1.15) -> Status:
-        """Method to publish directly text to the speech node"""
+    def say(
+        self, text: str, wait: bool = True, speed: float = 1.15, priority: Priority = Priority.MUST
+    ) -> Status:
+        """Method to publish directly text to the speech node. Non-MUST messages are dropped
+        when the time budget can no longer afford them (~15 chars per second of speech)."""
+        if self.budget and not self.budget.allows(priority, len(text) / 15):
+            Logger.warn(self.node, f"Out of time, skipping {priority.name} message: {text}")
+            return Status.EXECUTION_SUCCESS
         Logger.info(self.node, f"Sending to saying service: {text}")
         self.set_light_state(AudioStates.SAYING)
 
@@ -338,11 +370,22 @@ class HRITasks:
 
     @mockable(return_value=True)
     @service_check("is_coherent_service", (Status.SERVICE_CHECK, False), TIMEOUT)
-    def check_coherence(self, text: str) -> bool:
-        """Check if the command is coherent and possible for the robot."""
+    def check_coherence(self, text: str, is_async: bool = False) -> bool | Future:
+        """Check if the command is coherent and possible for the robot.
+
+        If is_async is True, returns a Future that resolves to the bool instead of waiting.
+        """
         Logger.info(self.node, f"Checking coherence: {text}")
         request = IsCoherent.Request(text=text)
         future = self.is_coherent_service.call_async(request)
+        if is_async:
+            result = Future()
+            future.add_done_callback(
+                lambda f: result.set_result(
+                    f.result().is_coherent if f.result() is not None else False
+                )
+            )
+            return result
         rclpy.spin_until_future_complete(self.node, future)
         if future.result() is not None:
             return future.result().is_coherent
@@ -469,6 +512,42 @@ class HRITasks:
         except Exception as e:
             self.node.get_logger().error(f"Error parsing door event JSON: {e}")
 
+    def location_hotwords(self) -> str:
+        """Area and sublocation names from navigation's areas (rooms first, so they survive the STT budget)."""
+        if self.nav is None:
+            return self._location_hotwords
+        now = time.monotonic()
+        if now < self._location_hotwords_expiry:
+            retry = self._location_hotwords_expiry - now
+            Logger.info(
+                self.node,
+                "Location hotwords cached"
+                + ("" if retry == float("inf") else f", asking nav again in {retry:.0f}s"),
+            )
+            return self._location_hotwords
+        status, areas = self.nav.retrieve_areas()
+        areas = areas if isinstance(areas, dict) else {}
+        places = [
+            sub
+            for subs in areas.values()
+            if isinstance(subs, dict)
+            for sub in subs
+            if sub not in ("safe_place", "polygon", "description")
+        ]
+        self._location_hotwords = ", ".join(
+            dict.fromkeys(n.replace("_", " ") for n in [*areas, *places])
+        )
+        # Nav down costs ~2 s of silence before the question, so keep the areas.json fallback
+        # for a while instead of waiting again on every location question.
+        self._location_hotwords_expiry = (
+            float("inf")
+            if status == Status.EXECUTION_SUCCESS
+            else time.monotonic() + LOCATION_HOTWORDS_RETRY
+        )
+        source = "nav" if status == Status.EXECUTION_SUCCESS else "areas.json fallback"
+        Logger.info(self.node, f"Location hotwords from {source} in {time.monotonic() - now:.1f}s")
+        return self._location_hotwords
+
     @mockable(return_value=(Status.EXECUTION_SUCCESS, "mocked speech", {}))
     @service_check("_action_client", (Status.SERVICE_CHECK, "", []), TIMEOUT)
     def hear(
@@ -507,7 +586,7 @@ class HRITasks:
         result = goal_future.result().result
         # On silence or too-short audio the transcription can come back as the hotwords themselves.
         transcription = result.transcription.strip()
-        heard_text = "" if transcription == self.last_hotwords.strip() else transcription
+        heard_text = "" if is_hotword_echo(transcription, self.last_hotwords) else transcription
         execution_status = (
             Status.EXECUTION_SUCCESS if len(heard_text) > 0 else Status.TARGET_NOT_FOUND
         )
@@ -677,9 +756,9 @@ class HRITasks:
                     if self.negation_words.intersection(words) or self.keyword == "no":
                         # Keep listening: "No, I said Andres" carries the correction after the "no"
                         heard_no = True
-                    elif not heard_no and (
-                        self.affirmation_words.intersection(words) or self.keyword == "yes"
-                    ):
+                    # A partial "yes" can be Whisper hallucinating on noise ("Oh, okay."):
+                    # only the keyword spotter ends early, a text yes waits for the final.
+                    elif not heard_no and self.keyword == "yes":
                         self.cancel_hear_action()
                         return Status.EXECUTION_SUCCESS, "yes"
                     rclpy.spin_once(self.node, timeout_sec=0.1)
@@ -688,7 +767,7 @@ class HRITasks:
                 text = (
                     goal_future.result().result.transcription.strip() if goal_future.done() else ""
                 )
-                if text == self.last_hotwords.strip():
+                if is_hotword_echo(text, self.last_hotwords):
                     text = ""
                 keyword = "no" if heard_no else self.keyword
                 answer = self._interpret_confirmation(
@@ -717,9 +796,7 @@ class HRITasks:
                     if self.negation_words.intersection(words):
                         self.cancel_hear_action()
                         return Status.EXECUTION_SUCCESS, "no"
-                    if contains_any(words, self.positive):
-                        self.cancel_hear_action()
-                        return Status.EXECUTION_SUCCESS, "yes"
+                    # Yes only from the final transcription below, not from a partial one
                     rclpy.spin_once(self.node, timeout_sec=0.1)
 
                 self.cancel_hear_action()
@@ -728,8 +805,9 @@ class HRITasks:
                 if (
                     goal_future.done()
                     and len(goal_future.result().result.transcription.strip()) > 0
-                    and goal_future.result().result.transcription.strip()
-                    != self.last_hotwords.strip()
+                    and not is_hotword_echo(
+                        goal_future.result().result.transcription, self.last_hotwords
+                    )
                 ):
                     words = format_transcription(self.current_transcription)
                     if not self.negation_words.intersection(words) and (
@@ -766,7 +844,7 @@ class HRITasks:
             str: "yes", "no", "" (nothing heard or unclear, ask again) or the corrected value.
         """
         text = (text or "").strip()
-        if text == hotwords.strip():
+        if is_hotword_echo(text, hotwords):
             text = ""
         words = format_transcription(text) if text else []
 
@@ -864,6 +942,8 @@ class HRITasks:
         initial_prompt: str = "",
         silence_time: float = 1.0,
         max_audio_length: float = 13.0,
+        priority: Priority = Priority.MUST,
+        on_answer: Optional[Callable[[str], None]] = None,
     ):
         """
         Method to confirm a specific question. It includes auto-retry.
@@ -879,12 +959,34 @@ class HRITasks:
             initial_prompt: prompt sent to the STT model to prime transcription accuracy with expected context
             silence_time: the time to wait for silence before considering the speech complete
             max_audio_length: the maximum length of seconds to listen to the user
+            priority: with a time budget, non-MUST dialogs stop retrying (and skip the
+                confirmation when behind schedule) to save time for more important steps
+            on_answer: called with each answer right before it is confirmed (and again after a
+                correction), so work that depends on it can start while the robot asks for
+                confirmation
         Returns:
             Status: the status of the execution
             str: answer to the question
         """
+        places = ""  # set when the answer must be one of navigation's places
+        if not hotwords and query == "location":
+            hotwords = places = self.location_hotwords()
+            # Whisper can echo a single injected place on silence with high confidence
+            always_confirm = always_confirm or bool(hotwords)
         current_attempt = 0
+        attempt_cost = 0.0  # duration of the last attempt, the estimate for the next one
+        start_time = self.node.get_clock().now()
         while current_attempt < retries:
+            if current_attempt:
+                attempt_cost = (self.node.get_clock().now() - start_time).nanoseconds / 1e9
+            # the first ask is the step itself, retries are extra work
+            if self.budget and not self.budget.allows(
+                priority, attempt_cost, extra=current_attempt > 0
+            ):
+                Logger.warn(self.node, f"Out of time, skipping {priority.name} dialog: {question}")
+                break
+            if self.budget and priority != Priority.MUST and self.budget.behind():
+                skip_confirmation = True
             current_attempt += 1
 
             start_time = self.node.get_clock().now()
@@ -917,6 +1019,9 @@ class HRITasks:
                         target_info = " ".join(
                             w for w in target_info.split() if remove_punctuation(w) not in yes_no
                         )
+                        if places:
+                            # Only a known place is a destination: "The Kitt." must not become "Kitt"
+                            target_info = match_hotwords(target_info, places)
                         if s != Status.EXECUTION_SUCCESS or not target_info:
                             self.say("Sorry, I couldn't understand.")
                             continue
@@ -960,6 +1065,9 @@ class HRITasks:
                 if not always_confirm and skip_confirmation:
                     return Status.EXECUTION_SUCCESS, target_info
 
+                if on_answer is not None and target_info and target_found:
+                    on_answer(target_info)
+
                 # Determine the confirmation question
                 if callable(confirm_question):
                     confirmation_text = confirm_question(interpreted_text, target_info)
@@ -988,9 +1096,13 @@ class HRITasks:
                         target_info, target_found, _, _ = self._match_answer(
                             confirmation, options, remap
                         )
+                        if places:
+                            target_info = match_hotwords(target_info, places)
                     except Exception as e:
                         print("Failed matching result:", e)
                         break
+                    if on_answer is not None and target_info and target_found:
+                        on_answer(target_info)
                     if callable(confirm_question):
                         confirmation_text = confirm_question(confirmation, target_info)
 
@@ -1098,7 +1210,13 @@ class HRITasks:
             command_interpreter_future = self.command_interpreter_service.call_async(request)
 
             def callback(f):
-                parsed = b.parse.GenerateCommandList(f.result().unparsed_response)
+                # A raise here would leave `future` pending forever
+                try:
+                    parsed = b.parse.GenerateCommandList(f.result().unparsed_response)
+                except Exception as e:
+                    Logger.warn(self.node, f"command_interpreter async failed: {e}")
+                    future.set_result((Status.EXECUTION_ERROR, []))
+                    return
 
                 future.set_result(
                     (
@@ -1170,7 +1288,7 @@ class HRITasks:
                 steps.append("answer a question from the person")
             elif action == "follow_person_until":
                 destination = getattr(cmd, "destination", "cancelled")
-                if destination == "cancelled":
+                if destination in ("", "cancelled", "canceled"):
                     steps.append("follow the person until told to stop")
                 else:
                     steps.append(f"follow the person to {destination}")

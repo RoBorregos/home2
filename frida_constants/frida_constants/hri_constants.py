@@ -38,6 +38,7 @@ SPEAKER_TEST_TOPIC = "/hri/display/speaker_test"
 TASK_STATUS_TOPIC = "/hri/display/task_status"
 GPSR_TASK_STEP_TOPIC = "/gpsr/display/task_step"
 GPSR_COMMAND_INDEX_TOPIC = "/gpsr/display/command_index"
+GPSR_PLAN_TOPIC = "/gpsr/display/plan"
 TASK_STEP_TOPIC = "/hri/display/task_step"
 DISPLAY_CAPTURE_TOPIC = "/hri/display/capture"
 DISPLAY_KEYWORD_TOPIC = "/hri/display/keyword"
@@ -95,6 +96,8 @@ CATEGORIZE_IDK_THRESHOLD = 0.01
 # STT
 USEFUL_AUDIO_NODE_NAME = "useful_audio_node"
 DEFAULT_HOTWORDS = "Frida, RoBorregos"
+# Finals command phase: biases STT towards the command verbs
+FINALS_HOTWORDS = "where is bring find look stop"
 
 
 # Fundamental frequency range for human voice (Hz)
@@ -105,3 +108,5 @@ VOWEL_FREQ_HIGH = 255
 SKIP_CONFIRMATION_SIMILARITY_THRESHOLD = 0.7
 SKIP_CONFIRMATION_CONFIDENCE_THRESHOLD = 0.7
 TIMEOUT = 5.0
+COMMAND_INTERPRETER_TIMEOUT = (5.0, 60.0)  # s: (connect, read) to the LLM
+LOCATION_HOTWORDS_RETRY = 30.0  # s before asking nav for areas again after it failed

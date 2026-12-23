@@ -44,7 +44,6 @@ class ForceGuardProfile:
 
     descent_speed: float  # mm/s, xArm SDK convention
     timeout: float  # s
-    grace_period: float  # s
     contact_settle: float  # s
     min_contact_descent: float  # m
     ignore_joints: Tuple[int, ...]
@@ -52,12 +51,49 @@ class ForceGuardProfile:
     jump_trip: float  # N
     jump_sustain: int  # consecutive samples
     hard_ceiling: float  # N
+    # mm/s, used until fast_until; 0 disables the fast phase.
+    fast_descent_speed: float = 0.0
+    # m; depth at which descent_speed is fully reached. 0 => min_contact_descent.
+    fast_until: float = 0.0
+    # m; distance before fast_until over which speed ramps down smoothly.
+    ramp_distance: float = 0.0
+    early_contact_descent: float = 0.0  # m, shallower contact hit the rim
 
     def validate(self, profile_name: str) -> None:
         _require_positive(
             self.descent_speed, f"{profile_name}.force_guard.descent_speed"
         )
+        if self.fast_descent_speed < 0.0:
+            raise ProfileError(
+                f"{profile_name}.force_guard.fast_descent_speed must be >= 0, "
+                f"got {self.fast_descent_speed}"
+            )
+        if self.fast_descent_speed and self.fast_descent_speed <= self.descent_speed:
+            raise ProfileError(
+                f"{profile_name}.force_guard.fast_descent_speed "
+                f"({self.fast_descent_speed}) must be greater than descent_speed "
+                f"({self.descent_speed}), otherwise there's no point"
+            )
+        if self.fast_until < 0.0:
+            raise ProfileError(
+                f"{profile_name}.force_guard.fast_until must be >= 0, "
+                f"got {self.fast_until}"
+            )
+        if self.ramp_distance < 0.0:
+            raise ProfileError(
+                f"{profile_name}.force_guard.ramp_distance must be >= 0, "
+                f"got {self.ramp_distance}"
+            )
+        if self.ramp_distance > (self.fast_until or self.min_contact_descent):
+            raise ProfileError(
+                f"{profile_name}.force_guard.ramp_distance "
+                f"({self.ramp_distance}) must not exceed fast_until"
+            )
         _require_positive(self.timeout, f"{profile_name}.force_guard.timeout")
+        if self.early_contact_descent < 0.0:
+            raise ProfileError(
+                f"{profile_name}.force_guard.early_contact_descent must be >= 0"
+            )
         _require_positive(self.jump_window, f"{profile_name}.force_guard.jump_window")
         _require_positive(self.jump_trip, f"{profile_name}.force_guard.jump_trip")
         _require_positive(self.hard_ceiling, f"{profile_name}.force_guard.hard_ceiling")
@@ -141,6 +177,9 @@ class PickProfile:
     descent_speed: float = 0.0
     descent_distance: Optional[float] = None
     post_contact_retract: float = 0.0
+    return_velocity: float = 0.0  # 0 => FAST_VELOCITY
+    place_clearance: float = 0.0  # m, release this far above the grip height
+    place_height: float = 0.0  # m, wrist above the table if the grip height is off
     force_guard: Optional[ForceGuardProfile] = None
     fallback_to_gpd: bool = False
     shelf: Optional[ShelfProfile] = None
@@ -182,6 +221,16 @@ class PickProfile:
                 f"got {self.post_contact_retract}"
             )
 
+        if not 0.0 <= self.return_velocity <= 1.0:
+            raise ProfileError(
+                f"{self.name}.return_velocity must be in [0, 1], "
+                f"got {self.return_velocity}"
+            )
+        for key in ("place_height", "place_clearance"):
+            value = getattr(self, key)
+            if value < 0.0:
+                raise ProfileError(f"{self.name}.{key} must be >= 0, got {value}")
+
         if self.strategy in (STRATEGY_FIXED_DISTANCE, STRATEGY_CARTESIAN):
             # A non-positive descent would drive the arm upward into the plan,
             # or not move at all -- both are configuration mistakes.
@@ -220,6 +269,12 @@ class PickProfile:
                     f"{self.name}: force_guard.min_contact_descent "
                     f"({self.force_guard.min_contact_descent} m) exceeds pre_grasp_height "
                     f"({self.pre_grasp_height} m), so contact could never be honored"
+                )
+            if self.force_guard.fast_until > self.pre_grasp_height:
+                raise ProfileError(
+                    f"{self.name}: force_guard.fast_until "
+                    f"({self.force_guard.fast_until} m) exceeds pre_grasp_height "
+                    f"({self.pre_grasp_height} m)"
                 )
 
 

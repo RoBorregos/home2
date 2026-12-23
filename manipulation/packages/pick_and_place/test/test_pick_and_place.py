@@ -1263,7 +1263,7 @@ def test_every_strategy_key_has_a_profile(profiles):
 @pytest.mark.parametrize(
     "profile,field,value,fragment",
     [
-        ("bowl", "grasp_z_tweak", 0.5, "must be positive"),
+        ("rim", "grasp_z_tweak", 0.5, "must be positive"),
         ("flat", "force_guard.jump_trip", 99.0, "hard_ceiling"),
         ("flat", "force_guard.timeout", 2.0, "less than pre_grasp_height"),
         ("gpd", "num_alternatives", 0, "num_alternatives"),
@@ -1458,7 +1458,7 @@ def test_scan_surveys_then_puts_each_seen_object_on_its_level(monkeypatch):
 
 def test_scan_fails_without_a_captured_view_or_a_shelf(monkeypatch):
     monkeypatch.setattr(shelf_pipeline.time, "sleep", lambda s: None)
-    no_views = FakeArm(named_position_results=[False, False])
+    no_views = FakeArm(named_position_results=[False] * 4)
     assert shelf_pipeline.scan(no_views, FakePerception(), SHELF_TUNING) is None
     no_shelf = FakePerception(shelf_result=None)
     assert shelf_pipeline.scan(FakeArm(), no_shelf, SHELF_TUNING) is None
