@@ -53,10 +53,10 @@ def launch_function(context, *args, **kwargs):
     print(f"[general_navigation] static map '{omni_map_yaml_value}' "
           f"exists={os.path.exists(omni_map_yaml_value)} -> use_static_map_server={use_static_map_default}")
 
-    # map->odom: AMCL on the static grid (default) or slam_toolbox localization
-    # on the pose-graph. Switch with NAV_LOCALIZER=slam_toolbox or localizer:=.
+    # map->odom: slam_toolbox localization on the pose-graph (default) or AMCL on
+    # the static grid. Switch with NAV_LOCALIZER=amcl or localizer:=amcl.
     localizer = LaunchConfiguration(
-        'localizer', default=os.getenv('NAV_LOCALIZER') or 'amcl').perform(context).lower()
+        'localizer', default=os.getenv('NAV_LOCALIZER') or 'slam_toolbox').perform(context).lower()
     if localizer not in ('amcl', 'slam_toolbox'):
         raise RuntimeError(f"localizer must be 'amcl' or 'slam_toolbox', got '{localizer}'")
     use_amcl = localizer == 'amcl'

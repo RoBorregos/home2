@@ -1,7 +1,7 @@
 # AMCL — map->odom for the mecanum omnibase against the static <map>.yaml grid.
 #
-# Default localizer of general_navigation.launch.py (NAV_LOCALIZER=slam_toolbox
-# switches back to slam_toolbox localization). Loaded into the nav2 container
+# Optional localizer of general_navigation.launch.py: NAV_LOCALIZER=amcl uses it
+# instead of slam_toolbox localization. Loaded into the nav2 container
 # next to map_server by nav2_omni.launch.py so the latched /map arrives
 # in-process.
 #
