@@ -139,6 +139,12 @@ def test_no_motion_while_the_pose_is_held(board, make_node):
     node._send_control_cmd()
     assert board.received() == ['1 0.0000 0.0000 0.0000'] * 2
 
+    # Still stopped just before the 5 s are over, also for the web joystick
+    board.send(x=0.0, count=250)
+    assert wait_for(lambda: 0 < node._odom_hold <= 50)
+    node._handle_web_command({'type': 'ctrl', 'vx': 0.5})
+    assert board.received() == ['1 0.0000 0.0000 0.0000']
+
     board.send(x=0.0, count=60)
     assert wait_for(lambda: node._odom_hold == 0)
     node._send_control_cmd()

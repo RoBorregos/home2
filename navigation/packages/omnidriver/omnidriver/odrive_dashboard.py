@@ -313,10 +313,10 @@ class ODriveDashboardNode(Node):
         # corrections, independent of the EKF rollout, and still apply.
         self.declare_parameter('linear_scale_x', 0.97)
         self.declare_parameter('linear_scale_y', 1.0)
-        # Odometry samples (~50/s) to keep the published pose pinned after a
-        # serial reconnect or a firmware boot, while the on-MCU EKF settles.
-        # Raise it if the pose still shifts right after a replug.
-        self.declare_parameter('odom_settle_samples', 50)
+        # Odometry samples (50-60/s) to keep the pose pinned and the base stopped
+        # after a serial reconnect or a firmware boot. The on-MCU EKF settles in
+        # under 1 s; the rest (5 s in total) lets whoever plugged the cable step away.
+        self.declare_parameter('odom_settle_samples', 300)
 
         port             = _find_stm_port(self.get_parameter('serial_port').value)
         baud             = self.get_parameter('baud_rate').value
@@ -523,7 +523,7 @@ class ODriveDashboardNode(Node):
             vy = float(data.get('vy', 0.0))
             wz = float(data.get('wz', 0.0))
             self.tx_vx, self.tx_vy, self.tx_wz = vx, vy, wz
-            self._serial_write(f"1 {vx:.4f} {vy:.4f} {wz:.4f}")
+            self._send_control_cmd()  # not a raw write: it honours the reconnect hold
 
         elif cmd == 'startup':
             # Zero the latched stream so re-arming never replays a stale velocity
