@@ -2,6 +2,7 @@
 tested without a robot or a ROS graph."""
 
 import copy
+import time
 from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
@@ -65,6 +66,16 @@ class FakeTFBuffer:
         return transform
 
 
+class FakeClock:
+    """Real time, with sleeps that return at once."""
+
+    def time(self) -> float:
+        return time.time()
+
+    def sleep(self, seconds: float) -> None:
+        pass
+
+
 class FakeArm:
     """Records every call a pipeline makes, and lets tests script the replies.
 
@@ -92,6 +103,7 @@ class FakeArm:
         link_pose: Optional[PoseStamped] = None,
         tf_fails: bool = False,
     ):
+        self.clock = FakeClock()
         self._tf_fails = tf_fails
         self._estop = estop
         # Whether the planning scene takes the shelf boxes.
