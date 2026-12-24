@@ -33,7 +33,6 @@ Detection runs only when a service is called — there is no free-running timer.
 """
 
 import math
-import time
 import threading
 import collections
 
@@ -56,6 +55,8 @@ from nav_msgs.msg import Odometry
 from visualization_msgs.msg import Marker, MarkerArray
 
 import tf2_ros
+
+from frida_constants.task_clock import TaskClock
 
 try:
     from sensor_msgs_py import point_cloud2 as pc2
@@ -203,6 +204,7 @@ def ransac_circle(pts, iters, thresh, min_inliers, rmin, rmax):
 class TableDocker(Node):
     def __init__(self):
         super().__init__("table_docker")
+        self.clock = TaskClock(self)
 
         # --- Topics / frames ---
         self.cmd_vel_topic = self.declare_parameter("cmd_vel_topic", "/cmd_vel").value
@@ -462,15 +464,15 @@ class TableDocker(Node):
     def _wait_for_samples(self):
         """Block briefly until enough recent frames are buffered (robot stationary)."""
         need_cloud = self.detect_source in ("cloud", "both")
-        end = time.time() + self.collect_timeout
-        while rclpy.ok() and time.time() < end:
+        end = self.clock.time() + self.collect_timeout
+        while rclpy.ok() and self.clock.time() < end:
             with self._lock:
                 nc, ns = len(self._cloud_buf), len(self._scan_buf)
             if need_cloud and nc >= self.num_samples:
                 return
             if not need_cloud and ns >= 1:
                 return
-            time.sleep(0.05)
+            self.clock.sleep(0.05)
 
     # ----------------------------------------------------------------- fit/lock
     def _front_contour(self, pts, bin_deg):
@@ -717,7 +719,7 @@ class TableDocker(Node):
             fit = self._fit_face()
             if fit is not None:
                 break
-            time.sleep(0.1)
+            self.clock.sleep(0.1)
         if fit is None:
             return None
         if not self._lock_face(fit):
@@ -762,12 +764,12 @@ class TableDocker(Node):
                          f"dist={abs(float(fit['normal'] @ fit['centroid'])):.3f}m — approaching")
 
         dt = 1.0 / self.control_rate
-        deadline = time.time() + self.approach_timeout
+        deadline = self.clock.time() + self.approach_timeout
         settled = 0
         tf_fail = 0
 
         while rclpy.ok():
-            if time.time() > deadline:
+            if self.clock.time() > deadline:
                 self._stop()
                 response.success = False
                 response.message = "Dock timed out before converging"
@@ -783,7 +785,7 @@ class TableDocker(Node):
                     response.message = "Lost the locked face transform (TF)"
                     self.log("error", response.message)
                     return response
-                time.sleep(dt)
+                self.clock.sleep(dt)
                 continue
             tf_fail = 0
 
@@ -833,7 +835,7 @@ class TableDocker(Node):
 
             self._publish_markers(face, scan_near)
             self._publish_cmd(vx, vy, wz)
-            time.sleep(dt)
+            self.clock.sleep(dt)
 
         self._stop()
         response.success = False
@@ -854,22 +856,22 @@ class TableDocker(Node):
 
         if start is None:
             self.log("warn", "No odometry; timed retreat")
-            t_end = time.time() + (self.retreat_distance / max(self.retreat_speed, 1e-3))
-            while rclpy.ok() and time.time() < t_end:
+            t_end = self.clock.time() + (self.retreat_distance / max(self.retreat_speed, 1e-3))
+            while rclpy.ok() and self.clock.time() < t_end:
                 self._publish_cmd(-self.retreat_speed, 0.0, 0.0)
-                time.sleep(dt)
+                self.clock.sleep(dt)
         else:
             x0, y0 = start.pose.pose.position.x, start.pose.pose.position.y
-            deadline = time.time() + self.retreat_timeout
+            deadline = self.clock.time() + self.retreat_timeout
             while rclpy.ok():
                 with self._lock:
                     cur = self._odom
                 traveled = math.hypot(cur.pose.pose.position.x - x0,
                                       cur.pose.pose.position.y - y0) if cur else 0.0
-                if traveled >= self.retreat_distance or time.time() > deadline:
+                if traveled >= self.retreat_distance or self.clock.time() > deadline:
                     break
                 self._publish_cmd(-self.retreat_speed, 0.0, 0.0)
-                time.sleep(dt)
+                self.clock.sleep(dt)
 
         self._stop()
         with self._lock:

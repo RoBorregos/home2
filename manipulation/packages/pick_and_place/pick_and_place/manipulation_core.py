@@ -11,7 +11,6 @@ to a pipeline. The pipelines (``pipelines/pick.py``, ``place.py``, ``pour.py``,
 
 import copy
 import threading
-import time
 
 import numpy as np
 import rclpy
@@ -572,7 +571,7 @@ class ManipulationCore(Node):
         """Receive face position from vision."""
         self._face.face_x = msg.x
         self._face.face_y = msg.y
-        self._face.last_face_detection_time = time.time()
+        self._face.last_face_detection_time = self.arm.clock.time()
         self._face.has_new_face_data = True
 
     def _centroid_cb(self, msg: Point):
