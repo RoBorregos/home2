@@ -79,13 +79,11 @@ def _no_real_sleeping(monkeypatch):
     seconds each, minutes across the suite. None of it affects the logic under
     test, which drives fakes rather than hardware.
     """
-    for module in (
-        "pick_and_place.pipelines.pick",
-        "pick_and_place.pipelines.pour",
-        "pick_and_place.robot.arm",
-    ):
-        if module in sys.modules:
-            monkeypatch.setattr(f"{module}.time.sleep", lambda _: None, raising=False)
+    # The pipelines sleep through arm.sleep (FakeArm: no-op); RobotArm through time.sleep
+    if "pick_and_place.robot.arm" in sys.modules:
+        monkeypatch.setattr(
+            "pick_and_place.robot.arm.time.sleep", lambda _: None, raising=False
+        )
 
 
 def pytest_report_header(config):

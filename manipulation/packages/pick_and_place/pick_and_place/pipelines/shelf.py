@@ -6,7 +6,6 @@ boards and the extent from it. See the package SHELF.md.
 """
 
 import math
-import time
 from dataclasses import dataclass
 from typing import List, Optional, Tuple
 
@@ -108,7 +107,7 @@ def scan(arm, perception, tuning) -> Optional[ShelfScan]:
             if not reached:
                 log.warn(f"Could not reach {pose}; skipping this view")
                 continue
-            time.sleep(SHELF_SURVEY_SETTLE)
+            arm.sleep(SHELF_SURVEY_SETTLE)
             captured += perception.detect_shelf(capture=True) is not None
             seen += _seen_in_base(arm, perception.detections())
     if not captured:
@@ -175,7 +174,7 @@ def find_object(arm, perception, shelf: ShelfScan, label: str, hint: int = 0) ->
         if not face_level(arm, shelf, level):
             continue
         arm.clear_octomap()
-        time.sleep(SHELF_LEVEL_SETTLE)  # the octomap and the detections catch up
+        arm.sleep(SHELF_LEVEL_SETTLE)  # the octomap and the detections catch up
         point = perception.locate_object(label)
         if not point.header.frame_id:
             arm.logger.info(f"No {label} seen from level {level}")

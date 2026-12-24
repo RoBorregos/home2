@@ -33,9 +33,14 @@ def generate_launch_description():
     return LaunchDescription(
         [
             DeclareLaunchArgument("show_rviz", default_value="false"),
+            # RL episodes: the pick pipeline and the xArm emulator time every wait on sim time
+            DeclareLaunchArgument("sim_time_only", default_value="false"),
             # pick_and_place.launch.py no longer takes a use_sim_time argument, so set it
             # for every node launched from here; they must read TF against /clock
             SetParameter(name="use_sim_time", value=True),
+            SetParameter(
+                name="sim_time_only", value=LaunchConfiguration("sim_time_only")
+            ),
             Node(
                 package="frida_gz_sim",
                 executable="octomap_cloud_filter.py",

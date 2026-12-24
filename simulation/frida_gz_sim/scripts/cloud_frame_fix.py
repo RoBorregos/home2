@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """Republishes the gz RGBD cloud on the ZED topic with the frame its points are expressed in."""
 
-import time
-
 import rclpy
 from frida_constants.manipulation_constants import ZED_POINT_CLOUD_TOPIC
+from rclpy.clock import Clock, ClockType
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import PointCloud2
@@ -25,7 +24,14 @@ class CloudFrameFix(Node):
         ).value
         # Full-resolution clouds are several MB each; throttling keeps DDS from starving /tf
         self.min_period = 1.0 / self.declare_parameter("max_rate", 2.0).value
-        self.last_pub = 0.0
+        # Steady clock, or sim time for RL episodes (sim_time_only)
+        sim_time_only = self.declare_parameter("sim_time_only", False).value
+        self.clock = (
+            self.get_clock()
+            if sim_time_only
+            else Clock(clock_type=ClockType.STEADY_TIME)
+        )
+        self.last_pub = self.clock.now()
         self.pub = self.create_publisher(
             PointCloud2, output_topic, qos_profile_sensor_data
         )
@@ -35,8 +41,8 @@ class CloudFrameFix(Node):
         self.get_logger().info(f"{input_topic} -> {output_topic} [{self.frame_id}]")
 
     def _cb(self, msg: PointCloud2):
-        now = time.monotonic()
-        if now - self.last_pub < self.min_period:
+        now = self.clock.now()
+        if (now - self.last_pub).nanoseconds / 1e9 < self.min_period:
             return
         self.last_pub = now
         msg.header.frame_id = self.frame_id
