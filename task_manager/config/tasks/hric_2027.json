@@ -1,0 +1,17 @@
+{
+  "time_limit_s": 420,
+  "rooms": ["living_room", "kitchen", "bedroom", "laundry"],
+  "min_room_s": 40,
+  "close_margin_s": 20,
+  "search_s": 25,
+  "search_pans": [0, -45, 45],
+  "gestures": ["raising_right_arm", "raising_left_arm", "waving"],
+  "standoff_m": 1.0,
+  "wake_keyword": "frida",
+  "stop_keyword": "stop",
+  "announce_stop": true,
+  "start_silence_s": 5.0,
+  "silence_s": 1.2,
+  "max_turns": 12,
+  "facts": []
+}

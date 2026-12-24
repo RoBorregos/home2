@@ -49,6 +49,9 @@ class CompositeTasks:
         while self.node.get_clock().now() < end:
             rclpy.spin_once(self.node, timeout_sec=0.1)
 
+    def now_s(self) -> float:
+        return self.node.get_clock().now().nanoseconds / 1e9
+
     # ── Navigation ──
 
     def room_of(self, place: str) -> str:
@@ -63,17 +66,25 @@ class CompositeTasks:
         return self._rooms.get(place, "")
 
     def navigate_and_dock(
-        self, place: str, dock: bool = True, say: bool = True, offset: float = 0.0
+        self,
+        place: str,
+        dock: bool = True,
+        say: bool = True,
+        offset: float = 0.0,
+        room: str = "",
     ) -> Status:
-        """Tuck the arm, drive to a map sublocation and dock to its surface."""
+        """Tuck the arm, drive to a map sublocation and dock to its surface.
+
+        With room and an empty place it goes to the room's safe place.
+        """
         self.manipulation.move_to_position("nav_pose")
         self._shelf = None  # the scan only holds while the base stays put
         if say:
-            self.hri.say(f"Now I will go to the {place.replace('_', ' ')}.", wait=False)
+            self.hri.say(f"Now I will go to the {(place or room).replace('_', ' ')}.", wait=False)
         # TODO(navigation): resolve the room from the sublocation inside move_to_location
-        status, _ = self.nav.move_to_location(self.room_of(place), place)
+        status, _ = self.nav.move_to_location(room or self.room_of(place), place)
         if status != Status.EXECUTION_SUCCESS:
-            CLog.nav(self.node, "FAIL", f"Could not reach {place}.", level="error")
+            CLog.nav(self.node, "FAIL", f"Could not reach {place or room}.", level="error")
             return status
         if dock:
             # TODO(navigation): table_docker picks a safe stand-off per surface on its own
@@ -260,3 +271,92 @@ class CompositeTasks:
                     if self.shelf_scan(rescan=True) is None:
                         return Status.EXECUTION_ERROR
         return Status.EXECUTION_ERROR
+
+    # ── People ──
+
+    def find_person_by_gesture(
+        self, gestures, timeout: float, pans=(0,), wake_keyword: str = ""
+    ) -> tuple:
+        """Sweep the camera until someone makes one of the gestures: (Status, map point).
+
+        Asks once for a raised hand, sooner if wake_keyword is heard. The point is None if vision is mocked.
+        """
+        self.manipulation.move_to_position("front_stare")
+        self.hri.keywords_heard.clear()
+        end = self.now_s() + timeout
+        asked = False
+        while self.now_s() < end:
+            for pan in pans:
+                self.manipulation.pan_to(pan)
+                for gesture in gestures:
+                    status, _ = self.vision.count_by_gesture(gesture)
+                    if status == Status.EXECUTION_SUCCESS:
+                        point = self._nearest_map_point(self.vision.last_person_points)
+                        if point is not None:
+                            return status, point
+                if self.vision.mock_data:
+                    return Status.EXECUTION_SUCCESS, None
+                if not asked and wake_keyword and wake_keyword in self.hri.keywords_heard:
+                    asked = True
+                    self.hri.say("I heard you. Please raise your hand so I can find you.")
+                if self.now_s() >= end:
+                    break
+            if not asked:
+                asked = True
+                self.hri.say("If you need help, please raise your hand.")
+        return Status.TARGET_NOT_FOUND, None
+
+    def _nearest_map_point(self, points):
+        """Nearest point that converts to the map frame; call before the camera moves."""
+        for p in sorted(points, key=lambda p: p.point.x**2 + p.point.y**2 + p.point.z**2):
+            point = self.nav.to_map_point(p)
+            if point is not None:
+                return point
+        return None
+
+    def approach_person(self, point, standoff: float = 1.0, attempts: int = 2) -> Status:
+        """Drive to standoff meters from a person and look at them; a None point only looks."""
+        self.manipulation.move_to_position("nav_pose")
+        status = Status.EXECUTION_SUCCESS
+        for attempt in range(1, attempts + 1):
+            if point is None:
+                break
+            status, _ = self.nav.approach_point(point, standoff=standoff)
+            if status == Status.EXECUTION_SUCCESS:
+                break
+            CLog.nav(self.node, "FAIL", f"Approach failed {attempt}/{attempts}.", level="warn")
+        self.manipulation.move_to_position("front_stare")
+        return status
+
+    def start_conversation(self, name: str, greeting: str) -> Status:
+        """Look at the person in front, greet them and save their face as name."""
+        self.vision.activate_face_recognition()
+        self.manipulation.follow_face(True)
+        self.hri.say(greeting)
+        # The face node saves the largest face, so the person must be right in front
+        if self.vision.save_face_name(name) != Status.EXECUTION_SUCCESS:
+            CLog.vision(self.node, "FACE", f"Could not save the face of {name}.", level="warn")
+        return Status.EXECUTION_SUCCESS
+
+    def hear_speaker(self, timeout: float, silence_time: float = 1.0, hotwords: str = "") -> tuple:
+        """Listen for one sentence and tell who said it: (Status, text, face name or None)."""
+        end = self.now_s() + timeout
+        text = ""
+        # The echo of the robot's last words can end a hear early, before the person speaks
+        while not text and self.now_s() < end:
+            _, text, _ = self.hri.hear(
+                hotwords=hotwords, silence_time=silence_time, start_silence_time=timeout
+            )
+        if not text:
+            return Status.TARGET_NOT_FOUND, "", None
+        # The face node publishes the name of whoever moved their lips last
+        _, name = (None, None) if self.vision.mock_data else self.vision.get_person_name()
+        return Status.EXECUTION_SUCCESS, text, name
+
+    def end_conversation(self, farewell: str = "") -> Status:
+        """Say goodbye and stop looking at the person."""
+        if farewell:
+            self.hri.say(farewell)
+        self.manipulation.follow_face(False)
+        self.vision.deactivate_face_recognition()
+        return Status.EXECUTION_SUCCESS
