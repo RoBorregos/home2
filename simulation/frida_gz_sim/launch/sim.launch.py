@@ -18,9 +18,6 @@ from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
 
-FAKE_STM32_PORT = "/tmp/ttyFakeSTM32"
-
-
 def _resource_path() -> str:
     """Model and mesh lookup path for gz (package models plus every package share)."""
     paths = [
@@ -56,7 +53,6 @@ def launch_setup(context, *args, **kwargs):
     spawn_z = LaunchConfiguration("spawn_z").perform(context)
     lidar_rate = int(LaunchConfiguration("lidar_rate").perform(context))
     objects_file = LaunchConfiguration("objects_file").perform(context)
-    fake_stm32 = LaunchConfiguration("fake_stm32").perform(context).lower() == "true"
     grasp_max_gap = float(LaunchConfiguration("grasp_max_gap").perform(context))
 
     robot_description = build_robot_description(
@@ -108,7 +104,11 @@ def launch_setup(context, *args, **kwargs):
         ],
     )
 
-    bridge_configs = [os.path.join(share, "config", "bridge.yaml")]
+    # /clock first and alone: see config/bridge_clock.yaml
+    bridge_configs = [
+        os.path.join(share, "config", "bridge_clock.yaml"),
+        os.path.join(share, "config", "bridge.yaml"),
+    ]
     if mobile_base:
         bridge_configs.append(os.path.join(share, "config", "bridge_nav.yaml"))
 
@@ -119,10 +119,6 @@ def launch_setup(context, *args, **kwargs):
             name=f"gz_bridge_{index}",
             output="screen",
             parameters=[{"config_file": config}, sim_time],
-            # With the fake STM32, odrive_dashboard owns /odom and odom -> base_link
-            remappings=[("/odom", "/sim/gt_odom"), ("/tf", "/sim/gt_tf")]
-            if fake_stm32
-            else [],
         )
         for index, config in enumerate(bridge_configs)
     ]
@@ -137,27 +133,6 @@ def launch_setup(context, *args, **kwargs):
         output="screen",
         parameters=[sim_time],
     )
-
-    # The robot's own serial driver, talking to a fake STM32 instead of gz directly
-    stm32_nodes = [
-        Node(
-            package="frida_gz_sim",
-            executable="fake_stm32.py",
-            output="screen",
-            parameters=[{"port": FAKE_STM32_PORT}],
-        ),
-        Node(
-            package="omnidriver",
-            executable="odrive_dashboard",
-            name="odrive_dashboard_node",
-            output="screen",
-            parameters=[
-                {"use_stamped_cmd_vel": True, "serial_port": FAKE_STM32_PORT},
-                sim_time,
-            ],
-            remappings=[("odrive/odom", "/odom")],
-        ),
-    ]
 
     def spawner(name):
         return Node(
@@ -217,7 +192,7 @@ def launch_setup(context, *args, **kwargs):
         + bridges
         + [clock_relay, controllers, cloud_fix, xarm_bridge]
         + ([grasp_attach] if grasp_assist else [])
-        + (stm32_nodes if fake_stm32 else [cmd_vel_relay] if mobile_base else [])
+        + ([cmd_vel_relay] if mobile_base else [])
     )
 
 
@@ -243,8 +218,6 @@ def generate_launch_description():
             DeclareLaunchArgument("objects_file", default_value=""),
             # Largest finger-to-object gap grasp assist still welds (m)
             DeclareLaunchArgument("grasp_max_gap", default_value="0.035"),
-            # Mobile base only: drive it through odrive_dashboard and a fake STM32
-            DeclareLaunchArgument("fake_stm32", default_value="false"),
             OpaqueFunction(function=launch_setup),
         ]
     )
