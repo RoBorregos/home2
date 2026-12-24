@@ -2,14 +2,17 @@
 
 from frida_gz_sim.world import build_world
 
-from frida_task_sim import catalog, venue as venues
+from frida_task_sim import catalog, people, venue as venues
 
 WORLD_NAME = "task_sim"
 WALLS_FILE = "walls.obj"
+# Grasps need the short step; HRIC only drives and looks around (s)
+PHYSICS_STEP = {"ppc": 0.001, "hric": 0.002}
 
+OVERVIEW_POSITION = (0.3, -13.4, 7.0)
 OVERVIEW_CAMERA = """    <model name="overview_camera">
       <static>true</static>
-      <pose>0.3 -13.4 7.0 0 1.5708 1.5708</pose>
+      <pose>{x} {y} {z} 0 1.5708 1.5708</pose>
       <link name="link">
         <sensor name="overview" type="camera">
           <always_on>true</always_on>
@@ -26,11 +29,18 @@ OVERVIEW_CAMERA = """    <model name="overview_camera">
 """
 
 
-def build(scenario: dict) -> tuple[str, str]:
-    """(world SDF, walls OBJ) of a scenario, in map coordinates."""
+def build(scenario: dict, max_rtf: float = 0.0) -> tuple[str, str]:
+    """(world SDF, walls OBJ) of a scenario, in map coordinates; max_rtf 0 is uncapped."""
     venue = venues.load(scenario["venue"])
-    models = OVERVIEW_CAMERA + venues.door_sdf(venue)
-    for name, f in venue["furniture"].items():
+    task = scenario["task"]
+    x, y, z = venue[task].get("overview", OVERVIEW_POSITION)
+    models = OVERVIEW_CAMERA.format(x=x, y=y, z=z)
+    models += venues.door_sdf(venues.setup(venue, task)["door"])
+    for person in scenario.get("people", []):
+        models += people.person_sdf(person)
+    # Only PPC needs furniture to pick from; the others keep the one mapped as walls
+    ppc = task == "ppc"
+    for name, f in venue["furniture"].items() if ppc else ():
         models += venues.furniture_sdf(name, f)
     for obj in scenario["objects"]:
         models += catalog.model_sdf(obj["id"], obj["name"], obj["pose"])
@@ -41,5 +51,7 @@ def build(scenario: dict) -> tuple[str, str]:
         collisions=False,
         walls_file=WALLS_FILE,
         extra_models=models,
-        keep_box=venues.keep_wall(venue),
+        **({"keep_box": venues.keep_wall(venue)} if ppc else {}),
+        real_time_factor=max_rtf,
+        physics_step=PHYSICS_STEP[task],
     )

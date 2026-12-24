@@ -2,6 +2,7 @@
 """Runs one seeded scenario: sim stack, real task manager, referee, score and report.
 
     ros2 run frida_task_sim run_scenario.py --task ppc --seed 1
+    ros2 run frida_task_sim run_scenario.py --task hric --seed 1 --only s1 --llm scripted
     ros2 run frida_task_sim run_scenario.py --scenario <run_dir>/scenario.json
 
 Exit code: 0 scored run, 2 infrastructure failure (stack not ready or task manager crash).
@@ -42,8 +43,12 @@ GRACE = 20
 # Task runs judge task logic, not grasp quality: a close miss still counts as a grasp
 GRASP_MAX_GAP = 0.06
 
+# Images per second of the robot's camera; nothing in HRIC looks at them
+CAMERA_RATE = {"ppc": 5, "hric": 1}
+
 TASK_MANAGERS = {
     "ppc": ("pickandplace_task_manager.py", "PPC ready"),
+    "hric": ("hric_2027_task_manager.py", "HRIC 2027 ready"),
 }
 
 
@@ -121,6 +126,7 @@ class Monitor(Node):
         )
         self.timeline = Timeline(scenario)
         self.started_at = None
+        self.started_wall = 0.0
         self.button = self.create_publisher(Empty, START_BUTTON_CLIENT, 10)
         self.finish = self.create_client(Trigger, "/sim/referee/finish")
         self.create_subscription(String, "/sim/referee/events", self._on_event, 100)
@@ -129,6 +135,7 @@ class Monitor(Node):
         event = json.loads(msg.data)
         if event["type"] == "start":
             self.started_at = self.get_clock().now()
+            self.started_wall = time.monotonic()
         for colour, text in self.timeline.add(event):
             print(f"{colour}{text}{RESET}", flush=True)
 
@@ -137,6 +144,12 @@ class Monitor(Node):
             return 0.0
         return (self.get_clock().now() - self.started_at).nanoseconds / 1e9
 
+    def speed(self) -> float:
+        """Sim seconds per wall second since the start."""
+        if self.started_at is None:
+            return 0.0
+        return self.elapsed() / max(time.monotonic() - self.started_wall, 1e-3)
+
 
 def prepare(args) -> tuple[dict, str]:
     """Scenario plus a run directory holding everything the stack reads."""
@@ -144,13 +157,18 @@ def prepare(args) -> tuple[dict, str]:
         scenario = scenarios.load(args.scenario)
     else:
         scenario = scenarios.generate(args.task, args.seed)
+    if args.only:
+        scenario = scenarios.keep_only(scenario, args.only.split(","))
     stamp = time.strftime("%Y%m%d_%H%M%S")
     run_dir = args.out or os.path.join(
         args.runs_dir, f"{scenario['task']}_seed{scenario['seed']}_{stamp}"
     )
     os.makedirs(run_dir, exist_ok=True)
     scenarios.save(scenario, os.path.join(run_dir, "scenario.json"))
-    world, walls = worlds.build(scenario)
+    # The model answers in wall time, so the sim may not outrun it
+    real_llm = scenario["task"] == "hric" and args.llm == "real"
+    max_rtf = args.max_rtf if args.max_rtf is not None else float(real_llm)
+    world, walls = worlds.build(scenario, max_rtf)
     with open(os.path.join(run_dir, "world.sdf"), "w") as f:
         f.write(world)
     with open(os.path.join(run_dir, worlds.WALLS_FILE), "w") as f:
@@ -169,16 +187,16 @@ def prepare(args) -> tuple[dict, str]:
     gz_share = get_package_share_directory("frida_gz_sim")
     with open(os.path.join(gz_share, "config", "mapper_params_sim.yaml")) as f:
         mapper = yaml.safe_load(f)
-    x, y, _, yaw = venue["spawn"]
+    x, y, _, yaw = venues.setup(venue, scenario["task"])["spawn"]
     mapper["slam_toolbox"]["ros__parameters"]["map_start_pose"] = [x, y, yaw]
     with open(os.path.join(run_dir, "mapper_params.yaml"), "w") as f:
         yaml.safe_dump(mapper, f)
     return scenario, run_dir
 
 
-def start_stack(stack: Stack, scenario: dict, run_dir: str, gui: bool):
+def start_stack(stack: Stack, scenario: dict, run_dir: str, args):
     venue = venues.load(scenario["venue"])
-    x, y, z, yaw = venue["spawn"]
+    x, y, z, yaw = venues.setup(venue, scenario["task"])["spawn"]
     print(f"{DIM}starting Gazebo...{RESET}", flush=True)
     stack.start(
         "sim",
@@ -187,11 +205,11 @@ def start_stack(stack: Stack, scenario: dict, run_dir: str, gui: bool):
             "launch",
             "frida_gz_sim",
             "sim.launch.py",
-            f"gui:={str(gui).lower()}",
+            f"gui:={str(args.gui).lower()}",
             f"world:={run_dir}/world.sdf",
             "mobile_base:=true",
             "grasp_assist:=true",
-            "camera_rate:=5",
+            f"camera_rate:={CAMERA_RATE[scenario['task']]}",
             f"objects_file:={run_dir}/grasp_objects.json",
             f"grasp_max_gap:={GRASP_MAX_GAP}",
             f"spawn_x:={x}",
@@ -230,15 +248,18 @@ def start_stack(stack: Stack, scenario: dict, run_dir: str, gui: bool):
             "task_sim.launch.py",
             f"scenario_file:={run_dir}/scenario.json",
             f"run_dir:={run_dir}",
+            f"task:={scenario['task']}",
+            f"llm:={args.llm}",
+            f"interruption:={args.interruption}",
         ],
     )
     stack.wait_for("manipulation", "Manipulation core started")
     stack.wait_for("navigation", "Finished Setup, Starting monitoring")
-    stack.wait_for("harness", "Referee ready", "Ground-truth detector ready")
+    stand_in = {"ppc": "Ground-truth detector ready", "hric": "HRIC director ready"}
+    stack.wait_for("harness", "Referee ready", stand_in[scenario["task"]])
 
 
 def task_manager_cmd(scenario: dict, run_dir: str, args) -> list[str]:
-    share = get_package_share_directory("frida_task_sim")
     script, _ = TASK_MANAGERS[scenario["task"]]
     cmd = [
         "ros2",
@@ -248,19 +269,32 @@ def task_manager_cmd(scenario: dict, run_dir: str, args) -> list[str]:
         "--ros-args",
         "-p",
         "use_sim_time:=true",
+        "-p",
+        f"log_dir:={run_dir}/bt",
+        "-p",
+        f"start_at:={args.start_at}",
+        "-p",
+        f"spec_file:={args.spec or task_spec(scenario, run_dir)}",
     ]
-    if scenario["task"] == "ppc":
-        cmd += [
-            "-p",
-            f"spec_file:={args.spec or share + '/config/tasks/ppc_sim.json'}",
-            "-p",
-            f"log_dir:={run_dir}/bt",
-            "-p",
-            f"start_at:={args.start_at}",
-        ]
-        if args.state_file:
-            cmd += ["-p", f"state_file:={args.state_file}"]
+    if args.state_file:
+        cmd += ["-p", f"state_file:={args.state_file}"]
     return cmd
+
+
+def task_spec(scenario: dict, run_dir: str) -> str:
+    """Spec file of a task: HRIC runs the robot's own one, without the rooms left out."""
+    if scenario["task"] == "ppc":
+        share = get_package_share_directory("frida_task_sim")
+        return os.path.join(share, "config", "tasks", "ppc_sim.json")
+    share = get_package_share_directory("task_manager")
+    with open(os.path.join(share, "config", "tasks", "hric_2027.json")) as f:
+        spec = json.load(f)
+    used = [r["room"] for r in scenario["rooms"]]
+    spec["rooms"] = [r for r in spec["rooms"] if r in used]
+    path = os.path.join(run_dir, "hric_spec.json")
+    with open(path, "w") as f:
+        json.dump(spec, f, indent=2)
+    return path
 
 
 def run(args) -> int:
@@ -276,14 +310,15 @@ def run(args) -> int:
     stack = Stack(os.path.join(run_dir, "stack_logs"), env)
     rclpy.init()
     monitor = Monitor(scenario)
-    status, code = "completed", 0
+    status, code, rtf = "completed", 0, 0.0
     try:
-        start_stack(stack, scenario, run_dir, args.gui)
+        start_stack(stack, scenario, run_dir, args)
         if args.hold:
             print("stack ready; holding until interrupted", flush=True)
             while True:
                 rclpy.spin_once(monitor, timeout_sec=0.5)
         _, ready = TASK_MANAGERS[scenario["task"]]
+        harness_log = stack.log("harness")
         stack.log_dir = run_dir
         stack.start("tm", task_manager_cmd(scenario, run_dir, args))
         stack.wait_for("tm", ready, timeout=120)
@@ -295,9 +330,12 @@ def run(args) -> int:
             if monitor.started_at is None and time.time() - last_press > 2.0:
                 monitor.button.publish(Empty())
                 last_press = time.time()
+            if stack.processes["harness"].poll() is not None:
+                raise RuntimeError(f"a harness node died (see {harness_log})")
             if monitor.elapsed() > limit:
                 status = "stopped at the time limit"
                 break
+        rtf = monitor.speed()
         if tm.poll() not in (None, 0):
             status, code = f"task manager crashed (exit {tm.poll()})", 2
         stack.stop("tm")
@@ -323,6 +361,7 @@ def run(args) -> int:
     events = monitor.timeline.events
     score = scoring.score(scenario, events, final)
     score["status"] = status
+    score["real_time_factor"] = round(rtf, 2)
     with open(os.path.join(run_dir, "score.json"), "w") as f:
         json.dump(score, f, indent=2)
     report.write(run_dir, scenario, score, events, status)
@@ -336,6 +375,7 @@ def run(args) -> int:
         f"{BOLD}  SCORE {score['total']} / {score['max_in_sim']} reachable in sim "
         f"({score['max_rulebook']} on the rulebook sheet){RESET}"
     )
+    print(f"  ran at {rtf:.2f}x real time")
     print(f"  report: {run_dir}/report.html")
     return code
 
@@ -348,12 +388,30 @@ def main():
     parser.add_argument(
         "--out", help="run directory (default: <runs-dir>/<task>_seed<N>_<time>)"
     )
-    parser.add_argument("--spec", help="PPC spec file instead of ppc_sim.json")
-    parser.add_argument("--start-at", default="start", help="PPC phase to start at")
+    parser.add_argument("--spec", help="task spec file instead of the default")
+    parser.add_argument("--start-at", default="start", help="task phase to start at")
     parser.add_argument(
-        "--state-file", default="", help="PPC state snapshot to resume from"
+        "--state-file", default="", help="task state snapshot to resume from"
     )
     parser.add_argument("--runs-dir", default="/workspace/sim_logs/runs")
+    parser.add_argument("--only", help="HRIC scenarios to run, e.g. s1,s3")
+    parser.add_argument(
+        "--llm",
+        default="real",
+        choices=("real", "scripted"),
+        help="who answers in HRIC: the served frida-llm or the known-good replies",
+    )
+    parser.add_argument(
+        "--interruption",
+        default="stop",
+        choices=("stop", "natural"),
+        help='how an HRIC guest interrupts: saying "stop" or just talking',
+    )
+    parser.add_argument(
+        "--max-rtf",
+        type=float,
+        help="cap on sim seconds per wall second, 0 for none (default: 1 with the real LLM)",
+    )
     parser.add_argument("--gui", action="store_true", help="open the Gazebo window")
     parser.add_argument(
         "--hold",

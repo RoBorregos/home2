@@ -2,6 +2,7 @@
 """Runs several seeded scenarios one after another and summarizes their scores.
 
     ros2 run frida_task_sim run_suite.py --tasks ppc --seeds 1,2,3
+    ros2 run frida_task_sim run_suite.py --tasks hric --seeds 1,2 --llm scripted
 
 Exit code: 0 all runs scored, 2 at least one infrastructure failure.
 """
@@ -14,7 +15,7 @@ import sys
 import time
 
 
-def run_one(task: str, seed: int, out: str) -> dict:
+def run_one(task: str, seed: int, out: str, extra: list[str]) -> dict:
     """Run one scenario in its own process and return its score (or the failure)."""
     code = subprocess.run(
         [
@@ -28,6 +29,7 @@ def run_one(task: str, seed: int, out: str) -> dict:
             str(seed),
             "--out",
             out,
+            *extra,
         ],
         check=False,
     ).returncode
@@ -75,13 +77,15 @@ def main():
     parser.add_argument("--tasks", default="ppc")
     parser.add_argument("--seeds", default="1,2,3")
     parser.add_argument("--out", default="")
-    args = parser.parse_args()
+    # Anything else goes to every run_scenario.py
+    args, extra = parser.parse_known_args()
     out = args.out or f"/workspace/sim_logs/runs/suite_{time.strftime('%Y%m%d_%H%M%S')}"
     os.makedirs(out, exist_ok=True)
     results = []
     for task in args.tasks.split(","):
         for seed in (int(s) for s in args.seeds.split(",")):
-            results.append(run_one(task, seed, os.path.join(out, f"{task}_seed{seed}")))
+            run_dir = os.path.join(out, f"{task}_seed{seed}")
+            results.append(run_one(task, seed, run_dir, extra))
             with open(os.path.join(out, "summary.json"), "w") as f:
                 json.dump(results, f, indent=2)
             with open(os.path.join(out, "summary.md"), "w") as f:

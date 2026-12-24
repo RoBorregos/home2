@@ -63,6 +63,8 @@ class World:
         self.sm.nav.move_to_location.return_value = (ok, "")
         self.sm.nav.approach_point.return_value = (ok, "")
         self.sm.nav.to_map_point.side_effect = lambda p: p
+        self.sm.nav.get_area_for_point.return_value = (ok, {"area": ""})
+        self.sm.nav.mock_data = False
         self.sm.vision.mock_data = False
         self.sm.vision.last_person_points = [point]
         self.sm.vision.count_by_gesture.side_effect = self.gesture
@@ -232,6 +234,17 @@ def test_approach_uses_the_nearest_person(tm):
     w.sm.nav.approach_point.assert_called_once_with(near, standoff=1.0)
 
 
+def test_ignores_people_seen_in_another_room(tm):
+    w = World(tm, [], [])
+    w.hric.state.room = "kitchen"
+    other, here = (SimpleNamespace(point=SimpleNamespace(x=0, y=0, z=z)) for z in (1, 3))
+    w.sm.vision.last_person_points = [other, here]
+    rooms = {id(other): "living_room", id(here): "kitchen"}
+    w.sm.nav.get_area_for_point.side_effect = lambda p: (tm.OK, {"area": rooms[id(p)]})
+    assert w.hric.find_requester() == tm.OK
+    assert w.hric.requester_point is here
+
+
 @pytest.mark.parametrize("failures, status", [(1, "done"), (2, "done"), (4, "failed")])
 def test_never_greets_without_reaching_the_guest(tm, tmp_path, failures, status):
     w = World(tm, [], [])
@@ -284,6 +297,12 @@ def test_talkative_guest_still_leaves_time_for_the_next_room(tm, tmp_path):
 )
 def test_ambiguity_note(tm, text, ambiguous):
     assert bool(tm.ambiguity_note(text, AREAS)) == ambiguous
+
+
+def test_that_room_is_ambiguous_until_a_room_is_named(tm):
+    question = "What furniture is in that room?"
+    assert "that room" in tm.ambiguity_note(question, AREAS)
+    assert not tm.ambiguity_note(question, AREAS, "The snacks are in the living room.")
 
 
 @pytest.mark.parametrize(
