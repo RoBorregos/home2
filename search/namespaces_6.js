@@ -24,9 +24,10 @@ var searchData=
   ['manipulation_5fconstants_21',['manipulation_constants',['../namespacefrida__constants_1_1manipulation__constants.html',1,'frida_constants']]],
   ['motion_5fplanning_5fserver_22',['motion_planning_server',['../namespacefrida__motion__planning_1_1motion__planning__server.html',1,'frida_motion_planning']]],
   ['navigation_5fconstants_23',['navigation_constants',['../namespacefrida__constants_1_1navigation__constants.html',1,'frida_constants']]],
-  ['utils_24',['utils',['../namespacefrida__constants_1_1utils.html',1,'frida_constants']]],
-  ['vision_5fclasses_25',['vision_classes',['../namespacefrida__constants_1_1vision__classes.html',1,'frida_constants']]],
-  ['vision_5fconstants_26',['vision_constants',['../namespacefrida__constants_1_1vision__constants.html',1,'frida_constants']]],
-  ['vision_5fenums_27',['vision_enums',['../namespacefrida__constants_1_1vision__enums.html',1,'frida_constants']]],
-  ['xarm_5fconfigurations_28',['xarm_configurations',['../namespacefrida__constants_1_1xarm__configurations.html',1,'frida_constants']]]
+  ['task_5fclock_24',['task_clock',['../namespacefrida__constants_1_1task__clock.html',1,'frida_constants']]],
+  ['utils_25',['utils',['../namespacefrida__constants_1_1utils.html',1,'frida_constants']]],
+  ['vision_5fclasses_26',['vision_classes',['../namespacefrida__constants_1_1vision__classes.html',1,'frida_constants']]],
+  ['vision_5fconstants_27',['vision_constants',['../namespacefrida__constants_1_1vision__constants.html',1,'frida_constants']]],
+  ['vision_5fenums_28',['vision_enums',['../namespacefrida__constants_1_1vision__enums.html',1,'frida_constants']]],
+  ['xarm_5fconfigurations_29',['xarm_configurations',['../namespacefrida__constants_1_1xarm__configurations.html',1,'frida_constants']]]
 ];

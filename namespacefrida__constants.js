@@ -126,6 +126,7 @@ var namespacefrida__constants =
       [ "ZED_POINT_CLOUD_TOPIC", "namespacefrida__constants_1_1manipulation__constants.html#a60fec6dff1f21269d68429db6ce6c56d", null ]
     ] ],
     [ "navigation_constants", "namespacefrida__constants_1_1navigation__constants.html", "namespacefrida__constants_1_1navigation__constants" ],
+    [ "task_clock", "namespacefrida__constants_1_1task__clock.html", "namespacefrida__constants_1_1task__clock" ],
     [ "utils", "namespacefrida__constants_1_1utils.html", [
       [ "get_constant", "namespacefrida__constants_1_1utils.html#a643f1e4be211eeb2ebb5aa8af684abad", null ],
       [ "get_constants_from_module", "namespacefrida__constants_1_1utils.html#a9b631b425573e8ac85d89568a5eda8b8", null ],

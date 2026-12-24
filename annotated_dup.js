@@ -110,6 +110,7 @@ var annotated_dup =
     [ "fakes", "namespacefakes.html", [
       [ "_DoneFuture", "classfakes_1_1__DoneFuture.html", "classfakes_1_1__DoneFuture" ],
       [ "FakeArm", "classfakes_1_1FakeArm.html", "classfakes_1_1FakeArm" ],
+      [ "FakeClock", "classfakes_1_1FakeClock.html", "classfakes_1_1FakeClock" ],
       [ "FakeGenerateGraspsResponse", "classfakes_1_1FakeGenerateGraspsResponse.html", "classfakes_1_1FakeGenerateGraspsResponse" ],
       [ "FakeLogger", "classfakes_1_1FakeLogger.html", "classfakes_1_1FakeLogger" ],
       [ "FakeObject", "classfakes_1_1FakeObject.html", "classfakes_1_1FakeObject" ],
@@ -150,6 +151,9 @@ var annotated_dup =
       [ "navigation_constants", "namespacefrida__constants_1_1navigation__constants.html", [
         [ "DOOR_CHECK", "classfrida__constants_1_1navigation__constants_1_1DOOR__CHECK.html", null ],
         [ "SUBTASK_MANAGER", "classfrida__constants_1_1navigation__constants_1_1SUBTASK__MANAGER.html", null ]
+      ] ],
+      [ "task_clock", "namespacefrida__constants_1_1task__clock.html", [
+        [ "TaskClock", "classfrida__constants_1_1task__clock_1_1TaskClock.html", "classfrida__constants_1_1task__clock_1_1TaskClock" ]
       ] ],
       [ "vision_classes", "namespacefrida__constants_1_1vision__classes.html", [
         [ "BBOX", "classfrida__constants_1_1vision__classes_1_1BBOX.html", null ],

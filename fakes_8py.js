@@ -3,6 +3,7 @@ var fakes_8py =
     [ "fakes.FakeLogger", "classfakes_1_1FakeLogger.html", "classfakes_1_1FakeLogger" ],
     [ "fakes.FakeObject", "classfakes_1_1FakeObject.html", "classfakes_1_1FakeObject" ],
     [ "fakes.FakeTFBuffer", "classfakes_1_1FakeTFBuffer.html", "classfakes_1_1FakeTFBuffer" ],
+    [ "fakes.FakeClock", "classfakes_1_1FakeClock.html", "classfakes_1_1FakeClock" ],
     [ "fakes.FakeArm", "classfakes_1_1FakeArm.html", "classfakes_1_1FakeArm" ],
     [ "fakes.ServiceStub", "classfakes_1_1ServiceStub.html", "classfakes_1_1ServiceStub" ],
     [ "fakes._DoneFuture", "classfakes_1_1__DoneFuture.html", "classfakes_1_1__DoneFuture" ],

@@ -5,6 +5,7 @@ var dir_69b727c8374185bc989de8c9d95d5856 =
     [ "integration_constants.py", "integration__constants_8py.html", "integration__constants_8py" ],
     [ "manipulation_constants.py", "manipulation__constants_8py.html", "manipulation__constants_8py" ],
     [ "navigation_constants.py", "navigation__constants_8py.html", "navigation__constants_8py" ],
+    [ "task_clock.py", "task__clock_8py.html", "task__clock_8py" ],
     [ "utils.py", "frida__constants_2frida__constants_2utils_8py.html", "frida__constants_2frida__constants_2utils_8py" ],
     [ "vision_classes.py", "vision__classes_8py.html", "vision__classes_8py" ],
     [ "vision_constants.py", "vision__constants_8py.html", "vision__constants_8py" ],

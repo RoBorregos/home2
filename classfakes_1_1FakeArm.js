@@ -64,6 +64,7 @@ var classfakes_1_1FakeArm =
     [ "_shelf_boxes_ok", "classfakes_1_1FakeArm.html#aec32d9e4795547dd5512e80e1aaa2bce", null ],
     [ "_tf_fails", "classfakes_1_1FakeArm.html#aef3cbb1b33379fc8ccd90d7af0a5a0b0", null ],
     [ "_tip_offsets", "classfakes_1_1FakeArm.html#a50db7bfe6eb8d5a276c91df88eae41ce", null ],
+    [ "clock", "classfakes_1_1FakeArm.html#a3f3e05d1a0731a266ccec75b7c657827", null ],
     [ "joint_velocity_busy", "classfakes_1_1FakeArm.html#ab688a5702cc7df44672e98d7fe17f6a7", null ],
     [ "tf_buffer", "classfakes_1_1FakeArm.html#acd39d4f2a2133bf1b1e78a371f8e4294", null ]
 ];

@@ -29,11 +29,10 @@ var searchData=
   ['next_5fstate_5fafter_5fplace_26',['next_state_after_place',['../classdoing__laundry__task__manager_1_1DoingLaundryTM.html#aa16e7d0e5b18e5df81775972039a7f5a',1,'doing_laundry_task_manager::DoingLaundryTM']]],
   ['next_5fturn_27',['next_turn',['../classhric__2027__task__manager_1_1HRIC.html#a985931356b6706ec724cd59aba0baad3',1,'hric_2027_task_manager::HRIC']]],
   ['next_5fwith_28',['next_with',['../classhric__2027__task__manager_1_1HRIC.html#aec498c8925e6ddbeb68c27d8279af725',1,'hric_2027_task_manager::HRIC']]],
-  ['no_5fsleep_29',['no_sleep',['../namespacetest__pick__and__place.html#a2d64ee4042d9c5251c1f6de2486ead0f',1,'test_pick_and_place']]],
-  ['node_30',['Node',['../classvamp_1_1planning_1_1NearestNeighborsGNAT_1_1Node.html#a7fe337b2b236726abacee02adcc880f2',1,'vamp::planning::NearestNeighborsGNAT::Node']]],
-  ['non_5fgoto_5factions_5fpreserved_31',['non_goto_actions_preserved',['../namespace__merger__helpers.html#ad676ee106ff572ad75e3beae15f91aaf',1,'_merger_helpers']]],
-  ['none_32',['none',['../structvamp_1_1VectorInterface.html#a6358854b420aeff819787fe2c5c49d8b',1,'vamp::VectorInterface']]],
-  ['not_5fequal_33',['not_equal',['../structvamp_1_1VectorInterface.html#a04e2d88a6962de7afa9825b7278944fb',1,'vamp::VectorInterface::not_equal(T o) const noexcept -&gt; D'],['../structvamp_1_1VectorInterface.html#a04e2d88a6962de7afa9825b7278944fb',1,'vamp::VectorInterface::not_equal(T o) const noexcept -&gt; D']]],
-  ['now_34',['now',['../classpick__and__place_1_1robot_1_1arm_1_1RobotArm.html#a16252ccd6acd7abc8053ada5b3a0743b',1,'pick_and_place.robot.arm.RobotArm.now()'],['../classfakes_1_1FakeArm.html#ae69111773cdbdbface6d39145e0c69d7',1,'fakes.FakeArm.now()']]],
-  ['now_5fs_35',['now_s',['../classtask__manager_1_1subtask__managers_1_1composite__tasks_1_1CompositeTasks.html#abea865957ccc50d28d69b269a3e0a6e1',1,'task_manager::subtask_managers::composite_tasks::CompositeTasks']]]
+  ['node_29',['Node',['../classvamp_1_1planning_1_1NearestNeighborsGNAT_1_1Node.html#a7fe337b2b236726abacee02adcc880f2',1,'vamp::planning::NearestNeighborsGNAT::Node']]],
+  ['non_5fgoto_5factions_5fpreserved_30',['non_goto_actions_preserved',['../namespace__merger__helpers.html#ad676ee106ff572ad75e3beae15f91aaf',1,'_merger_helpers']]],
+  ['none_31',['none',['../structvamp_1_1VectorInterface.html#a6358854b420aeff819787fe2c5c49d8b',1,'vamp::VectorInterface']]],
+  ['not_5fequal_32',['not_equal',['../structvamp_1_1VectorInterface.html#a04e2d88a6962de7afa9825b7278944fb',1,'vamp::VectorInterface::not_equal(T o) const noexcept -&gt; D'],['../structvamp_1_1VectorInterface.html#a04e2d88a6962de7afa9825b7278944fb',1,'vamp::VectorInterface::not_equal(T o) const noexcept -&gt; D']]],
+  ['now_33',['now',['../classpick__and__place_1_1robot_1_1arm_1_1RobotArm.html#a16252ccd6acd7abc8053ada5b3a0743b',1,'pick_and_place.robot.arm.RobotArm.now()'],['../classfakes_1_1FakeArm.html#ae69111773cdbdbface6d39145e0c69d7',1,'fakes.FakeArm.now()']]],
+  ['now_5fs_34',['now_s',['../classtask__manager_1_1subtask__managers_1_1composite__tasks_1_1CompositeTasks.html#abea865957ccc50d28d69b269a3e0a6e1',1,'task_manager::subtask_managers::composite_tasks::CompositeTasks']]]
 ];

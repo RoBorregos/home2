@@ -2,6 +2,7 @@ var namespacefakes =
 [
     [ "_DoneFuture", "classfakes_1_1__DoneFuture.html", "classfakes_1_1__DoneFuture" ],
     [ "FakeArm", "classfakes_1_1FakeArm.html", "classfakes_1_1FakeArm" ],
+    [ "FakeClock", "classfakes_1_1FakeClock.html", "classfakes_1_1FakeClock" ],
     [ "FakeGenerateGraspsResponse", "classfakes_1_1FakeGenerateGraspsResponse.html", "classfakes_1_1FakeGenerateGraspsResponse" ],
     [ "FakeLogger", "classfakes_1_1FakeLogger.html", "classfakes_1_1FakeLogger" ],
     [ "FakeObject", "classfakes_1_1FakeObject.html", "classfakes_1_1FakeObject" ],

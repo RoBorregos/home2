@@ -36,6 +36,7 @@ var classtable__docker_1_1TableDocker =
     [ "base_frame", "classtable__docker_1_1TableDocker.html#a0e871f40eed70906694c00029a9b4a84", null ],
     [ "circle_max_radius", "classtable__docker_1_1TableDocker.html#ab555bbef2aa7ae60c1e86d1b2f23e57e", null ],
     [ "circle_min_radius", "classtable__docker_1_1TableDocker.html#a1e102fce976b6f26f38005102d0de353", null ],
+    [ "clock", "classtable__docker_1_1TableDocker.html#a3dd8df50d5db00647c69226c4a1871a6", null ],
     [ "cloud_topic", "classtable__docker_1_1TableDocker.html#a188e319c6eda7e27f147650d2a184521", null ],
     [ "cmd_pub", "classtable__docker_1_1TableDocker.html#a56ea061fa3150d3f2de56dce1578de28", null ],
     [ "cmd_vel_topic", "classtable__docker_1_1TableDocker.html#abb1f23e67fc229fe79f6dcbf218dd7d3", null ],

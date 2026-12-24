@@ -94,6 +94,7 @@ var classpick__and__place_1_1robot_1_1arm_1_1RobotArm =
     [ "_state_validity_client", "classpick__and__place_1_1robot_1_1arm_1_1RobotArm.html#a9221813b05224af334d517a63561a41a", null ],
     [ "_tgpio_reset_client", "classpick__and__place_1_1robot_1_1arm_1_1RobotArm.html#af85896092775d2abcfaccb47c795e083", null ],
     [ "_tgpio_reset_disabled_logged", "classpick__and__place_1_1robot_1_1arm_1_1RobotArm.html#acc6720272c7b72c951ed1dc04d00fedc", null ],
+    [ "clock", "classpick__and__place_1_1robot_1_1arm_1_1RobotArm.html#a25811dfb3ca285dd6c6df01d36128ff6", null ],
     [ "joint_velocity_busy", "classpick__and__place_1_1robot_1_1arm_1_1RobotArm.html#af393ae95f1accf26417e564a92a37b9c", null ],
     [ "result", "classpick__and__place_1_1robot_1_1arm_1_1RobotArm.html#a152c07627b4231dcfbcdabc638910510", null ],
     [ "tf_buffer", "classpick__and__place_1_1robot_1_1arm_1_1RobotArm.html#a52650ee293b46c5951e00a39a820b5d3", null ],
