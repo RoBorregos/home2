@@ -59,6 +59,8 @@ RUN apt-get update && (rosdep init || true) && rosdep update --rosdistro ${ROS_D
 # Detector runtime (same versions as the vision image)
 RUN pip3 install --no-cache-dir torch==2.6.0 torchvision==0.21.0 --index-url https://download.pytorch.org/whl/cu124 \
     && pip3 install --no-cache-dir ultralytics==8.4.19 imutils lap "numpy<2"
+# RL episodes' GP tuner (episodes.py --tune; torch, scipy above)
+RUN pip3 install --no-cache-dir optuna==5.1.0
 
 # CycloneDDS, network only
 COPY docker/cyclonedds_setup.sh /usr/local/bin/cyclonedds_setup.sh
