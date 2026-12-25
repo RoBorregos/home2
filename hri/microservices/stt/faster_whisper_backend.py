@@ -13,6 +13,7 @@ from transcriber_faster_whisper import WhisperModel
 
 
 class ServeClientFasterWhisper(ServeClientBase):
+    FINAL_PASS_MAX_S = 30.0
     SINGLE_MODEL = None
     SINGLE_MODEL_LOCK = threading.Lock()
 
@@ -34,6 +35,7 @@ class ServeClientFasterWhisper(ServeClientBase):
         cache_path="~/.cache/whisper-live/",
         transcriber=None,
         hotwords=None,
+        vad_threshold=0.5,
     ):
         """
         Initialize a ServeClient instance.
@@ -89,7 +91,7 @@ class ServeClientFasterWhisper(ServeClientBase):
         self.initial_prompt = initial_prompt.strip() if initial_prompt else None
         self.hotwords = normalize_hotwords(hotwords) or None
         self.vad_parameters = {
-            "threshold": 0.8,
+            "threshold": vad_threshold,
         }
         device, self.compute_type = detect_device_and_compute_type(device)
 
@@ -218,7 +220,6 @@ class ServeClientFasterWhisper(ServeClientBase):
             vad_filter=self.use_vad,
             vad_parameters=self.vad_parameters if self.use_vad else None,
             word_timestamps=True,
-            hallucination_silence_threshold=0.3,
         )
 
         if ServeClientFasterWhisper.SINGLE_MODEL:
@@ -228,6 +229,30 @@ class ServeClientFasterWhisper(ServeClientBase):
             self.set_language(info)
 
         return result
+
+    def final_transcription(self):
+        """Stop the partial decodes and return (text, words) for the whole session, or None if too long."""
+        self.cleanup()
+        self.trans_thread.join()
+        if self.frames_np is None or self.frames_offset > 0:
+            return None
+        if self.frames_np.shape[0] > self.FINAL_PASS_MAX_S * self.RATE:
+            return None
+        result = self.transcribe_audio(self.frames_np.copy())
+        segments = [
+            s for s in (result or []) if s.no_speech_prob <= self.no_speech_thresh
+        ]
+        words = [
+            {
+                "word": w.word.strip(),
+                "confidence": w.probability,
+                "start": w.start,
+                "end": w.end,
+            }
+            for s in segments
+            for w in (s.words or [])
+        ]
+        return "".join(s.text for s in segments), words
 
     def handle_transcription_output(self, result, duration):
         """
