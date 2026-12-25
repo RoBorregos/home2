@@ -253,6 +253,7 @@ class HRITasks:
 
         self.current_transcription = ""
         self.last_hotwords = ""
+        self.last_clip_id = ""  # audio of the last hear(), see docs/ai/hri_dataset.md
         self._active_goals = []
         self.hear_multi_service = self.node.create_client(
             HearMultiThread, "/integration/multi_stop"
@@ -597,6 +598,7 @@ class HRITasks:
             self.node,
             "Hearing from the user...",
         )
+        self.last_clip_id = ""
 
         accepted_future = self.hear_streaming(
             initial_prompt=initial_prompt or self.initial_prompt,
@@ -619,6 +621,7 @@ class HRITasks:
         self.cancel_hear_action()
 
         result = goal_future.result().result
+        self.last_clip_id = getattr(result, "clip_id", "")
         # On silence or too-short audio the transcription can come back as the hotwords themselves.
         transcription = result.transcription.strip()
         heard_text = "" if is_hotword_echo(transcription, self.last_hotwords) else transcription
