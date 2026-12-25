@@ -1,0 +1,8 @@
+# Grasp point and ends of a utensil, in pixels of /vision/camera/image_oriented
+string label
+---
+bool success
+frida_interfaces/Point2D grasp   # middle of the handle
+frida_interfaces/Point2D handle_end
+frida_interfaces/Point2D head_end
+std_msgs/Header header           # of the image used
