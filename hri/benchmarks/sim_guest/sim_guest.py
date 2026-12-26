@@ -7,7 +7,7 @@ hear_streaming transcribes. It prints the conversation as it happens.
 
     python3 sim_guest.py --ros-args -p answer_on_try:=1 -p wav_dir:=<dir>
 
-Pair it with TEST_HRIC_BUDGET in task_manager/scripts/test/test_hri_manager.py for an HRIC dry run.
+Pair it with hric_dryrun.py (or TEST_HRIC_BUDGET in test_hri_manager.py) for an HRIC dry run.
 
 answer_on_try: 1 = answers at once, 3 = only on the 3rd time a question is asked (forces
 retries), 0 = never answers (silent guest). WAVs (16 kHz mono int16, not in git) default to
