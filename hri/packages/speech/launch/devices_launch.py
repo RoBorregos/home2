@@ -49,6 +49,11 @@ def generate_launch_description():
         [ModuleNames.HRI.value],
     )["voice_detection"]["ros__parameters"]
 
+    mic_array_config = parse_ros_config(
+        os.path.join(get_package_share_directory("speech"), "config", "mic_array.yaml"),
+        [ModuleNames.HRI.value],
+    )["mic_array"]["ros__parameters"]
+
     doorbell_detection_config = parse_ros_config(
         os.path.join(
             get_package_share_directory("speech"), "config", "doorbell_detection.yaml"
@@ -177,6 +182,17 @@ def generate_launch_description():
                 output="screen",
                 emulate_tty=True,
                 parameters=[respeaker_config],
+            )
+        )
+        nodes.append(
+            Node(
+                package="speech",
+                executable="mic_array.py",
+                ros_arguments=["--log-level", f"mic_array:={LOG_LEVEL}"],
+                name="mic_array",
+                output="screen",
+                emulate_tty=True,
+                parameters=[mic_array_config],
             )
         )
 

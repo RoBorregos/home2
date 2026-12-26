@@ -502,6 +502,7 @@ containers.
 `tracker_node` → `person_goal_smoother.py` → `/goal_update` → `bt/follow_dynamic_point.xml` (4 Hz replan, costmap-clear recoveries). `nav_central` starts it via `/navigation/follow_person` and re-sends the BT if Nav2 ends it.
 
 - Status on `/navigation/follow_status`: `following → lost` (drive to last-known pose) `→ searching` (yaw sweep) `→ gave_up`; tracker data returns to `following`.
+- Voice (`SOUND_DIRECTION_TOPIC`, from HRI `mic_array`): ignored while `following`; stored while `lost`; the `searching` sweep starts toward a voice ≤3 s old, or restarts once toward the first voice heard while searching. `gave_up` timing is unchanged.
 - Ownership: vision locks the person, nav drives the base, manipulation pans the camera, task manager re-locks only on `gave_up` or a long loss.
 - Order: start `track → nav → arm`, stop `nav → arm → track`. Don't run `adaptive_goal_publisher.py` at the same time.
 - Test: `./run.sh simulation --follow-test` (sim) or `ros2 run task_manager test_follow_person.py` (robot).

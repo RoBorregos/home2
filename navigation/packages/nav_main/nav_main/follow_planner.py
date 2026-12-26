@@ -21,6 +21,9 @@ SEARCHING = "searching"
 GAVE_UP = "gave_up"
 IDLE = "idle"
 
+# A voice older than this (s) no longer points the search.
+VOICE_MAX_AGE = 3.0
+
 
 def lead_target(px, py, vx, vy, lead_time, max_lead=1.0):
     """Where the person will be in lead_time seconds, capped at max_lead metres.
@@ -128,6 +131,15 @@ def search_yaws(travel_yaw, step_deg=60.0):
     return [wrap_angle(travel_yaw + o) for o in offsets]
 
 
+def search_start_yaw(travel_yaw, voice_yaw=None, voice_age=None,
+                     max_age=VOICE_MAX_AGE):
+    """First yaw of the search sweep: toward a voice heard within max_age
+    seconds, else the person's direction of travel."""
+    if voice_yaw is None or voice_age is None or voice_age > max_age:
+        return travel_yaw
+    return wrap_angle(voice_yaw)
+
+
 def wrap_angle(a):
     """Wrap to (-pi, pi] (a half turn stays +pi, not -pi)."""
     w = (a + math.pi) % (2.0 * math.pi) - math.pi
@@ -170,7 +182,7 @@ def update_velocity(vx, vy, prev, cur, dt, max_speed, gain=0.4):
 
 __all__ = [
     "LETHAL", "INSCRIBED", "MAX_GOAL_COST", "FOLLOWING", "LOST", "SEARCHING",
-    "GAVE_UP", "IDLE", "lead_target", "follow_goal", "cell_cost",
-    "snap_along_line", "snap_spiral", "search_yaws", "wrap_angle", "lost_goal",
+    "GAVE_UP", "IDLE", "VOICE_MAX_AGE", "lead_target", "follow_goal", "cell_cost",
+    "snap_along_line", "snap_spiral", "search_yaws", "search_start_yaw", "wrap_angle", "lost_goal",
     "update_velocity",
 ]
