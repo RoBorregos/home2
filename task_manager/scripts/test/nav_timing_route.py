@@ -6,7 +6,8 @@ Time a fixed route and print the table for the PR (robot or simulation).
   ros2 run task_manager nav_timing_route.py --ros-args \
     -p route:="kitchen/counter:dock:5,living_room/sofa,kitchen/counter:dock:30" -p label:=before
 
-Each stop is location/sublocation[:dock][:seconds to hold there]. With handover:=true the
+Each stop is location/sublocation[:dock][:seconds to hold there]. In simulation
+add use_sim_time:=true. With handover:=true the
 dock starts on the way in (go_to_and_dock).
 """
 
@@ -15,6 +16,7 @@ import time
 
 import rclpy
 from frida_constants.navigation_constants import PHASE_TIMES_TOPIC
+from rclpy.duration import Duration
 from rclpy.node import Node
 from std_msgs.msg import String
 from task_manager.subtask_managers.nav_tasks import NavigationTasks
@@ -51,8 +53,9 @@ class TimingRoute(Node):
         self.reports.append(json.loads(msg.data))
 
     def spin_for(self, seconds):
-        end = time.time() + seconds
-        while time.time() < end:
+        clock = self.get_clock()  # simulated seconds with use_sim_time
+        end = clock.now() + Duration(seconds=seconds)
+        while clock.now() < end:
             rclpy.spin_once(self, timeout_sec=0.05)
 
     def timed(self, name, call):

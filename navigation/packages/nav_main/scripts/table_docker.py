@@ -2178,11 +2178,19 @@ class TableDocker(Node):
             steady = last is not None and same_face(last, face)
             last = face
             if not steady or not faces_goal(face, goal_odom):
+                self._not_yet("no steady surface ahead of the goal")
                 continue
             self._aim_odom = goal_odom[:2]
             self._fix_target()
             plan = self._direct_plan(profile)
-            if plan is None or not self._fast_path_ok(plan) or not self._can_stop_before(plan):
+            if plan is None:
+                self._not_yet("the way in is not free")
+                continue
+            if not self._fast_path_ok(plan):
+                self._not_yet("dock pose too far or too turned")
+                continue
+            if not self._can_stop_before(plan):
+                self._not_yet("too fast to brake before the surface")
                 continue
             if self._watch_stop or not self._take_base():
                 return None
@@ -2194,6 +2202,9 @@ class TableDocker(Node):
             self._publish_markers(self._face_in_base(), None, contour=fit["contour"])
             return plan
         return None
+
+    def _not_yet(self, why):
+        self.get_logger().info(f"TableDocker: Still on Nav2: {why}", throttle_duration_sec=0.5)
 
     def _can_stop_before(self, plan):
         """Whether the base can still brake before the planned dock pose."""
