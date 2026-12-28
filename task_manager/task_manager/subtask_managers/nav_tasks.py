@@ -23,6 +23,7 @@ from frida_constants.navigation_constants import (
     FOLLOW_STATUS_FOLLOWING,
     FOLLOW_STATUS_IDLE,
     NAV_QUERY_SERVICE,
+    RESUME_NAV_SERVICE,
     DOCK_TABLE_SERVICE,
     DOCK_TABLE_TIMEOUT,
     DOCKED_TOPIC,
@@ -47,7 +48,7 @@ from frida_interfaces.srv import (
 )
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from std_msgs.msg import Bool, String
-from std_srvs.srv import SetBool
+from std_srvs.srv import Empty, SetBool
 
 from task_manager.utils.decorators import mockable, service_check
 from task_manager.utils.colored_logger import CLog
@@ -105,6 +106,7 @@ class NavigationTasks:
         self.go_to_pose_srv = self.node.create_client(GoToPose, GO_TO_POSE_SERVICE)
         self.get_robot_pose_srv = self.node.create_client(GetRobotPose, GET_ROBOT_POSE_SERVICE)
         self.approach_point_srv = self.node.create_client(ApproachPoint, APPROACH_POINT_SERVICE)
+        self.resume_nav_srv = self.node.create_client(Empty, RESUME_NAV_SERVICE)
         # Semantic navigation (issue #1268): point -> area/furniture, and the
         # patrol route over the tagged sublocation poses.
         self.get_area_for_point_srv = self.node.create_client(
@@ -373,6 +375,12 @@ class NavigationTasks:
         else:
             CLog.nav(self.node, "ERROR", "Error with request")
             return (Status.EXECUTION_ERROR, "Request error")
+
+    @mockable(return_value=None)
+    def prepare_nav(self):
+        """Wake Nav2 up ahead of the next goal, without waiting for it."""
+        if self.resume_nav_srv.service_is_ready():
+            self.resume_nav_srv.call_async(Empty.Request())
 
     @mockable(return_value=(Status.EXECUTION_SUCCESS, ""), delay=5)
     @service_check(

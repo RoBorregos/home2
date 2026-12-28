@@ -21,6 +21,7 @@ from scipy.spatial.transform import Rotation
 
 from fakes import (
     FakeArm,
+    FakeClock,
     FakeGenerateGraspsResponse,
     FakeLogger,
     FakePerception,
@@ -176,6 +177,7 @@ def test_cartesian_approach_fails_when_the_gripper_never_closed(mode1_restored):
 
     arm = RobotArm.__new__(RobotArm)
     arm._log = FakeLogger()
+    arm.clock = FakeClock()
     arm._estop = False
     arm.tcp_xyz = lambda: np.zeros(3) if not arm._sent else np.array([0.0, 0.0, 0.1])
     arm._sent = False
@@ -851,12 +853,7 @@ def test_the_pour_picks_a_shape_object_with_gpd(strategies):
 # ============================================================================
 
 
-@pytest.fixture
-def no_sleep(monkeypatch):
-    monkeypatch.setattr(follow_pipeline.time, "sleep", lambda seconds: None)
-
-
-def test_face_on_and_off_switch_mode_once_each(no_sleep):
+def test_face_on_and_off_switch_mode_once_each():
     arm = FakeArm()
     state = follow_pipeline.FaceState()
     follow_pipeline.face_on(arm, state)
@@ -959,7 +956,7 @@ def _serve(core, callback, goal_handle):
     return asyncio.run(callback(goal_handle))
 
 
-def test_a_task_goal_stops_face_following_before_the_pipeline_runs(core, no_sleep):
+def test_a_task_goal_stops_face_following_before_the_pipeline_runs(core):
     follow_pipeline.face_on(core.arm, core._face)
     seen = []
     core._pipelines[ManipulationTask.PICK] = lambda request: seen.append(
@@ -1441,8 +1438,7 @@ def _detect_result(boards):
     )
 
 
-def test_scan_surveys_then_puts_each_seen_object_on_its_level(monkeypatch):
-    monkeypatch.setattr(shelf_pipeline.time, "sleep", lambda s: None)
+def test_scan_surveys_then_puts_each_seen_object_on_its_level():
     perception = FakePerception(
         shelf_result=_detect_result([make_board(0.39), make_board(0.68)]),
         detections=[_seen("cereal", 0.75), _seen("apple", 0.45), _seen("cereal", 0.76)],
@@ -1456,8 +1452,7 @@ def test_scan_surveys_then_puts_each_seen_object_on_its_level(monkeypatch):
     assert shelf.boxes == ["box"] and shelf.extent == (0.5, 0.85, -0.4, 0.4)
 
 
-def test_scan_fails_without_a_captured_view_or_a_shelf(monkeypatch):
-    monkeypatch.setattr(shelf_pipeline.time, "sleep", lambda s: None)
+def test_scan_fails_without_a_captured_view_or_a_shelf():
     no_views = FakeArm(named_position_results=[False] * 4)
     assert shelf_pipeline.scan(no_views, FakePerception(), SHELF_TUNING) is None
     no_shelf = FakePerception(shelf_result=None)
@@ -1501,8 +1496,7 @@ def test_facing_a_level_for_a_place_starts_from_front_stare():
     assert pose.pose.position.z == pytest.approx(1.2 + SHELF_TUNING.place_view_height)
 
 
-def test_find_object_tries_the_hint_then_where_the_scan_saw_it(monkeypatch):
-    monkeypatch.setattr(shelf_pipeline.time, "sleep", lambda s: None)
+def test_find_object_tries_the_hint_then_where_the_scan_saw_it():
     shelf = make_shelf(levels=((0.39, 0.02), (0.68, 0.02), (1.0, 0.02)))
     shelf.levels[2].objects = ["cereal"]
     seen_on_3 = FakePerception(located_point=make_point(z=1.05))
@@ -1514,8 +1508,7 @@ def test_find_object_tries_the_hint_then_where_the_scan_saw_it(monkeypatch):
     assert seen_on_1.calls.count("locate_object") == 1
 
 
-def test_find_object_skips_a_level_that_only_frames_it_from_another(monkeypatch):
-    monkeypatch.setattr(shelf_pipeline.time, "sleep", lambda s: None)
+def test_find_object_skips_a_level_that_only_frames_it_from_another():
     shelf = make_shelf(levels=((0.39, 0.02), (0.68, 0.02)))
     on_level_2 = FakePerception(located_point=make_point(z=0.75))
     assert shelf_pipeline.find_object(FakeArm(), on_level_2, shelf, "cup", hint=1) == 2

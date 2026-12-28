@@ -34,6 +34,8 @@ from action_msgs.msg import GoalStatus
 from visualization_msgs.msg import Marker, MarkerArray
 
 import tf2_ros
+
+from frida_constants.task_clock import TaskClock
 import yaml
 from ament_index_python.packages import get_package_share_directory
 from tf2_geometry_msgs import do_transform_point
@@ -208,6 +210,7 @@ def ransac_circle(pts, iters, thresh, min_inliers, rmin, rmax):
 class TableDocker(Node):
     def __init__(self):
         super().__init__("table_docker")
+        self.clock = TaskClock(self)
 
         # --- Topics / frames ---
         self.cmd_vel_topic = self.declare_parameter("cmd_vel_topic", "/cmd_vel").value
@@ -622,7 +625,7 @@ class TableDocker(Node):
                 cm = self._costmap
             if cm is not None and cm["stamp"] > after:
                 return True
-            time.sleep(0.05)
+            self.clock.sleep(0.05)
         return False
 
     # ------------------------------------------------------------------ utils
@@ -831,7 +834,7 @@ class TableDocker(Node):
                 return
             if not need_cloud and ns >= 1:
                 return
-            time.sleep(0.05)
+            self.clock.sleep(0.05)
 
     # ----------------------------------------------------------------- fit/lock
     def _front_contour(self, pts, bin_deg):
@@ -1014,7 +1017,7 @@ class TableDocker(Node):
         self._stop()
         self.get_logger().warn("TableDocker: Lidar or odometry is late; holding still",
                                throttle_duration_sec=2.0)
-        time.sleep(dt)
+        self.clock.sleep(dt)
         return True
 
     def _live_clearance(self, radius=1.2, with_point=False):
@@ -1154,7 +1157,7 @@ class TableDocker(Node):
             cm = self._sensor_costmap()
             end = self._now() + wait
             while cm is None and self._now() < end:
-                time.sleep(0.05)
+                self.clock.sleep(0.05)
                 cm = self._sensor_costmap()
         if cm is None:
             self.log("warn", "No recent costmap or scan; planning without a collision check")
@@ -1730,7 +1733,7 @@ class TableDocker(Node):
                         handle.cancel_goal_async()
                         self._stop()
                         return False, self._memory_hit_msg(grid, pose, ignore)
-                time.sleep(0.05)
+                self.clock.sleep(0.05)
             status = res.result().status
             return status == GoalStatus.STATUS_SUCCEEDED, f"MPPI via {how} path (status {status})"
         finally:
@@ -1771,7 +1774,7 @@ class TableDocker(Node):
                 self._stop()
                 if tf_fail > self.max_tf_fail:
                     return False, "lost TF"
-                time.sleep(dt)
+                self.clock.sleep(dt)
                 continue
             tf_fail = 0
             # Progress along the path, then a lookahead point ahead of it.
@@ -1806,7 +1809,7 @@ class TableDocker(Node):
                     self._stop()
                     return False, "new obstacle on the path"
             self._publish_cmd(vx, vy, wz)
-            time.sleep(dt)
+            self.clock.sleep(dt)
         self._stop()
         return False, "aborted (shutdown)"
 
@@ -2034,7 +2037,7 @@ class TableDocker(Node):
             fit = self._fit_face(self.table_shape if shape == "auto" else shape)
             if fit is not None:
                 break
-            time.sleep(0.1)
+            self.clock.sleep(0.1)
         if fit is None:
             return None
         if not self._lock_face(fit):
@@ -2192,7 +2195,7 @@ class TableDocker(Node):
             # Remembered hits scatter and close a tight niche: look again with new scans only.
             with self._lock:
                 self._memory_since = self._now()
-            time.sleep(1.0)
+            self.clock.sleep(1.0)
             plan = self._plan_dock(profile)
         if plan is None or not plan["checked"]:
             self._wake_nav2()
@@ -2205,7 +2208,7 @@ class TableDocker(Node):
             end = self._motion_deadline(self.blocked_wait)
             waited_from = self._now()
             while plan is None and self._now() < end:
-                time.sleep(1.0)
+                self.clock.sleep(1.0)
                 if self._now() - waited_from < self.memory_window:
                     continue  # forget nothing until a full window has been seen
                 with self._lock:
@@ -2511,7 +2514,7 @@ class TableDocker(Node):
                 self._stop()
                 if tf_fail > self.max_tf_fail:
                     return False, "Lost the locked face transform (TF)"
-                time.sleep(dt)
+                self.clock.sleep(dt)
                 continue
             tf_fail = 0
 
@@ -2582,7 +2585,7 @@ class TableDocker(Node):
                 settled, at_rest = 0, None
 
             self._publish_cmd(vx, vy, wz)
-            time.sleep(dt)
+            self.clock.sleep(dt)
 
         self._stop()
         return False, "Dock aborted (shutdown)"
@@ -2604,7 +2607,7 @@ class TableDocker(Node):
             t_end = self._now() + (self.retreat_distance / max(self.retreat_speed, 1e-3))
             while rclpy.ok() and self._now() < t_end:
                 self._publish_cmd(-self.retreat_speed, 0.0, 0.0)
-                time.sleep(dt)
+                self.clock.sleep(dt)
         else:
             x0, y0 = start.pose.pose.position.x, start.pose.pose.position.y
             deadline = self._now() + self.retreat_timeout
@@ -2616,7 +2619,7 @@ class TableDocker(Node):
                 if traveled >= self.retreat_distance or self._now() > deadline:
                     break
                 self._publish_cmd(-self.retreat_speed, 0.0, 0.0)
-                time.sleep(dt)
+                self.clock.sleep(dt)
 
         self._stop()
         with self._lock:

@@ -2,6 +2,7 @@ import os
 from enum import Enum
 
 SPEAK_SERVICE = "/hri/speech/speak"
+STOP_SPEAKING_SERVICE = "/hri/speech/stop_speaking"
 STT_SERVICE_NAME = "/hri/speech/STT"
 HOTWORD_SERVICE_NAME = "/hri/speech/hotword_service"
 KEYWORD_TOPIC = "/hri/speech/kws"

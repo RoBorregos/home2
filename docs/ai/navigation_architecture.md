@@ -170,7 +170,8 @@ auto-restarts failed components, and chooses base/backend from launch params.
   `table_docker` node, plus `/table_docker/set_parameters` to set the per-location offset.
   `nav_central` **auto-undocks before any new goal** (`_retreat_if_docked`).
 - **Costmap clearing:** `/global_costmap/clear_entirely_global_costmap` and
-  `/local_costmap/clear_entirely_local_costmap` (recovery).
+  `/local_costmap/clear_entirely_local_costmap` (after a pause, an undock or a failed goal).
+- **Phase times:** `PHASE_TIMES_TOPIC` (JSON `String`) after each goal and dock.
 
 ### 3.3 Self-healing / monitoring
 
@@ -386,7 +387,8 @@ Beyond the original 5-service contract, `nav_central` also serves (constants in
 `navigation_constants.py`, srvs in `frida_interfaces/navigation/srv/`):
 
 - `GO_TO_POSE_SERVICE` (`GoToPose`) — arbitrary map-frame PoseStamped through the full
-  goal pipeline (retreat-if-docked, resume slam/nav2, clear costmaps, send goal, pause).
+  goal pipeline (retreat-if-docked, resume slam/nav2 if paused, clear costmaps if stale,
+  send goal). Nav2 pauses after `nav2_idle_pause` seconds without goals.
 - `GET_ROBOT_POSE_SERVICE` (`GetRobotPose`) — robot pose from TF map->base_link.
 - `APPROACH_POINT_SERVICE` (`ApproachPoint`) — **approach a person/object seen by
   vision**: target PointStamped in ANY TF frame (base_link/camera/map) + standoff.

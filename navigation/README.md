@@ -99,7 +99,11 @@ The **`nav_central`** node is the brain of the area. It:
   and resumes them automatically when they come back, reloading RTABMap if it
   crashes.
 - Exposes the navigation services other areas call (see the table below).
-- Pauses SLAM/Nav2 while idle to save CPU and resumes them for each goal.
+- Keeps Nav2 active between goals and pauses SLAM/Nav2 after `nav2_idle_pause`
+  seconds without one (20 by default, 0 pauses after every goal). It clears the
+  costmaps only after a pause, an undock or a failed goal.
+- Logs how long each goal spent in every phase and publishes it on
+  `/navigation/phase_times`.
 
 ## Setup with Docker
 
@@ -445,6 +449,28 @@ ros2 service call /navigation/dock_table frida_interfaces/srv/DockTable \
 | `/navigation/resume_nav` | `Empty` | Resume paused Nav2 |
 | `/navigation/get_area_for_point` | `GetAreaForPoint` | Which room and furniture a map point belongs to |
 | `/navigation/plan_patrol` | `PlanPatrol` | Ordered route over the tagged furniture poses (no motion) |
+
+### Timing a route
+
+`nav_timing_route.py` drives a fixed route, on the robot or in simulation, and
+prints a table with the phases of each goal and dock. `not driving` is the whole
+request minus drive, align and dock. `stopped` is the time standing still while
+Nav2 was driving.
+
+```bash
+ros2 launch nav_main general_navigation.launch.py nav2_idle_pause:=20.0
+ros2 run task_manager nav_timing_route.py --ros-args -p label:=after \
+  -p route:="kitchen/counter:dock:5,living_room/sofa,kitchen/counter:dock:30"
+```
+
+To see what Nav2 costs while the arm works, compare the CPU of `nav2_container`
+during a pick with Nav2 active and paused:
+
+```bash
+ros2 run nav_main node_monitor.py --ros-args \
+  -p nodes_to_monitor:="[nav2_container, move_group]"
+ros2 topic echo /system/node_monitor
+```
 
 ### Example service calls
 

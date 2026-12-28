@@ -17,6 +17,7 @@
   <exec_depend>frida_interfaces</exec_depend>
   <exec_depend>task_manager</exec_depend>
   <exec_depend>map_context</exec_depend>
+  <exec_depend>nlp</exec_depend>
 
   <export>
     <build_type>ament_cmake</build_type>

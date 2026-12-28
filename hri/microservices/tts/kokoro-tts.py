@@ -95,7 +95,12 @@ class TTSService(tts_pb2_grpc.TTSServiceServicer):
                 all_audio.append(audio_chunk)
 
                 # Play the audio chunk with pygame mixer
-                self._play_audio_chunk(audio_chunk)
+                self._play_audio_chunk(audio_chunk, context)
+
+                # The client cancels the call to stop the speech; a cut audio is not cached
+                if not context.is_active():
+                    print("Speech stopped by the client")
+                    return tts_pb2.SynthesizeResponse(success=False)
 
             # Concatenate all audio chunks
             complete_audio = np.concatenate(all_audio)
@@ -122,9 +127,9 @@ class TTSService(tts_pb2_grpc.TTSServiceServicer):
         audio[:lead] += np.random.normal(0, PREROLL_LEVEL, lead)
         return audio
 
-    def _play_audio_chunk(self, audio_data):
+    def _play_audio_chunk(self, audio_data, context):
         """Play audio chunk using pygame mixer."""
-        if not self.playback_available:
+        if not self.playback_available or not context.is_active():
             return
 
         audio_int16 = np.int16(np.clip(audio_data, -1, 1) * 32767)
@@ -142,18 +147,23 @@ class TTSService(tts_pb2_grpc.TTSServiceServicer):
 
         timeout = len(audio_int16) / self.target_sample_rate + PLAYBACK_TIMEOUT_MARGIN
 
-        self._wait_for_mixer(timeout)
+        self._wait_for_mixer(timeout, context)
+        if not context.is_active():
+            return
 
         # Load and play from memory buffer
         mixer.music.load(buffer)
         mixer.music.play()
 
-        self._wait_for_mixer(timeout)
+        self._wait_for_mixer(timeout, context)
 
     @staticmethod
-    def _wait_for_mixer(timeout):
+    def _wait_for_mixer(timeout, context):
         deadline = time.monotonic() + timeout
         while mixer.music.get_busy() and time.monotonic() < deadline:
+            if not context.is_active():
+                mixer.music.stop()
+                return
             time.sleep(0.05)
 
     def _save_audio_to_wav(self, audio_data, output_path, sample_rate):
