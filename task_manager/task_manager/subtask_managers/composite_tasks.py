@@ -7,12 +7,16 @@ from tf2_ros import Buffer, TransformException, TransformListener
 from tf2_geometry_msgs import do_transform_point  # noqa: F401 (registers transform type)
 
 from frida_constants.manipulation_constants import GRIPPER_GRASP_STATE_TOPIC
+from frida_constants.navigation_constants import BLOCKED_BY_PEOPLE
 from frida_constants.vision_constants import CAMERA_FRAME
 from frida_interfaces.msg import GripperGraspState
 from task_manager.utils.colored_logger import CLog
 from task_manager.utils.grasp_confirmation import count_by_class, picked_ok
 from task_manager.utils.shelf_pick_logic import MIN_REACHABLE_SHELF_Z
 from task_manager.utils.status import Status
+
+# Time people get to make way after being asked (s)
+PASS_WAIT_S = 3.0
 
 
 class CompositeTasks:
@@ -288,6 +292,11 @@ class CompositeTasks:
 
     # ── People ──
 
+    def _pause(self, seconds: float):
+        end = self.now_s() + seconds
+        while self.now_s() < end:
+            rclpy.spin_once(self.node, timeout_sec=0.1)
+
     def find_person_by_gesture(
         self, gestures, timeout: float, pans=(0,), wake_keyword: str = "", room: str = ""
     ) -> tuple:
@@ -340,16 +349,26 @@ class CompositeTasks:
         return found.get("area", "") not in ("", room)
 
     def approach_person(self, point, standoff: float = 1.0, attempts: int = 2) -> Status:
-        """Drive to standoff meters from a person and look at them; a None point only looks."""
+        """Drive to standoff meters from a person and look at them; a None point only looks.
+
+        If a group is in the only way, asks to pass and goes through if they stay.
+        """
         self.manipulation.move_to_position("nav_pose")
         status = Status.EXECUTION_SUCCESS
-        for attempt in range(1, attempts + 1):
-            if point is None:
-                break
-            status, _ = self.nav.approach_point(point, standoff=standoff)
+        attempt, blocked = 1, 0
+        while point is not None and attempt <= attempts:
+            options = {"allow_crossing": True} if blocked > 1 else {}
+            status, error = self.nav.approach_point(point, standoff=standoff, **options)
             if status == Status.EXECUTION_SUCCESS:
                 break
+            if error == BLOCKED_BY_PEOPLE and blocked < 2:
+                blocked += 1
+                if blocked == 1:
+                    self.hri.say("Excuse me, may I pass through here?")
+                    self._pause(PASS_WAIT_S)
+                continue
             CLog.nav(self.node, "FAIL", f"Approach failed {attempt}/{attempts}.", level="warn")
+            attempt += 1
         self.manipulation.move_to_position("front_stare")
         return status
 

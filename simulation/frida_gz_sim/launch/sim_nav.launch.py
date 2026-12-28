@@ -21,6 +21,7 @@ from launch.actions import (
     OpaqueFunction,
     TimerAction,
 )
+from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node, SetParameter
@@ -85,6 +86,8 @@ def launch_setup(context, *args, **kwargs):
         "use_keepout": "false",
         "use_static_map_server": "true",
         "map_yaml": map_path + ".yaml",
+        "use_social": LaunchConfiguration("use_social"),
+        "social_local": LaunchConfiguration("social_local"),
     }
     if nav2_config_file:
         nav2_launch_arguments["nav2_config_file"] = nav2_config_file
@@ -126,6 +129,16 @@ def launch_setup(context, *args, **kwargs):
                 ),
             }
         ],
+    )
+
+    social_costmap = Node(
+        condition=IfCondition(LaunchConfiguration("use_social")),
+        package="nav_main",
+        executable="social_costmap.py",
+        name="social_costmap",
+        output="screen",
+        # The simulated camera follows the base, so it sees what is in front of it
+        parameters=[{"camera_frame": "base_link", "half_fov_deg": 45.0}],
     )
 
     # Semantic navigation: patrol routes over the tagged furniture poses of the
@@ -198,6 +211,7 @@ def launch_setup(context, *args, **kwargs):
         localization,
         nav2,
         nav2_sim_time,
+        social_costmap,
         table_docker,
         person_goal_smoother,
         # nav_central sends the nav2 STARTUP; give the lifecycle manager time first
@@ -218,6 +232,9 @@ def generate_launch_description():
             DeclareLaunchArgument("spawn_y", default_value=str(SPAWN_POSE[1])),
             DeclareLaunchArgument("spawn_yaw", default_value=str(SPAWN_POSE[2])),
             DeclareLaunchArgument("mapper_params_file", default_value=""),
+            # Keep away from people (needs sim_people.py); social_local also tells MPPI
+            DeclareLaunchArgument("use_social", default_value="false"),
+            DeclareLaunchArgument("social_local", default_value="false"),
             # Seconds without goals before Nav2 pauses; 0 pauses after every goal
             DeclareLaunchArgument(
                 "nav2_idle_pause", default_value=str(NAV2_IDLE_PAUSE)

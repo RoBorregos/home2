@@ -163,3 +163,9 @@ CAMERA_RGB_TOPIC = "/zed/zed_node/rgb/image_rect_color"
 CAMERA_INFO_TOPIC = "/zed/zed_node/rgb/camera_info"
 CAMERA_DEPTH_TOPIC = "/zed/zed_node/depth/depth_registered"
 MAP_TOPIC = "/map"
+
+# People around the robot (social_costmap.py)
+SOCIAL_GRID_TOPIC = "/navigation/social_grid"  # also in nav2_omni_social.yaml
+NAV_PEOPLE_TOPIC = "/navigation/people"  # people remembered in the map, 2 Hz
+SPEED_LIMIT_TOPIC = "/speed_limit"  # default of Nav2's controller_server
+BLOCKED_BY_PEOPLE = "people"  # ApproachPoint.blocked_by

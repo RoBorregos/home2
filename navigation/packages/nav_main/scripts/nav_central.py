@@ -71,10 +71,13 @@ from frida_constants.navigation_constants import(
         RELEASE_BASE_TIMEOUT,
         STOP_WATCH_SERVICE,
         PHASE_TIMES_TOPIC,
+        NAV_PEOPLE_TOPIC,
+        BLOCKED_BY_PEOPLE,
         NAV2_IDLE_PAUSE,
         )
 from ament_index_python.packages import get_package_share_directory
 import os
+from frida_interfaces.msg import PeopleState
 from frida_interfaces.srv import (
         CheckDoor,
         MapAreas,
@@ -100,6 +103,7 @@ import statistics
 import yaml
 import re
 from nav_main import approach_planner as ap
+from nav_main import social_space as social
 
 
 # Seconds to wait between NavigateToPose retries when a goal is rejected or
@@ -108,6 +112,8 @@ from nav_main import approach_planner as ap
 NAV_GOAL_RETRY_DELAY = 2.0
 HANDED_OVER = "Handed over"
 APPROACH_DIRECT_ALIGN_RANGE = 2.0
+PEOPLE_MAX_AGE = 3.0  # s without news from social_costmap before ignoring its people
+PEOPLE_WAIT_GAP = 0.8  # m between the robot and a group that blocks the way
 # Max time to wait for the arm pointer to home back to its normal pose before
 # returning from a nav goal. Bounded so a stuck/absent arm never blocks nav.
 ARM_HOME_TIMEOUT = 10.0
@@ -315,6 +321,10 @@ class Nav_Central(Node):
             OccupancyGrid, MAP_TOPIC,
             lambda msg: setattr(self, "_static_grid", msg), 1,
             callback_group=self.service_group)
+
+        self._people, self._people_time = [], 0.0
+        self.create_subscription(
+            PeopleState, NAV_PEOPLE_TOPIC, self._people_cb, 1, callback_group=self.service_group)
 
         # Base placement (approach_point + legacy dock offsets): same footprint as
         # nav2's costmaps and the reach bands in approach_profiles.yaml.
@@ -1270,7 +1280,8 @@ class Nav_Central(Node):
             goals = [goal]
             self.nav_logger("info", "Approach_Point -> already close, facing target")
         else:
-            goals = self._plan_approach_point(tx, ty, rx, ry, prof)
+            people = self._people_now()
+            goals = self._plan_approach_point(tx, ty, rx, ry, prof, people)
             if not goals:
                 response.success = False
                 response.error = "no free approach pose found around target"
@@ -1282,6 +1293,18 @@ class Nav_Central(Node):
                 f"Approach_Point -> goal ({goal.pose.position.x:.2f}, "
                 f"{goal.pose.position.y:.2f}) for target ({tx:.2f}, {ty:.2f}), "
                 f"{len(goals) - 1} fallback(s)")
+            groups = social.find_groups(people)
+            if groups and not request.allow_crossing:
+                goals, wait_at = self._avoid_groups(goals, groups)
+                goal = goals[0]
+                if wait_at is not None:
+                    self.nav_logger("warn", "Approach_Point -> a group of people blocks the way")
+                    self._navigate(wait_at, "Approach_Point")
+                    response.success = False
+                    response.error = "a group of people blocks the way"
+                    response.blocked_by = BLOCKED_BY_PEOPLE
+                    response.goal = wait_at
+                    return response
 
         response.goal = goal
 
@@ -1436,7 +1459,38 @@ class Nav_Central(Node):
             self._footprint = fp
             self._fp_samples = ap.footprint_samples(fp, 0.025, self._footprint_padding)
 
-    def _plan_approach_point(self, tx, ty, rx, ry, prof, max_goals=3):
+    def _people_cb(self, msg):
+        self._people = [
+            social.Person(p.id, p.position.x, p.position.y,
+                          math.atan2(p.facing.y, p.facing.x) if p.facing.x or p.facing.y else None,
+                          p.seated)
+            for p in msg.people]
+        self._people_time = t.monotonic()
+
+    def _people_now(self):
+        return self._people if t.monotonic() - self._people_time < PEOPLE_MAX_AGE else []
+
+    def _avoid_groups(self, goals, groups):
+        """Goals whose way crosses no group and None, or the same goals and where to wait."""
+        blocked = None
+        with self.idle.in_use():
+            if not self._ready_to_drive("Approach_Point"):
+                return goals, None
+            for i, goal in enumerate(goals):
+                path = self._compute_path(goal)
+                if path is None:
+                    continue
+                points = [(p.pose.position.x, p.pose.position.y) for p in path.poses]
+                group, at = social.crossed_group(points, groups)
+                if group is None:
+                    return goals[i:], None
+                blocked = blocked or (group, points[social.stop_before(points, at, PEOPLE_WAIT_GAP)])
+        if blocked is None:
+            return goals, None
+        group, (x, y) = blocked
+        return goals, self._approach_pose(x, y, group.x, group.y)
+
+    def _plan_approach_point(self, tx, ty, rx, ry, prof, people=(), max_goals=3):
         """Up to `max_goals` approach poses around (tx, ty), best first and at least 0.3 m apart."""
         self._sync_footprint()
         msg = self._costmap_grid or self._static_grid
@@ -1446,8 +1500,20 @@ class Nav_Central(Node):
         cands = ap.ring_candidates((tx, ty), (rx, ry), prof.gap_min, prof.gap, prof.gap_max,
                                    d_step=0.1, angle_step_deg=10.0)
         # Unknown cells count as blocked: never park the base in unexplored space.
-        valid, _ = ap.rank(cands, prof, self._approach_weights, grid, self._fp_samples,
-                           (rx, ry), unknown_cost=ap.LETHAL)
+        def rank(extra=None):
+            return ap.rank(cands, prof, self._approach_weights, grid, self._fp_samples,
+                           (rx, ry), unknown_cost=ap.LETHAL, extra=extra)[0]
+
+        person = social.requester(people, tx, ty)
+        valid = []
+        if person is not None:
+            valid = rank(social.approach_penalty(
+                person, people, social.find_groups(people), (rx, ry)))
+            if not valid:
+                self.nav_logger("warn", "Approach_Point -> no pose away from other people")
+                for c in cands:
+                    c.valid = True
+        valid = valid or rank()
         goals, picked = [], []
         for c in valid:
             if all(math.hypot(c.x - px, c.y - py) >= 0.3 for px, py in picked):

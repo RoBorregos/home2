@@ -346,8 +346,8 @@ def ring_candidates(target, robot, d_min, d_pref, d_max, d_step=0.15,
 
 # ------------------------------------------------------------------ ranking
 def rank(candidates, profile, weights=None, grid=None, samples=None, robot=None,
-         ignore=None, lethal=LETHAL, unknown_cost=0):
-    """Score every candidate (lower is better). A footprint cell >= `lethal` (an
+         ignore=None, lethal=LETHAL, unknown_cost=0, extra=None):
+    """Score every candidate (lower is better). `extra(x, y)` adds a penalty, or rejects with None. A footprint cell >= `lethal` (an
     actual obstacle, not inflation: the footprint itself is checked) rejects.
     Returns (valid sorted best-first, all candidates)."""
     w = weights or Weights()
@@ -364,6 +364,12 @@ def rank(candidates, profile, weights=None, grid=None, samples=None, robot=None,
                    + w.reach * abs(c.gap - profile.gap) / band
                    + w.lateral * c.lateral
                    + w.travel * c.travel)
+        if extra is not None and c.valid:
+            penalty = extra(c.x, c.y)
+            if penalty is None:
+                c.valid, c.reason = False, "too close to other people"
+            else:
+                c.score += penalty
     valid = sorted((c for c in candidates if c.valid),
                    key=lambda c: (round(c.score, 6), c.x, c.y))
     return valid, candidates

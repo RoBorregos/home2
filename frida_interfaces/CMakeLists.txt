@@ -125,6 +125,8 @@ set(vision_files
   "vision/msg/ShelfDetection.msg"
   "vision/msg/Detection.msg"
   "vision/msg/PersonPose.msg"
+  "vision/msg/PersonState.msg"
+  "vision/msg/PeopleState.msg"
   "vision/srv/BeverageLocation.srv"
   "vision/srv/CountByColor.srv"
   "vision/srv/CountByPose.srv"

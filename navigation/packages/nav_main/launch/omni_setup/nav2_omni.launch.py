@@ -46,6 +46,10 @@ def launch_setup(context, *args, **kwargs):
         nav_src, 'packages', 'map_context', 'maps', 'keepout_mask.yaml')
     keepout_mask = LaunchConfiguration('keepout_mask', default=keepout_mask_default)
 
+    # Personal space of people (social_costmap.py) — opt-in; social_local also shows it to MPPI.
+    social_on = LaunchConfiguration('use_social', default='false').perform(context).lower() in ('true', '1')
+    social_local = LaunchConfiguration('social_local', default='false').perform(context).lower() in ('true', '1')
+
     # Editable static map (Option A): when on, serve the editable <map>.pgm/.yaml on
     # /map from a map_server loaded INSIDE this container — co-located with the
     # costmaps so the latched /map is delivered in-process (a standalone map_server's
@@ -60,7 +64,7 @@ def launch_setup(context, *args, **kwargs):
     # param files do not merge cleanly there. When off, use the base params as-is,
     # so the costmaps never load the filter (no "mask not received" spam).
     params_path = nav2_cfg_path
-    if keepout_on or overlay_path:
+    if keepout_on or overlay_path or social_on:
         with open(nav2_cfg_path) as f:
             merged = yaml.safe_load(f)
         if overlay_path:
@@ -69,6 +73,11 @@ def launch_setup(context, *args, **kwargs):
         if keepout_on:
             with open(keepout_overlay_file) as f:
                 _deep_merge(merged, yaml.safe_load(f))
+        if social_on:
+            with open(os.path.join(pkg_file_route, 'config', 'omni_config', 'nav2_omni_social.yaml')) as f:
+                _deep_merge(merged, yaml.safe_load(f))
+            for name in ('global_costmap', 'local_costmap') if social_local else ('global_costmap',):
+                merged[name][name]['ros__parameters']['plugins'].append('social_layer')
         params_path = os.path.join(tempfile.gettempdir(), 'nav2_omni_merged.yaml')
         with open(params_path, 'w') as f:
             yaml.safe_dump(merged, f, default_flow_style=False, sort_keys=False)

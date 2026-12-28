@@ -707,7 +707,12 @@ class NavigationTasks:
         timeout=SUBTASK_MANAGER.SERVICE_TIMEOUT.value,
     )
     def approach_point(
-        self, point, standoff: float = 0.65, align: str = "", final_distance: float = 0.0
+        self,
+        point,
+        standoff: float = 0.65,
+        align: str = "",
+        final_distance: float = 0.0,
+        allow_crossing: bool = False,
     ):
         """Approach a person or free-standing object seen by vision (e.g. GPSR
         "go to the person", approaching a bag on the floor).
@@ -717,7 +722,10 @@ class NavigationTasks:
         onto the map, picks the nearest COSTMAP-FREE pose `standoff` meters
         from the target (robot side first, facing it) and navigates there; if
         the robot is already within `standoff`, it just turns to face the
-        target."""
+        target.
+
+        The error is BLOCKED_BY_PEOPLE if a group is in the only way: the robot
+        waits before it, and goes through only with `allow_crossing`."""
         request = ApproachPoint.Request()
         if isinstance(point, PointStamped):
             request.target = point
@@ -730,6 +738,7 @@ class NavigationTasks:
         request.standoff = float(standoff)
         request.align = str(align)
         request.final_distance = float(final_distance)
+        request.allow_crossing = allow_crossing
         CLog.nav(self.node, "MOVE", "Requesting approach to point")
         future = self.approach_point_srv.call_async(request)
         rclpy.spin_until_future_complete(self.node, future, timeout_sec=NAV_GOAL_TIMEOUT)
@@ -739,6 +748,8 @@ class NavigationTasks:
             return (Status.EXECUTION_SUCCESS, "")
         err = result.error if result is not None else "Error with request"
         CLog.nav(self.node, "ERROR", f"approach_point failed: {err}")
+        if result is not None and result.blocked_by:
+            err = result.blocked_by
         return (Status.EXECUTION_ERROR, err)
 
     @mockable(return_value=(Status.EXECUTION_SUCCESS, ""), delay=3)
