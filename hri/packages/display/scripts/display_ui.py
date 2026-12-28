@@ -218,6 +218,13 @@ GPSR_COMMAND_DISPLAY = {
     "count": MODE_CAMERA,
     "find_person": MODE_CAMERA,
     "find_person_by_name": MODE_CAMERA,
+    "pick_from_floor": MODE_CAMERA,
+    "place_in_trash": MODE_CAMERA,
+    "pour_into": MODE_CAMERA,
+    "operate_door": MODE_BOTH,
+    "operate_furniture": MODE_BOTH,
+    "grab_chair": MODE_BOTH,
+    "release_chair": MODE_BOTH,
 }
 
 GPSR_COMMAND_INFO = {
@@ -235,6 +242,13 @@ GPSR_COMMAND_INFO = {
     "count": ("Count", "\U0001f4ca"),
     "find_person": ("Find Person", "\U0001f50d"),
     "find_person_by_name": ("Find by Name", "\U0001faaa"),
+    "pick_from_floor": ("Pick from Floor", "\U0001f4e6"),
+    "place_in_trash": ("Trash", "\U0001f5d1"),
+    "pour_into": ("Pour", "\U0001f95b"),
+    "operate_door": ("Door", "\U0001f6aa"),
+    "operate_furniture": ("Furniture", "\U0001f6aa"),
+    "grab_chair": ("Take Chair", "\U0001fa91"),
+    "release_chair": ("Leave Chair", "\U0001fa91"),
 }
 
 # (key, label, icon, display_mode) — same order as TASK_STEPS in laundry/page.tsx.

@@ -59,6 +59,13 @@ GPSR_COMMANDS = {
     "count",
     "find_person",
     "find_person_by_name",
+    "pick_from_floor",
+    "place_in_trash",
+    "pour_into",
+    "operate_door",
+    "operate_furniture",
+    "grab_chair",
+    "release_chair",
 }
 
 

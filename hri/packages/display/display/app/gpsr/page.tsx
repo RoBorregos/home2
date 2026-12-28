@@ -60,6 +60,13 @@ const COMMAND_DISPLAY: Record<string, DisplayMode> = {
   count:               "camera",
   find_person:         "camera",
   find_person_by_name: "camera",
+  pick_from_floor:     "camera",
+  place_in_trash:      "camera",
+  pour_into:           "camera",
+  operate_door:        "both",
+  operate_furniture:   "both",
+  grab_chair:          "both",
+  release_chair:       "both",
 };
 
 interface CommandInfo {
@@ -82,6 +89,13 @@ const COMMAND_INFO: Record<string, CommandInfo> = {
   count:               { label: "Count",         icon: <BarChart3     className="h-4 w-4" /> },
   find_person:         { label: "Find Person",   icon: <Search        className="h-4 w-4" /> },
   find_person_by_name: { label: "Find by Name",  icon: <ScanFace      className="h-4 w-4" /> },
+  pick_from_floor:     { label: "Pick from Floor", icon: <Package       className="h-4 w-4" /> },
+  place_in_trash:      { label: "Trash",          icon: <Package       className="h-4 w-4" /> },
+  pour_into:           { label: "Pour",           icon: <Package       className="h-4 w-4" /> },
+  operate_door:        { label: "Door",           icon: <HandHelping   className="h-4 w-4" /> },
+  operate_furniture:   { label: "Furniture",      icon: <HandHelping   className="h-4 w-4" /> },
+  grab_chair:          { label: "Take Chair",     icon: <HandHelping   className="h-4 w-4" /> },
+  release_chair:       { label: "Leave Chair",    icon: <HandHelping   className="h-4 w-4" /> },
 };
 
 function parseFsmKey(raw: string): { fsmState: string; command: string | null } {

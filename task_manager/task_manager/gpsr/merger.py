@@ -31,8 +31,12 @@ from dataclasses import dataclass
 from typing import Any, Callable, List, Optional, Sequence, Tuple
 
 # Action-kind classifications.
-_GRIPPER_ACQUIRES = frozenset({"pick_object"})
-_GRIPPER_RELEASES = frozenset({"give_object", "place_object"})
+_GRIPPER_ACQUIRES = frozenset({"pick_object", "pick_from_floor", "grab_chair"})
+_GRIPPER_RELEASES = frozenset({"give_object", "place_object", "place_in_trash", "release_chair"})
+# Every action that cannot run while another command holds an object.
+_GRIPPER_USES = (
+    _GRIPPER_ACQUIRES | _GRIPPER_RELEASES | {"pour_into", "operate_door", "operate_furniture"}
+)
 
 # Sentinel cost for any edge touching an unresolved (None) coordinate. Well
 # above any realistic indoor navigation distance, so the DP avoids unknown
@@ -77,6 +81,8 @@ class _Segment:
     location: Optional[str]  # the navigation target (from a leading go_to)
     # Gripper state after the segment's last gripper action; None if it has none.
     ends_holding: Optional[bool] = None
+    uses_gripper: bool = False
+    end_location: Optional[str] = None  # where it leaves the robot
 
 
 def _kind(action: Any) -> str:
@@ -84,12 +90,17 @@ def _kind(action: Any) -> str:
 
 
 def _decompose(cmd_idx: int, command: Any) -> List[_Segment]:
-    """Split a command's action list into go_to-led segments."""
+    """Split a command's action list into go_to-led segments.
+
+    Moving a chair is a single segment: no detours while it is being carried.
+    """
     actions = list(getattr(command, "commands", []))
     segments: List[_Segment] = []
     cur_loc: Optional[str] = None
+    end_loc: Optional[str] = None
     cur_indices: List[int] = []
     cur_end: Optional[bool] = None
+    carrying_chair = False
 
     def flush() -> None:
         nonlocal cur_indices, cur_loc, cur_end
@@ -100,6 +111,8 @@ def _decompose(cmd_idx: int, command: Any) -> List[_Segment]:
                     indices=list(cur_indices),
                     location=cur_loc,
                     ends_holding=cur_end,
+                    uses_gripper=any(_kind(actions[i]) in _GRIPPER_USES for i in cur_indices),
+                    end_location=end_loc,
                 )
             )
         cur_indices = []
@@ -108,8 +121,10 @@ def _decompose(cmd_idx: int, command: Any) -> List[_Segment]:
     for i, action in enumerate(actions):
         kind = _kind(action)
         if kind == "go_to":
-            flush()
-            cur_loc = getattr(action, "location_to_go", None)
+            if not carrying_chair:
+                flush()
+                cur_loc = getattr(action, "location_to_go", None)
+            end_loc = getattr(action, "location_to_go", None)
             cur_indices.append(i)
         else:
             cur_indices.append(i)
@@ -117,6 +132,8 @@ def _decompose(cmd_idx: int, command: Any) -> List[_Segment]:
                 cur_end = True
             if kind in _GRIPPER_RELEASES:
                 cur_end = False
+            if kind in ("grab_chair", "release_chair"):
+                carrying_chair = kind == "grab_chair"
     flush()
     return segments
 
@@ -129,10 +146,8 @@ def _euclidean(a: Optional[Tuple[float, float]], b: Optional[Tuple[float, float]
     return (dx * dx + dy * dy) ** 0.5
 
 
-def _segment_xy(seg: _Segment, locator: Locator) -> Optional[Tuple[float, float]]:
-    if seg.location is None:
-        return None
-    return locator(seg.location)
+def _location_xy(location: Optional[str], locator: Locator) -> Optional[Tuple[float, float]]:
+    return None if location is None else locator(location)
 
 
 def _build_holding_after(
@@ -197,9 +212,9 @@ def _optimal_schedule(
          must equal seg_pos[u].
       2. Gripper-state: if some command c' currently holds the gripper and
          c' != seg_cmd[u], then segment u must be gripper-neutral
-         (segments[u].ends_holding is None).
+         (not segments[u].uses_gripper).
 
-    Cost: f(S|{u}, u) = f(S, last) + dist(seg_xy[last], seg_xy[u])
+    Cost: f(S|{u}, u) = f(S, last) + dist(seg_end_xy[last], seg_xy[u])
                        + epsilon * (seg_cmd[u] != seg_cmd[last]).
     Seed: f({u}, u) = dist(origin, seg_xy[u]) + epsilon * seg_cmd[u].
 
@@ -213,7 +228,8 @@ def _optimal_schedule(
     if M == 0:
         return []
 
-    seg_xy = [_segment_xy(segments[u], locator) for u in range(M)]
+    seg_xy = [_location_xy(seg.location, locator) for seg in segments]
+    seg_end_xy = [_location_xy(seg.end_location, locator) for seg in segments]
 
     INF = float("inf")
     full = (1 << M) - 1
@@ -225,7 +241,7 @@ def _optimal_schedule(
     for u in range(M):
         if seg_pos[u] != 0:
             continue
-        if first_holder not in (None, seg_cmd[u]) and segments[u].ends_holding is not None:
+        if first_holder not in (None, seg_cmd[u]) and segments[u].uses_gripper:
             continue
         seed = 0.0 if origin is None else _euclidean(origin, seg_xy[u])
         f[1 << u][u] = seed + _TIEBREAK_EPSILON * seg_cmd[u]
@@ -246,11 +262,11 @@ def _optimal_schedule(
                 if cnt != seg_pos[u]:
                     continue
                 if holder is not None and holder != seg_cmd[u]:
-                    if segments[u].ends_holding is not None:
+                    if segments[u].uses_gripper:
                         continue
                 cand = (
                     cur_cost
-                    + _euclidean(seg_xy[last], seg_xy[u])
+                    + _euclidean(seg_end_xy[last], seg_xy[u])
                     + (_TIEBREAK_EPSILON if seg_cmd[u] != seg_cmd[last] else 0.0)
                 )
                 new_S = S | (1 << u)

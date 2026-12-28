@@ -85,9 +85,16 @@ from task_manager.utils.baml_client.types import (
     GetVisualInfo,
     GiveObject,
     GoTo,
+    GrabChair,
     GuidePersonTo,
+    OperateDoor,
+    OperateFurniture,
+    PickFromFloor,
     PickObject,
+    PlaceInTrash,
     PlaceObject,
+    PourInto,
+    ReleaseChair,
     SayWithContext,
 )
 from task_manager.utils.decorators import mockable, service_check
@@ -111,6 +118,13 @@ InterpreterAvailableCommands = Union[
     GiveObject,
     PlaceObject,
     SayWithContext,
+    PickFromFloor,
+    PlaceInTrash,
+    PourInto,
+    OperateDoor,
+    OperateFurniture,
+    GrabChair,
+    ReleaseChair,
 ]
 
 
@@ -1299,6 +1313,20 @@ class HRITasks:
                 steps.append("give the object to the person")
             elif action == "place_object":
                 steps.append("place the object")
+            elif action == "pick_from_floor":
+                steps.append(f"pick the {cmd.object_to_pick} from the floor")
+            elif action == "place_in_trash":
+                steps.append("put the object in the trash bin")
+            elif action == "pour_into":
+                steps.append(f"pour the {cmd.object_to_pour} into the {cmd.container}")
+            elif action == "operate_door":
+                steps.append(f"{cmd.operation} the {cmd.door}")
+            elif action == "operate_furniture":
+                steps.append(f"{cmd.operation} the {cmd.furniture}")
+            elif action == "grab_chair":
+                steps.append(f"take the {cmd.chair}")
+            elif action == "release_chair":
+                steps.append("leave the chair there")
             elif action == "say_with_context":
                 instruction = getattr(cmd, "user_instruction", "")
                 steps.append(f"say: {instruction}")

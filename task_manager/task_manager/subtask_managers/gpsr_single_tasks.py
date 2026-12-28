@@ -9,8 +9,15 @@ from task_manager.utils.baml_client.types import (
     AnswerQuestion,
     GetVisualInfo,
     GoTo,
+    GrabChair,
+    OperateDoor,
+    OperateFurniture,
+    PickFromFloor,
     PickObject,
+    PlaceInTrash,
     PlaceObject,
+    PourInto,
+    ReleaseChair,
     SayWithContext,
 )
 from task_manager.utils.grasp_confirmation import count_by_class, picked_ok
@@ -20,6 +27,7 @@ from task_manager.utils.status import Status
 from task_manager.subtask_managers.generic_tasks import GenericTask
 
 RETRIES = 1
+ASSIST_RETRIES = 2  # times to ask a person who is helping
 
 # A pick/place location whose name contains one of these is treated as a shelf:
 SHELF_FURNITURE_HINTS = ("shelf", "cabinet", "rack", "pantry", "bookcase")
@@ -45,6 +53,7 @@ class GPSRSingleTask(GenericTask):
         self._shelf_objects: dict[int, list[str]] = {}  # the scan's labels per level
         self.shelf_level_heights: dict[int, float] = {}  # measured, 1 = lowest
         self._shelf_measured = False  # the scan boxes are only valid until the base moves
+        self._moving_chair = False  # a person is carrying a chair behind the robot
 
     ## Nav
     def go_to(self, command: GoTo):
@@ -198,6 +207,7 @@ class GPSRSingleTask(GenericTask):
         """
         if isinstance(command, dict):
             command = PickObject(**command)
+        self._moving_chair = False
         self.subtask_manager.nav.dock_table()
         self.subtask_manager.hri.publish_display_topic(DETECTIONS_IMAGE_TOPIC)
 
@@ -319,6 +329,9 @@ class GPSRSingleTask(GenericTask):
             place()
         """
 
+        if self._moving_chair:  # a changed command returns the chair as any held object
+            return self.release_chair()
+
         place_retries = 0
         self.subtask_manager.hri.say("I will place the object.", wait=False)
 
@@ -345,6 +358,9 @@ class GPSRSingleTask(GenericTask):
                     return Status.EXECUTION_SUCCESS, "placed"
                 place_retries += 1
 
+        return self.deus_place()
+
+    def deus_place(self):
         self.subtask_manager.hri.say(
             "I couldn't place the object. Please help me place the object. When you confirm you have grabbed the object, I will open my gripper, so that you can place it."
         )
@@ -365,6 +381,120 @@ class GPSRSingleTask(GenericTask):
                 )
             else:
                 deus_place_retries += 1
+
+    def _visible_label(self, name: str) -> str:
+        """Label of the detection closest to ``name`` in the current view, or ""."""
+        status, detections = self.subtask_manager.vision.detect_objects()
+        if status != Status.EXECUTION_SUCCESS or not detections:
+            return ""
+        labels = self.subtask_manager.vision.get_labels(detections)
+        _, closest = self.subtask_manager.hri.find_closest(labels, name)
+        return closest.results[0] if closest.results else ""
+
+    ## HRI, Manipulation
+    def pick_from_floor(self, command: PickFromFloor):
+        """Ask a person to hand over an object from the floor: the arm cannot reach there yet."""
+        self._moving_chair = False
+        self.subtask_manager.manipulation.move_to_position("receive_object")
+        self.subtask_manager.manipulation.open_gripper()
+        self.subtask_manager.hri.say(f"The {command.object_to_pick} is on the floor.")
+        return self.deus_pick(command)
+
+    ## Manipulation
+    def place_in_trash(self, command: PlaceInTrash):
+        """Drop the held object in the trash bin in front of the robot, as in Pick and Place."""
+        self.subtask_manager.hri.say("I will put the object in the trash bin.", wait=False)
+        status = self.subtask_manager.manipulation.place(is_trash=True)
+        if status == Status.EXECUTION_SUCCESS:
+            return status, "placed in the trash bin"
+        return self.deus_place()
+
+    ## Manipulation, Nav, Vision
+    def pour_into(self, command: PourInto):
+        """Pour the held object into a container of the table in front of the robot."""
+        name, container = command.object_to_pour, command.container
+        self.subtask_manager.hri.publish_display_topic(DETECTIONS_IMAGE_TOPIC)
+        self.subtask_manager.hri.say(f"I will pour the {name} into the {container}.", wait=False)
+        self.subtask_manager.nav.dock_table()
+        self.subtask_manager.manipulation.move_to_position("table_stare")
+        label = self._visible_label(container)
+        if not label:
+            self.subtask_manager.hri.say(f"I cannot see the {container}.")
+            return Status.TARGET_NOT_FOUND, f"{container} not found"
+        status = self.subtask_manager.manipulation.pour(name, label, object_already_grasped=True)
+        if status != Status.EXECUTION_SUCCESS:
+            self.subtask_manager.hri.say(f"I could not pour the {name}.")
+            return status, f"could not pour the {name}"
+        return status, f"poured the {name} into the {container}"
+
+    ## HRI, Vision
+    def _operate_with_help(self, target: str, operation: str):
+        """Ask a person to open or close ``target`` and check the result.
+
+        The arm has no skill for it yet. The rulebook accepts help if the robot says what it
+        needs, supervises it and verifies the outcome.
+        """
+        state, opposite = ("open", "closed") if operation == "open" else ("closed", "open")
+        hri = self.subtask_manager.hri
+        hri.publish_display_topic(IMAGE_ORIENTED_TOPIC)
+        self.subtask_manager.manipulation.move_to_position("front_stare")
+        hri.say(f"I cannot {operation} the {target} on my own, so I need your help.")
+        _, answer = hri.confirm(
+            f"Please {operation} the {target}. Is it {state} now?", retries=ASSIST_RETRIES
+        )
+        if answer == "yes" and self._looks(target, opposite, state):
+            _, answer = hri.confirm(
+                f"The {target} still looks {opposite} to me. Is it {state}?",
+                retries=ASSIST_RETRIES,
+            )
+        if answer != "yes":
+            hri.say(f"The {target} is not {state}. I will go on.", wait=False)
+            return Status.EXECUTION_ERROR, f"{target} not {state}"
+        hri.say(f"Thank you. The {target} is {state}.")
+        return Status.EXECUTION_SUCCESS, f"{target} {state} with the help of a person"
+
+    def _looks(self, target: str, state: str, other: str) -> bool:
+        """Whether the camera clearly shows ``target`` in ``state`` and not in ``other``."""
+        outcome = self.subtask_manager.vision.moondream_query(
+            f"Is the {target} open or closed? Answer with one word."
+        )
+        # A bare status when the service is down
+        answer = outcome[1].lower() if isinstance(outcome, tuple) else ""
+        return state in answer and other not in answer
+
+    def operate_door(self, command: OperateDoor):
+        """Open or close an entrance, exit or interior door, with help."""
+        return self._operate_with_help(command.door, command.operation)
+
+    def operate_furniture(self, command: OperateFurniture):
+        """Open or close a movable part of a furniture or appliance, with help."""
+        return self._operate_with_help(command.furniture, command.operation)
+
+    ## HRI
+    def grab_chair(self, command: GrabChair):
+        """Ask a person to take the chair and follow the robot to its destination."""
+        hri = self.subtask_manager.hri
+        hri.say(f"I cannot move the {command.chair} on my own, so I need your help.")
+        _, answer = hri.confirm(
+            f"Please take the {command.chair} and follow me. Do you have it?",
+            retries=ASSIST_RETRIES,
+        )
+        if answer != "yes":
+            return Status.EXECUTION_ERROR, f"nobody took the {command.chair}"
+        self._moving_chair = True
+        return Status.EXECUTION_SUCCESS, f"a person is carrying the {command.chair}"
+
+    def release_chair(self, command: ReleaseChair | None = None):
+        """Ask the person who carries the chair to leave it here, and check that it is done."""
+        hri = self.subtask_manager.hri
+        _, answer = hri.confirm(
+            "Please leave the chair here. Is it in its place?", retries=ASSIST_RETRIES
+        )
+        if answer != "yes":
+            return Status.EXECUTION_ERROR, "the chair was not left in its place"
+        self._moving_chair = False
+        hri.say("Thank you for your help.", wait=False)
+        return Status.EXECUTION_SUCCESS, "chair moved with the help of a person"
 
     ## HRI
     def say_with_context(self, command: SayWithContext):

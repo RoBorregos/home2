@@ -17,6 +17,7 @@ from typing import Any
 from task_manager.gpsr.merger import (
     _GRIPPER_ACQUIRES,
     _GRIPPER_RELEASES,
+    _GRIPPER_USES,
     InterleavedPlan,
     Locator,
     PlanAction,
@@ -162,7 +163,7 @@ def replan(
             steps = [i for i in pending if not _is_go_to(actions, i)]
             if not pending:
                 continue
-            grips = {_kind(actions[i]) for i in steps} & (_GRIPPER_ACQUIRES | _GRIPPER_RELEASES)
+            grips = {_kind(actions[i]) for i in steps} & _GRIPPER_USES
             if here[c] in seg and steps and (holder in (None, c) or not grips):
                 # The robot is already there, maybe in front of a person: finish this first
                 head = [_to_plan_action(actions[i], c, i) for i in steps]

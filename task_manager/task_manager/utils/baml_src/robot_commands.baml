@@ -109,7 +109,54 @@ class SayWithContext {
   answer_question since here it just the robot talking without a conversation"#)
 }
 
-type AvailableCommands = GoTo | PickObject | FindPersonByName | FindPerson | Count | GetPersonInfo | GetVisualInfo | AnswerQuestion | FollowPersonUntil | GuidePersonTo | GiveObject | PlaceObject | SayWithContext
+class PickFromFloor {
+  action "pick_from_floor"
+  object_to_pick string @description("Name of the object to pick")
+  @@description(#"Use this command to pick an object that is on the floor"#)
+}
+
+class PlaceInTrash {
+  action "place_in_trash"
+  @@description(#"Use this command to drop the currently held object in the trash
+  bin of the current location. It follows a 'go_to' the trash bin"#)
+}
+
+class PourInto {
+  action "pour_into"
+  object_to_pour string @description("Name of the held drink or food")
+  container string @description("Tableware to pour it into (cup, bowl, etc.)")
+  @@description(#"Use this command to pour the currently held object into a
+  container of the current location. It follows a 'pick_object' and 'go_to' command"#)
+}
+
+class OperateDoor {
+  action "operate_door"
+  door string @description("Which door (entrance door, bedroom door, etc.)")
+  operation "open" | "close"
+  @@description(#"Use this command to open or close an entrance, exit or interior door"#)
+}
+
+class OperateFurniture {
+  action "operate_furniture"
+  furniture string @description(#"Movable part of a furniture or appliance
+  (washing machine door, drawer, etc.)"#)
+  operation "open" | "close"
+  @@description(#"Use this command to open or close a part of a furniture or appliance"#)
+}
+
+class GrabChair {
+  action "grab_chair"
+  chair string @description("Which chair (dining table chair, etc.)")
+  @@description(#"Use this command to take a chair and move it. It is followed by a
+  'go_to' the destination and 'release_chair'"#)
+}
+
+class ReleaseChair {
+  action "release_chair"
+  @@description(#"Use this command to leave the chair in the current location"#)
+}
+
+type AvailableCommands = GoTo | PickObject | FindPersonByName | FindPerson | Count | GetPersonInfo | GetVisualInfo | AnswerQuestion | FollowPersonUntil | GuidePersonTo | GiveObject | PlaceObject | SayWithContext | PickFromFloor | PlaceInTrash | PourInto | OperateDoor | OperateFurniture | GrabChair | ReleaseChair
 
 /// Robot command list model
 class CommandListLLM {
