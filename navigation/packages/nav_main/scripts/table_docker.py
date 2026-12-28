@@ -75,6 +75,9 @@ from frida_constants.navigation_constants import (
     TIMEOUT_NAV2_LIFECYCLE,
 )
 
+# Range (m) of the points used to look for a surface from another pose.
+WIDE_RANGE = 3.0
+
 # Old DockTable `offset` callers: the base used to stop `offset + 0.19` m (the old
 # docker's min_safe) from the face; converted to the robot-front gap they produced.
 LEGACY_DOCK_MIN_SAFE = 0.19
@@ -771,8 +774,13 @@ class TableDocker(Node):
         return (R @ np.array([v[0], v[1], 0.0]))[:2]
 
     # -------------------------------------------------------------- point sets
-    def _scan_points(self, scan):
-        """Frontal scan points (base_link) within FOV + range as Nx2 array."""
+    def _in_view(self, pts):
+        """Points ahead of the origin, within FOV + range."""
+        return pts[(pts[:, 0] > 0.0) & (np.hypot(pts[:, 0], pts[:, 1]) < self.max_detect_range)
+                   & (np.abs(np.arctan2(pts[:, 1], pts[:, 0])) < self.frontal_fov / 2.0)]
+
+    def _scan_points(self, scan, wide=False):
+        """Scan points (base_link) as Nx2 array: within FOV + range, or all around if wide."""
         if scan is None:
             return np.empty((0, 2))
         ranges = np.asarray(scan.ranges, dtype=float)
@@ -780,14 +788,13 @@ class TableDocker(Node):
         if n == 0:
             return np.empty((0, 2))
         angles = scan.angle_min + np.arange(n) * scan.angle_increment
-        valid = np.isfinite(ranges) & (ranges > max(scan.range_min, 1e-3)) & (ranges < self.max_detect_range)
-        valid &= np.abs(np.arctan2(np.sin(angles), np.cos(angles))) < (self.frontal_fov / 2.0)
+        valid = np.isfinite(ranges) & (ranges > max(scan.range_min, 1e-3)) & (ranges < WIDE_RANGE)
         r, a = ranges[valid], angles[valid]
         pts = np.stack([r * np.cos(a), r * np.sin(a)], axis=1)
-        return pts[pts[:, 0] > 0.0]
+        return pts if wide else self._in_view(pts)
 
-    def _cloud_points(self, cloud):
-        """Frontal cloud points transformed to base_link, filtered by height band."""
+    def _cloud_points(self, cloud, wide=False):
+        """Cloud points in base_link, filtered by height band; `wide` as in _scan_points."""
         if cloud is None or not _HAVE_PC2:
             return np.empty((0, 2))
         try:
@@ -805,42 +812,44 @@ class TableDocker(Node):
             m = (
                 (arr[:, 2] > self.det_min_height)
                 & (arr[:, 2] < self.det_max_height)
-                & (arr[:, 0] > 0.0)
-                & (np.hypot(arr[:, 0], arr[:, 1]) < self.max_detect_range)
-                & (np.abs(np.arctan2(arr[:, 1], arr[:, 0])) < self.frontal_fov / 2.0)
+                & (np.hypot(arr[:, 0], arr[:, 1]) < WIDE_RANGE)
             )
-            return arr[m][:, :2]
+            pts = arr[m][:, :2]
+            return pts if wide else self._in_view(pts)
         except Exception as e:
             self.log("warn", f"cloud read/transform failed ({e})")
             return np.empty((0, 2))
 
-    def _to_base(self, pts, stamp, now):
-        """Points of a frame taken at `stamp` while moving, in the base_link at `now` (odom R, t)."""
+    def _seen_from(self, pts, stamp, view):
+        """base_link points taken at `stamp`, as seen from the pose `view` (odom R, t)."""
         then = self._base_in_odom_at(stamp)
         if then is None or len(pts) == 0:
             return np.empty((0, 2))
+        pts = pts[ap.footprint_clearance(pts, self.footprint) > 0.02]
         odom = np.column_stack([pts, np.zeros(len(pts))]) @ then[0].T + then[1]
-        return ((odom - now[1]) @ now[0])[:, :2]
+        return self._in_view(((odom - view[1]) @ view[0])[:, :2])
 
-    def _accumulate_points(self, now=None):
-        """Combine points from the last num_samples cloud/scan frames (base_link).
-        While moving, `now` is the base in odom that they are brought to."""
+    def _accumulate_points(self, view=None):
+        """Combine points from the last num_samples cloud/scan frames (base_link), or as
+        seen from the pose `view` (odom R, t), which also works while moving."""
         with self._lock:
             clouds = list(self._cloud_buf)
             scans = list(self._scan_buf)
         parts = []
         if self.detect_source in ("scan", "both"):
             for s in scans:
-                p = self._scan_points(s)
-                parts.append(self._to_base(p, s.header.stamp, now) if now else p)
+                parts.append(self._seen_from(self._scan_points(s, True), s.header.stamp, view)
+                             if view else self._scan_points(s))
         if self.detect_source in ("cloud", "both"):
             for c in clouds:
-                p = self._cloud_points(c)
-                parts.append(self._to_base(p, c.header.stamp, now) if now else p)
+                parts.append(self._seen_from(self._cloud_points(c, True), c.header.stamp, view)
+                             if view else self._cloud_points(c))
         parts = [p for p in parts if len(p)]
         if not parts:
             return np.empty((0, 2))
         pts = np.vstack(parts)
+        if view:
+            return pts
         # Points touching the footprint are the robot itself (arm, lidar mounts).
         return pts[ap.footprint_clearance(pts, self.footprint) > 0.02]
 
@@ -876,11 +885,11 @@ class TableDocker(Node):
                 keep.append(i)
         return pts[np.array(keep, dtype=int)]
 
-    def _fit_face(self, shape, now=None):
+    def _fit_face(self, shape, view=None):
         """One stable fit from the accumulated samples. Returns base_link geometry
         dict {normal, centroid, direction, p1, p2, pts, contour, nearest, count}
         (a flat 'face' usable by the approach loop regardless of shape) or None."""
-        pts = self._accumulate_points(now)
+        pts = self._accumulate_points(view)
         if len(pts) < self.ransac_min_inliers:
             return None
         # Fit the front edge (contour), not the filled surface.
@@ -965,10 +974,10 @@ class TableDocker(Node):
                 "p1": p1, "p2": p2, "pts": pts, "contour": fit_pts, "nearest": nearest,
                 "count": fit["count"], "center": center, "radius": radius}
 
-    def _lock_face(self, fit, base=None):
+    def _lock_face(self, fit, view=None):
         """Store the fitted face in the odom frame so it stays world-fixed while
         the robot drives (no per-cycle re-fit -> no orientation jitter)."""
-        Rt = base or self._lookup_Rt(self.odom_frame, self.base_frame)
+        Rt = view or self._lookup_Rt(self.odom_frame, self.base_frame)
         if Rt is None:
             return False
         R, t = Rt
@@ -2143,15 +2152,13 @@ class TableDocker(Node):
         return response
 
     def _goal_in_odom(self, goal):
-        """(x, y, yaw) in odom of a PoseStamped, or None."""
+        """(R, t) in odom of a map-frame PoseStamped, or None."""
         Rt = self._lookup_Rt(self.odom_frame, goal.header.frame_id)
         if Rt is None:
             return None
         R, t = Rt
         p, q = goal.pose.position, goal.pose.orientation
-        x, y = self._xform_pt(R, t, (p.x, p.y))
-        ahead = self._xform_vec(R, quat_to_rot(q.x, q.y, q.z, q.w)[:2, 0])
-        return float(x), float(y), math.atan2(ahead[1], ahead[0])
+        return R @ quat_to_rot(q.x, q.y, q.z, q.w), R @ np.array([p.x, p.y, 0.0]) + t
 
     def _watch_approach(self, goal, profile):
         """Look for the surface while Nav2 drives to `goal`. Returns the plan once
@@ -2159,26 +2166,29 @@ class TableDocker(Node):
         last = None
         while rclpy.ok() and not self._watch_stop:
             self.clock.sleep(0.1)
-            goal_odom, robot = self._goal_in_odom(goal), self._robot_pose(self.odom_frame)
-            if goal_odom is None or robot is None \
-                    or math.dist(goal_odom[:2], robot[:2]) > self.handover_range:
+            view, robot = self._goal_in_odom(goal), self._robot_pose(self.odom_frame)
+            if view is None or robot is None \
+                    or math.dist(view[1][:2], robot[:2]) > self.handover_range:
                 last = None
                 continue
             with self._lock:
                 self._remember = True
                 self._memory_since = self._now() - 2.0
             shape = self.table_shape if profile.shape == "auto" else profile.shape
-            base = self._lookup_Rt(self.odom_frame, self.base_frame)
-            fit = self._fit_face(shape, base) if base and self._data_fresh() else None
-            if fit is None or not self._lock_face(fit, base):
+            # Fit what is ahead of the goal, not of the robot, which may still see other furniture.
+            fit = self._fit_face(shape, view) if self._data_fresh() else None
+            if fit is None or not self._lock_face(fit, view):
                 last = None
+                self._not_yet("no surface seen ahead of the goal")
                 continue
             with self._lock:
                 face = self._face
             steady = last is not None and same_face(last, face)
             last = face
+            goal_odom = (*view[1][:2], math.atan2(view[0][1, 0], view[0][0, 0]))
             if not steady or not faces_goal(face, goal_odom):
-                self._not_yet("no steady surface ahead of the goal")
+                self._not_yet("the surface is not steady yet" if not steady
+                              else "the surface does not face the goal")
                 continue
             self._aim_odom = goal_odom[:2]
             self._fix_target()
@@ -2186,8 +2196,8 @@ class TableDocker(Node):
             if plan is None:
                 self._not_yet("the way in is not free")
                 continue
-            if not self._fast_path_ok(plan):
-                self._not_yet("dock pose too far or too turned")
+            if not self._fast_path_ok(plan) and not self._turning_path_free(plan):
+                self._not_yet("no room to turn on the way in")
                 continue
             if not self._can_stop_before(plan):
                 self._not_yet("too fast to brake before the surface")
@@ -2199,9 +2209,15 @@ class TableDocker(Node):
             self._handed_over = True
             self.log("info", f"Took over from Nav2 {math.dist(plan['pose'][:2], robot[:2]):.2f}m "
                              "before the dock pose")
-            self._publish_markers(self._face_in_base(), None, contour=fit["contour"])
+            self._publish_markers(self._face_in_base(), None)
             return plan
         return None
+
+    def _turning_path_free(self, plan):
+        """Whether _drive_to_predock can go straight there, turning on the way."""
+        start = self._robot_pose(self.odom_frame)
+        return start is not None and self._straight_path_free(
+            start, plan["pre"], self._fresh_grid(), self._face_ignore(), self._fp_samples_path)
 
     def _not_yet(self, why):
         self.get_logger().info(f"TableDocker: Still on Nav2: {why}", throttle_duration_sec=0.5)
