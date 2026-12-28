@@ -137,8 +137,7 @@ def launch_setup(context, *args, **kwargs):
         executable="social_costmap.py",
         name="social_costmap",
         output="screen",
-        # The simulated camera follows the base, so it sees what is in front of it
-        parameters=[{"camera_frame": "base_link", "half_fov_deg": 45.0}],
+        parameters=[{"camera_frame": LaunchConfiguration("people_camera")}],
     )
 
     # Semantic navigation: patrol routes over the tagged furniture poses of the
@@ -235,6 +234,8 @@ def generate_launch_description():
             # Keep away from people (tested by sim_social_test.py); social_local also tells MPPI
             DeclareLaunchArgument("use_social", default_value="false"),
             DeclareLaunchArgument("social_local", default_value="false"),
+            # Frame that sees the people; the arm is still in most nav tests, so the base does
+            DeclareLaunchArgument("people_camera", default_value="base_link"),
             # Seconds without goals before Nav2 pauses; 0 pauses after every goal
             DeclareLaunchArgument(
                 "nav2_idle_pause", default_value=str(NAV2_IDLE_PAUSE)

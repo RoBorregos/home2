@@ -289,6 +289,22 @@ at 10 Hz). `-p scenarios:=corner_turn,fast_walk` selects scenarios,
 Watch it on `/sim/overview_camera/image` or RViz (`--rviz`, the person shows up in
 the laser scan).
 
+### Approaching people
+
+`sim_social_test.py` puts people in the arena, publishes the ones in view on `/vision/people` as vision will do,
+and runs the real `approach_person` with speech and arm mocked. It needs a `--nav` sim started with
+`use_social:=true`:
+
+```bash
+ros2 launch frida_gz_sim sim_nav.launch.py use_social:=true
+ros2 run frida_gz_sim sim_social_test.py --ros-args -p use_sim_time:=true -p repeat:=10 -p tag:=layer
+```
+
+Scenarios: `bystander`, `group` (two people talking across the way), `seated`, `blocked` (a group in the only
+short way that stays) and `blocked_leave` (one that makes way). People move ±12 cm between runs. A run passes if
+the robot arrives, stays at least 0.5 m from the others, does not cross the group unless it is `blocked`, stops
+within 60° of the person's front and looks at them. Results: `logs/social_test_<tag>.json`.
+
 ## Debugging headless
 
 - `/sim/overview_camera/image` is a fixed camera watching the robot and tables.
