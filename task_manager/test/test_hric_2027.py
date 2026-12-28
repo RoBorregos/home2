@@ -79,12 +79,16 @@ class World:
         self.sm.hri.answer_with_context.side_effect = self.answer
         node = MagicMock()
         node.get_clock().now = lambda: SimpleNamespace(nanoseconds=self.now * 1e9)
+        sys.modules["rclpy"].spin_once.side_effect = self.spin
         self.sm.composite = tm.CompositeTasks(
             node, self.sm.vision, self.sm.nav, self.sm.manipulation, self.sm.hri
         )
         rules = json.loads((ROOT / "config/tasks/hric_2027.json").read_text())
         rules.update(rooms=list(rooms), **spec)
         self.hric = tm.HRIC(self.sm, rules, tm.HRICState(), None, clock=lambda: self.now)
+
+    def spin(self, _node, timeout_sec):
+        self.now += timeout_sec
 
     def gesture(self, _gesture):
         self.now += 2
