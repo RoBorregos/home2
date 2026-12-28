@@ -132,8 +132,8 @@ Public Member Functions</h2></td></tr>
 <tr class="separator:a130bb4d8f1a0fbc53a0a0d55e57b1381"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:af9b0c0c2a9d30ddaafcf436a99eb8945"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classtask__manager_1_1utils_1_1status_1_1Status.html">Status</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classtask__manager_1_1subtask__managers_1_1composite__tasks_1_1CompositeTasks.html#af9b0c0c2a9d30ddaafcf436a99eb8945">place_on_shelf_near_similar</a> (self, str name, int attempts=2)</td></tr>
 <tr class="separator:af9b0c0c2a9d30ddaafcf436a99eb8945"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:ab99030ce4921454156850c2d7d82590e"><td class="memItemLeft" align="right" valign="top">tuple&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classtask__manager_1_1subtask__managers_1_1composite__tasks_1_1CompositeTasks.html#ab99030ce4921454156850c2d7d82590e">find_person_by_gesture</a> (self, gestures, float timeout, pans=(0,), str wake_keyword=&quot;&quot;)</td></tr>
-<tr class="separator:ab99030ce4921454156850c2d7d82590e"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:aa594342c6f1f63e913851ffc6ccb46a1"><td class="memItemLeft" align="right" valign="top">tuple&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classtask__manager_1_1subtask__managers_1_1composite__tasks_1_1CompositeTasks.html#aa594342c6f1f63e913851ffc6ccb46a1">find_person_by_gesture</a> (self, gestures, float timeout, pans=(0,), str wake_keyword=&quot;&quot;, str room=&quot;&quot;)</td></tr>
+<tr class="separator:aa594342c6f1f63e913851ffc6ccb46a1"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a106466bba3a9fe18c22ee86db4f8576f"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classtask__manager_1_1utils_1_1status_1_1Status.html">Status</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classtask__manager_1_1subtask__managers_1_1composite__tasks_1_1CompositeTasks.html#a106466bba3a9fe18c22ee86db4f8576f">approach_person</a> (self, point, float standoff=1.0, int attempts=2)</td></tr>
 <tr class="separator:a106466bba3a9fe18c22ee86db4f8576f"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:afb7786759c89e7c77313db6a047540e5"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classtask__manager_1_1utils_1_1status_1_1Status.html">Status</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classtask__manager_1_1subtask__managers_1_1composite__tasks_1_1CompositeTasks.html#afb7786759c89e7c77313db6a047540e5">start_conversation</a> (self, str name, str greeting)</td></tr>
@@ -168,8 +168,10 @@ Protected Member Functions</h2></td></tr>
 <tr class="separator:ad1490f7613574180069d86630be21463"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ac7e79e795dcdd9f0b0844e2d0a9e2e08"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classtask__manager_1_1subtask__managers_1_1composite__tasks_1_1CompositeTasks.html#ac7e79e795dcdd9f0b0844e2d0a9e2e08">_grasp_holds</a> (self, bool use_grasp_detector)</td></tr>
 <tr class="separator:ac7e79e795dcdd9f0b0844e2d0a9e2e08"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:a8711fc8ea0868b11abe261a379f08cbb"><td class="memItemLeft" align="right" valign="top">def&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classtask__manager_1_1subtask__managers_1_1composite__tasks_1_1CompositeTasks.html#a8711fc8ea0868b11abe261a379f08cbb">_nearest_map_point</a> (self, points)</td></tr>
-<tr class="separator:a8711fc8ea0868b11abe261a379f08cbb"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a1680ad6b37d492ec9d303882976d5527"><td class="memItemLeft" align="right" valign="top">def&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classtask__manager_1_1subtask__managers_1_1composite__tasks_1_1CompositeTasks.html#a1680ad6b37d492ec9d303882976d5527">_nearest_map_point</a> (self, points, str room=&quot;&quot;)</td></tr>
+<tr class="separator:a1680ad6b37d492ec9d303882976d5527"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:abbe4aca73137a503c0676493d1aff235"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classtask__manager_1_1subtask__managers_1_1composite__tasks_1_1CompositeTasks.html#abbe4aca73137a503c0676493d1aff235">_in_another_room</a> (self, point, str room)</td></tr>
+<tr class="separator:abbe4aca73137a503c0676493d1aff235"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="pro-attribs" name="pro-attribs"></a>
 Protected Attributes</h2></td></tr>
@@ -311,8 +313,50 @@ Protected Attributes</h2></td></tr>
 
 </div>
 </div>
-<a id="a8711fc8ea0868b11abe261a379f08cbb" name="a8711fc8ea0868b11abe261a379f08cbb"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a8711fc8ea0868b11abe261a379f08cbb">&#9670;&#160;</a></span>_nearest_map_point()</h2>
+<a id="abbe4aca73137a503c0676493d1aff235" name="abbe4aca73137a503c0676493d1aff235"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#abbe4aca73137a503c0676493d1aff235">&#9670;&#160;</a></span>_in_another_room()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"> bool task_manager.subtask_managers.composite_tasks.CompositeTasks._in_another_room </td>
+          <td>(</td>
+          <td class="paramtype">&#160;</td>
+          <td class="paramname"><em>self</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">&#160;</td>
+          <td class="paramname"><em>point</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">str&#160;</td>
+          <td class="paramname"><em>room</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">protected</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<pre class="fragment">True only when navigation knows the point's room and it is not the given one.</pre> 
+</div>
+</div>
+<a id="a1680ad6b37d492ec9d303882976d5527" name="a1680ad6b37d492ec9d303882976d5527"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a1680ad6b37d492ec9d303882976d5527">&#9670;&#160;</a></span>_nearest_map_point()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -330,7 +374,13 @@ Protected Attributes</h2></td></tr>
           <td class="paramkey"></td>
           <td></td>
           <td class="paramtype">&#160;</td>
-          <td class="paramname"><em>points</em>&#160;</td>
+          <td class="paramname"><em>points</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">str &#160;</td>
+          <td class="paramname"><em>room</em> = <code>&quot;&quot;</code>&#160;</td>
         </tr>
         <tr>
           <td></td>
@@ -344,7 +394,10 @@ Protected Attributes</h2></td></tr>
   </tr>
 </table>
 </div><div class="memdoc">
-<pre class="fragment">Nearest point that converts to the map frame; call before the camera moves.</pre> 
+<pre class="fragment">Nearest point that converts to the map frame; call before the camera moves.
+
+With room, points that fall in another room are skipped.
+</pre> 
 </div>
 </div>
 <a id="a75f95525b8bea7fd83062aaecea954c7" name="a75f95525b8bea7fd83062aaecea954c7"></a>
@@ -557,8 +610,8 @@ Protected Attributes</h2></td></tr>
 <pre class="fragment">Place whatever is held at the current spot so a new pick never drops it.</pre> 
 </div>
 </div>
-<a id="ab99030ce4921454156850c2d7d82590e" name="ab99030ce4921454156850c2d7d82590e"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#ab99030ce4921454156850c2d7d82590e">&#9670;&#160;</a></span>find_person_by_gesture()</h2>
+<a id="aa594342c6f1f63e913851ffc6ccb46a1" name="aa594342c6f1f63e913851ffc6ccb46a1"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa594342c6f1f63e913851ffc6ccb46a1">&#9670;&#160;</a></span>find_person_by_gesture()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -591,7 +644,13 @@ Protected Attributes</h2></td></tr>
           <td class="paramkey"></td>
           <td></td>
           <td class="paramtype">str &#160;</td>
-          <td class="paramname"><em>wake_keyword</em> = <code>&quot;&quot;</code>&#160;</td>
+          <td class="paramname"><em>wake_keyword</em> = <code>&quot;&quot;</code>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">str &#160;</td>
+          <td class="paramname"><em>room</em> = <code>&quot;&quot;</code>&#160;</td>
         </tr>
         <tr>
           <td></td>
@@ -602,7 +661,8 @@ Protected Attributes</h2></td></tr>
 </div><div class="memdoc">
 <pre class="fragment">Sweep the camera until someone makes one of the gestures: (Status, map point).
 
-Asks once for a raised hand, sooner if wake_keyword is heard. The point is None if vision is mocked.
+Asks once for a raised hand, sooner if wake_keyword is heard. With room, people seen in
+another room are ignored. The point is None if vision is mocked.
 </pre> 
 </div>
 </div>

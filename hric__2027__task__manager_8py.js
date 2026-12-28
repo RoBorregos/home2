@@ -4,7 +4,7 @@ var hric__2027__task__manager_8py =
     [ "hric_2027_task_manager.HRICState", "classhric__2027__task__manager_1_1HRICState.html", "classhric__2027__task__manager_1_1HRICState" ],
     [ "hric_2027_task_manager.HRIC", "classhric__2027__task__manager_1_1HRIC.html", "classhric__2027__task__manager_1_1HRIC" ],
     [ "hric_2027_task_manager.HRIC2027TM", "classhric__2027__task__manager_1_1HRIC2027TM.html", "classhric__2027__task__manager_1_1HRIC2027TM" ],
-    [ "ambiguity_note", "hric__2027__task__manager_8py.html#aa02df4086818fc6d82795e1d5dbbfd5f", null ],
+    [ "ambiguity_note", "hric__2027__task__manager_8py.html#a142741b2a537f05245b0c18cc2dbf38e", null ],
     [ "arena_facts", "hric__2027__task__manager_8py.html#aa920976aa9f0ad5954b62c89bb61ba71", null ],
     [ "load_spec", "hric__2027__task__manager_8py.html#aa8ee2b6396deb5cbd8e242e0474e3e07", null ],
     [ "main", "hric__2027__task__manager_8py.html#ab7ae6f3550ac97d72c55c7a6a575cf71", null ],

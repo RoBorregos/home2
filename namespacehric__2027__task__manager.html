@@ -121,8 +121,8 @@ Functions</h2></td></tr>
 <tr class="separator:aa920976aa9f0ad5954b62c89bb61ba71"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a32e00b385ce3c0d7191efb4f5f5a63f1"><td class="memItemLeft" align="right" valign="top">dict[str, list[str]]&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacehric__2027__task__manager.html#a32e00b385ce3c0d7191efb4f5f5a63f1">shared_names</a> (dict areas)</td></tr>
 <tr class="separator:a32e00b385ce3c0d7191efb4f5f5a63f1"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:aa02df4086818fc6d82795e1d5dbbfd5f"><td class="memItemLeft" align="right" valign="top">str&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacehric__2027__task__manager.html#aa02df4086818fc6d82795e1d5dbbfd5f">ambiguity_note</a> (str text, dict areas)</td></tr>
-<tr class="separator:aa02df4086818fc6d82795e1d5dbbfd5f"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a142741b2a537f05245b0c18cc2dbf38e"><td class="memItemLeft" align="right" valign="top">str&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacehric__2027__task__manager.html#a142741b2a537f05245b0c18cc2dbf38e">ambiguity_note</a> (str text, dict areas, str earlier=&quot;&quot;)</td></tr>
+<tr class="separator:a142741b2a537f05245b0c18cc2dbf38e"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ab7ae6f3550ac97d72c55c7a6a575cf71"><td class="memItemLeft" align="right" valign="top">def&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacehric__2027__task__manager.html#ab7ae6f3550ac97d72c55c7a6a575cf71">main</a> (args=None)</td></tr>
 <tr class="separator:ab7ae6f3550ac97d72c55c7a6a575cf71"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table><table class="memberdecls">
@@ -143,8 +143,8 @@ task_manager/config/tasks/hric_2027.json. Vision must run with --gpsr (gesture s
 Debug: -p start_at:=rooms|retry -p state_file:=&lt;snapshot.json&gt;
 -p mock_areas:=navigation,vision -p step:=true -p spec_file:=&lt;hric_2027.json&gt;
 </pre> </div><h2 class="groupheader">Function Documentation</h2>
-<a id="aa02df4086818fc6d82795e1d5dbbfd5f" name="aa02df4086818fc6d82795e1d5dbbfd5f"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#aa02df4086818fc6d82795e1d5dbbfd5f">&#9670;&#160;</a></span>ambiguity_note()</h2>
+<a id="a142741b2a537f05245b0c18cc2dbf38e" name="a142741b2a537f05245b0c18cc2dbf38e"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a142741b2a537f05245b0c18cc2dbf38e">&#9670;&#160;</a></span>ambiguity_note()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -159,7 +159,13 @@ Debug: -p start_at:=rooms|retry -p state_file:=&lt;snapshot.json&gt;
           <td class="paramkey"></td>
           <td></td>
           <td class="paramtype">dict&#160;</td>
-          <td class="paramname"><em>areas</em>&#160;</td>
+          <td class="paramname"><em>areas</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">str &#160;</td>
+          <td class="paramname"><em>earlier</em> = <code>&quot;&quot;</code>&#160;</td>
         </tr>
         <tr>
           <td></td>
@@ -168,7 +174,8 @@ Debug: -p start_at:=rooms|retry -p state_file:=&lt;snapshot.json&gt;
         </tr>
       </table>
 </div><div class="memdoc">
-<pre class="fragment">Tells the LLM to clarify when text names a shared noun without saying which one.</pre> 
+<pre class="fragment">Tells the LLM to clarify when text names a shared noun without saying which one, or
+"that room" or "the room" when no room was named earlier in the guest's conversation.</pre> 
 </div>
 </div>
 <a id="aa920976aa9f0ad5954b62c89bb61ba71" name="aa920976aa9f0ad5954b62c89bb61ba71"></a>

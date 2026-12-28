@@ -34,7 +34,7 @@ var searchData=
   ['find_5fobject_31',['find_object',['../namespacepick__and__place_1_1pipelines_1_1shelf.html#a9ddd030a1980da68bb4d7401cf8ea8d6',1,'pick_and_place::pipelines::shelf']]],
   ['find_5fobject_5fpoints_32',['find_object_points',['../classmoondream__lib_1_1MoonDreamModel.html#a45cbb5afcf7da6e21819bdfbfd2df9c2',1,'moondream_lib::MoonDreamModel']]],
   ['find_5fperson_33',['find_person',['../classtask__manager_1_1subtask__managers_1_1gpsr__tasks_1_1GPSRTask.html#a33bbbac57b5e0cb64658eb766f0ef185',1,'task_manager::subtask_managers::gpsr_tasks::GPSRTask']]],
-  ['find_5fperson_5fby_5fgesture_34',['find_person_by_gesture',['../classtask__manager_1_1subtask__managers_1_1composite__tasks_1_1CompositeTasks.html#ab99030ce4921454156850c2d7d82590e',1,'task_manager::subtask_managers::composite_tasks::CompositeTasks']]],
+  ['find_5fperson_5fby_5fgesture_34',['find_person_by_gesture',['../classtask__manager_1_1subtask__managers_1_1composite__tasks_1_1CompositeTasks.html#aa594342c6f1f63e913851ffc6ccb46a1',1,'task_manager::subtask_managers::composite_tasks::CompositeTasks']]],
   ['find_5fperson_5fby_5fname_35',['find_person_by_name',['../classtask__manager_1_1subtask__managers_1_1gpsr__tasks_1_1GPSRTask.html#a46d9e2b6847437a6f2579dee53f71967',1,'task_manager::subtask_managers::gpsr_tasks::GPSRTask']]],
   ['find_5fperson_5finfo_36',['find_person_info',['../classtask__manager_1_1subtask__managers_1_1vision__tasks_1_1VisionTasks.html#ade303dfa8db6edd52d3c3a8d98a227c4',1,'task_manager::subtask_managers::vision_tasks::VisionTasks']]],
   ['find_5fphotos_37',['find_photos',['../namespaceembedding__gallery_1_1core_1_1gallery__build.html#a65446f34cd27414b2dd3660a80055c38',1,'embedding_gallery::core::gallery_build']]],

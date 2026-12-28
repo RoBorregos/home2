@@ -1,5 +1,7 @@
 var NAVTREEINDEX36 =
 {
+"face__recognition__node_8py.html#abe2d04ddc5e2378a7b776a096ca9c278":[44,0,7,1,1,1,1,1,6],
+"factory_8hh.html":[44,0,3,1,7,2,0,0,1,3],
 "factory_8hh.html#a772df934a0c6589a0611b4ab1d7f17ac":[44,0,3,1,7,2,0,0,1,3,0],
 "factory_8hh.html#aa00d3da74232f0c047b40f181d5f7fc9":[44,0,3,1,7,2,0,0,1,3,2],
 "factory_8hh.html#ae02f967af890732b1b0f3428a750ea2e":[44,0,3,1,7,2,0,0,1,3,1],
@@ -247,7 +249,5 @@ var NAVTREEINDEX36 =
 "functions_q.html":[43,3,0,17],
 "functions_r.html":[43,3,0,18],
 "functions_rela.html":[43,3,4],
-"functions_s.html":[43,3,0,19],
-"functions_t.html":[43,3,0,20],
-"functions_type.html":[43,3,3]
+"functions_s.html":[43,3,0,19]
 };

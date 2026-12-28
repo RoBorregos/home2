@@ -1,9 +1,11 @@
 var NAVTREEINDEX37 =
 {
+"functions_t.html":[43,3,0,20],
+"functions_type.html":[43,3,3],
 "functions_u.html":[43,3,0,21],
 "functions_v.html":[43,3,0,22],
-"functions_vars.html":[43,3,2,0],
 "functions_vars.html":[43,3,2],
+"functions_vars.html":[43,3,2,0],
 "functions_vars_a.html":[43,3,2,1],
 "functions_vars_b.html":[43,3,2,2],
 "functions_vars_c.html":[43,3,2,3],
@@ -247,7 +249,5 @@ var NAVTREEINDEX37 =
 "gpsr__test__commands_8py.html#afb2081d78235f69ee43ea83db2d954ab":[44,0,6,2,1,5,8],
 "grasp__confirmation_8py.html":[44,0,6,2,2,4],
 "grasp__confirmation_8py.html#a0b0ea83c89356b143d30bdd16c3f9cb0":[44,0,6,2,2,4,0],
-"grasp__confirmation_8py.html#a1724a5c718a48965095e5db46e11be09":[44,0,6,2,2,4,1],
-"grasp__confirmation_8py.html#a9c1f5a890db47e81cde48d2933c10c9e":[44,0,6,2,2,4,2],
-"grasp__detection__example_8py.html":[44,0,3,1,0,1,0]
+"grasp__confirmation_8py.html#a1724a5c718a48965095e5db46e11be09":[44,0,6,2,2,4,1]
 };

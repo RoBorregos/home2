@@ -1,5 +1,7 @@
 var NAVTREEINDEX39 =
 {
+"lidar__setup_8launch_8py.html#a9990279d91c4caa156096d8ed443c567":[44,0,4,0,2,0,0,0,1],
+"localization_8launch_8py.html":[44,0,4,0,2,0,0,1],
 "localization_8launch_8py.html#a03aa809ae87723efe694476a74017b40":[44,0,4,0,2,0,0,1,0],
 "localization_8launch_8py.html#a76ffb350c3296b7397ddf5effc87c862":[44,0,4,0,2,0,0,1,1],
 "logger_8py.html":[44,0,6,2,2,5],
@@ -247,7 +249,5 @@ var NAVTREEINDEX39 =
 "manipulation__tasks_8py.html#a801e74603aa06d40b4d6a5077a137ca9":[44,0,6,2,1,8,10],
 "manipulation__tasks_8py.html#abba582e852efb634001953a6f6e13989":[44,0,6,2,1,8,12],
 "manipulation__tasks_8py.html#ac0ffc9ca4f25c4f8fedebc41d53d04bd":[44,0,6,2,1,8,15],
-"manipulation__tasks_8py.html#ad2c48d09d4fd7a7a4470eab00d2a31fa":[44,0,6,2,1,8,5],
-"manipulation__tasks_8py.html#ae9f9f1155b1a57bf79b4cb623ff2f6e2":[44,0,6,2,1,8,9],
-"manipulation__tasks_8py.html#af100c45ca0837aa8dcea64c1673a8fb5":[44,0,6,2,1,8,14]
+"manipulation__tasks_8py.html#ad2c48d09d4fd7a7a4470eab00d2a31fa":[44,0,6,2,1,8,5]
 };

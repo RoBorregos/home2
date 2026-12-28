@@ -1,5 +1,7 @@
 var NAVTREEINDEX41 =
 {
+"md_manipulation_README.html#autotoc_md145":[9,9,2],
+"md_manipulation_README.html#autotoc_md146":[9,9,3],
 "md_manipulation_README.html#autotoc_md148":[9,10],
 "md_manipulation_benchmarks_2026_11_README.html":[1],
 "md_manipulation_benchmarks_2026_11_README.html#autotoc_md1":[1,0],
@@ -247,7 +249,5 @@ var NAVTREEINDEX41 =
 "motion__planning__server_8launch_8py.html#a00476858453e5e0a857af18e9d323e0b":[44,0,3,1,1,2,1,0],
 "motion__planning__server_8py.html":[44,0,3,1,1,1,3],
 "motion__planning__server_8py.html#af7e4f543cce624c9891b51d04ce1ee68":[44,0,3,1,1,1,3,1],
-"moveit_8launch_8py.html":[44,0,5,0,1,2],
-"moveit_8launch_8py.html#a552973b0d26e34efef83b8ed1ddd6b19":[44,0,5,0,1,2,0],
-"moveit_8launch_8py.html#acbf7baa79e0c3776c713bd6f15b25ab6":[44,0,5,0,1,2,1]
+"moveit_8launch_8py.html":[44,0,5,0,1,2]
 };

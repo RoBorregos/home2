@@ -1,5 +1,7 @@
 var NAVTREEINDEX38 =
 {
+"grasp__confirmation_8py.html#a9c1f5a890db47e81cde48d2933c10c9e":[44,0,6,2,2,4,2],
+"grasp__detection__example_8py.html":[44,0,3,1,0,1,0],
 "grasp__detection__example_8py.html#a40a8024a9f168af4327222571de3ea94":[44,0,3,1,0,1,0,1],
 "grasp__detector_8py.html":[44,0,3,1,10,1,1],
 "grasp__detector_8py.html#af45877455c780a848f907d89b783aefc":[44,0,3,1,10,1,1,1],
@@ -115,10 +117,10 @@ var NAVTREEINDEX38 =
 "hri__tasks_8py.html#ad3289042cb213f59aa6594b68d43bd1a":[44,0,6,2,1,7,7],
 "hri__tasks_8py.html#ae0b3b1c391b51f0bfa80905dcb3cdce5":[44,0,6,2,1,7,11],
 "hric__2027__task__manager_8py.html":[44,0,6,1,6],
+"hric__2027__task__manager_8py.html#a142741b2a537f05245b0c18cc2dbf38e":[44,0,6,1,6,4],
 "hric__2027__task__manager_8py.html#a32e00b385ce3c0d7191efb4f5f5a63f1":[44,0,6,1,6,9],
 "hric__2027__task__manager_8py.html#a5bac007805a5b22ee8fe0178cc4ea1f9":[44,0,6,1,6,13],
 "hric__2027__task__manager_8py.html#a98e598dc0e038adb709bd2666cba5a79":[44,0,6,1,6,11],
-"hric__2027__task__manager_8py.html#aa02df4086818fc6d82795e1d5dbbfd5f":[44,0,6,1,6,4],
 "hric__2027__task__manager_8py.html#aa8ee2b6396deb5cbd8e242e0474e3e07":[44,0,6,1,6,6],
 "hric__2027__task__manager_8py.html#aa920976aa9f0ad5954b62c89bb61ba71":[44,0,6,1,6,5],
 "hric__2027__task__manager_8py.html#aabd5dfe099b65843c6f7768329023d74":[44,0,6,1,6,14],
@@ -247,7 +249,5 @@ var NAVTREEINDEX38 =
 "lfm__server_8py.html#abe6f93b3a271aea11dfae28ea7860e47":[44,0,7,1,2,2,0,3],
 "lfm__server_8py.html#af7c0a7e69169717c2dd8d7912e78be5e":[44,0,7,1,2,2,0,4],
 "lidar__setup_8launch_8py.html":[44,0,4,0,2,0,0,0],
-"lidar__setup_8launch_8py.html#a270b8733299546018e10198255b2f9bf":[44,0,4,0,2,0,0,0,0],
-"lidar__setup_8launch_8py.html#a9990279d91c4caa156096d8ed443c567":[44,0,4,0,2,0,0,0,1],
-"localization_8launch_8py.html":[44,0,4,0,2,0,0,1]
+"lidar__setup_8launch_8py.html#a270b8733299546018e10198255b2f9bf":[44,0,4,0,2,0,0,0,0]
 };
