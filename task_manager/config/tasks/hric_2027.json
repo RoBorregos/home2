@@ -3,6 +3,7 @@
   "rooms": ["living_room", "kitchen", "bedroom", "laundry"],
   "min_room_s": 40,
   "close_margin_s": 20,
+  "min_talk_s": 50,
   "search_s": 25,
   "search_pans": [0, -45, 45],
   "gestures": ["raising_right_arm", "raising_left_arm", "waving"],

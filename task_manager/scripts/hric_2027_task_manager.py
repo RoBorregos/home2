@@ -139,11 +139,12 @@ def shared_names(areas: dict) -> dict[str, list[str]]:
 
 def ambiguity_note(text: str, areas: dict, earlier: str = "") -> str:
     """Tells the LLM to clarify when text names a shared noun without saying which one, or
-    "that room" when no room was named earlier in the guest's conversation."""
+    "that room" or "the room" when no room was named earlier in the guest's conversation."""
     said = " ".join(re.findall(r"\w+", text.lower()))
     rooms = [spoken(r) for r in areas]
-    if "that room" in said and not any(r in said + earlier.lower() for r in rooms):
-        return '"that room" is unknown, clarify. The guest did not say which room.'
+    vague = re.search(r"\b(that|the|the other) room\b", said)
+    if vague and not any(r in said + earlier.lower() for r in rooms):
+        return f'"{vague.group()}" is unknown, clarify. The guest did not say which room.'
     for noun, found in shared_names(areas).items():
         names = [f.removeprefix("the ").split(" in the ")[0] for f in found]
         specific = any(n in said for n in names if n != noun) or any(r in said for r in rooms)
@@ -233,7 +234,12 @@ class HRIC:
         )
 
     def greet(self) -> Status:
-        self.state.closed = False
+        s = self.state
+        s.closed = False
+        # A long drive must not cut the conversation short while there is time left
+        last_call = self.spec["time_limit_s"] - self.spec["close_margin_s"]
+        talk_until = min(self.elapsed() + self.spec["min_talk_s"], last_call)
+        s.room_deadline = max(s.room_deadline, talk_until)
         text = "Hi, I'm Frida."
         if self.spec["announce_stop"]:
             text += " Say stop if you want to interrupt me."
@@ -361,7 +367,9 @@ class HRIC:
         guest_turns = sum(not t["who"].startswith("Frida") for t in s.turns)
         if s.finished or guest_turns >= self.spec["max_turns"]:
             return None
-        return None if self.elapsed() > s.room_deadline else guest_turns + 1
+        # After asking if they need anything else, wait for the answer
+        late = self.elapsed() > s.room_deadline and s.silences != 1
+        return None if late else guest_turns + 1
 
     def turn(self, _number: int):
         return sequence(

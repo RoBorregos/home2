@@ -285,6 +285,34 @@ def test_talkative_guest_still_leaves_time_for_the_next_room(tm, tmp_path):
     assert w.said[-1].startswith("Happy to help")
 
 
+def test_a_long_drive_does_not_cut_the_conversation(tm, tmp_path):
+    w = World(
+        tm,
+        ["Where are the snacks?", "And the sofa?"],
+        [("answer", "At the side table."), ("answer", "In the living room.")],
+        rooms=("kitchen", "living_room"),
+    )
+
+    def drive(*_):
+        w.now += 200 if w.now < 100 else 0
+        return tm.OK, ""
+
+    w.sm.nav.move_to_location.side_effect = drive
+    w.run(tmp_path)
+    first = w.said[: w.said.index("Happy to help. Have a nice day, goodbye!")]
+    assert "In the living room." in first
+    assert "Is there anything else I can help you with?" in first
+
+
+def test_waits_for_the_answer_to_the_closing_check(tm):
+    w = World(tm, [], [])
+    state = w.hric.state
+    state.started_at, state.room_deadline, w.now = 0.0, 10.0, 20.0
+    assert w.hric.next_turn() is None
+    state.silences = 1
+    assert w.hric.next_turn() is not None
+
+
 @pytest.mark.parametrize(
     "text, ambiguous",
     [
@@ -299,9 +327,11 @@ def test_ambiguity_note(tm, text, ambiguous):
     assert bool(tm.ambiguity_note(text, AREAS)) == ambiguous
 
 
-def test_that_room_is_ambiguous_until_a_room_is_named(tm):
-    question = "What furniture is in that room?"
-    assert "that room" in tm.ambiguity_note(question, AREAS)
+@pytest.mark.parametrize("room", ["that room", "the room", "the other room"])
+def test_that_room_is_ambiguous_until_a_room_is_named(tm, room):
+    question = f"What furniture is in {room}?"
+    assert room in tm.ambiguity_note(question, AREAS)
+    assert not tm.ambiguity_note("What is in the living room?", AREAS)
     assert not tm.ambiguity_note(question, AREAS, "The snacks are in the living room.")
 
 
