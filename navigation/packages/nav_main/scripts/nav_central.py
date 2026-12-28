@@ -1294,12 +1294,15 @@ class Nav_Central(Node):
                 f"{goal.pose.position.y:.2f}) for target ({tx:.2f}, {ty:.2f}), "
                 f"{len(goals) - 1} fallback(s)")
             groups = social.find_groups(people)
+            self.nav_logger("info", f"Approach_Point -> {len(people)} people, {len(groups)} group(s)")
             if groups and not request.allow_crossing:
                 goals, wait_at = self._avoid_groups(goals, groups)
                 goal = goals[0]
                 if wait_at is not None:
                     self.nav_logger("warn", "Approach_Point -> a group of people blocks the way")
-                    self._navigate(wait_at, "Approach_Point")
+                    p = wait_at.pose.position
+                    if math.hypot(p.x - rx, p.y - ry) > 0.4:
+                        self._navigate(wait_at, "Approach_Point")
                     response.success = False
                     response.error = "a group of people blocks the way"
                     response.blocked_by = BLOCKED_BY_PEOPLE
