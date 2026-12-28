@@ -44,7 +44,7 @@ Tasks:
   --task <name>    Run a real task manager on a seeded rulebook scenario and score it
                    (ppc, hric; flags: --seed N, --gui). Report in docker/simulation/logs/runs/
                    hric also takes --only s1,s2,s3,s4, --llm real|scripted and
-                   --interruption stop|natural
+                   --interruption natural|stop
   --scenario <f>   Replay a saved scenario.json
   --suite          Run several seeds and summarize (flags: --tasks ppc,hric --seeds 1,2,3)
   --test           Run the harness unit tests

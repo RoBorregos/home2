@@ -130,15 +130,19 @@ def ppc_counts(scenario: dict, events: list, final: dict) -> dict:
 def hric_counts(scenario: dict, events: list, final: dict) -> dict:
     """Row id -> details for the HRI Challenge scoresheet, once per room."""
     counts, seen = {}, set()
+    limit = scenario["time_limit_s"]
     for e in events:
         if e["type"] != "judge" or not e["row"] or (e["row"], e["room"]) in seen:
+            continue
+        # Nothing counts once the time is up
+        if e["t"] > limit:
             continue
         if e["good"] or e["row"] in HRIC_PENALTIES:
             seen.add((e["row"], e["room"]))
             counts.setdefault(e["row"], []).append(f"{e['room']}: {e['detail']}")
     if any(e["type"] == "finish" for e in events):
         for room in conversations(events):
-            if room["ended"] is None:
+            if room["ended"] is None and room["started"] <= limit:
                 counts.setdefault("abandoned", []).append(f"{room['room']}: no goodbye")
     return counts
 
@@ -186,7 +190,7 @@ def score(scenario: dict, events: list, final: dict) -> dict:
     return {
         "task": scenario["task"],
         "seed": scenario["seed"],
-        "total": total,
+        "total": max(0, total),
         "max_in_sim": max_sim,
         "max_rulebook": max_sheet,
         "rows": rows,

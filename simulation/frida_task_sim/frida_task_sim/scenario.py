@@ -215,6 +215,7 @@ def hric(seed: int, venue_name: str = "robocup2026_1") -> dict:
                 }
             )
         steps = questions.BUILDERS[kind](rng, arena, room, guests)
+        steps = questions.reword(random.Random(f"{seed}-{room}"), steps)
         rooms.append({"room": room, "scenario": kind, "steps": steps})
     return {
         "task": "hric",

@@ -43,7 +43,7 @@ def generate_launch_description():
             DeclareLaunchArgument("run_dir"),
             DeclareLaunchArgument("task", default_value="ppc"),
             DeclareLaunchArgument("llm", default_value="real"),
-            DeclareLaunchArgument("interruption", default_value="stop"),
+            DeclareLaunchArgument("interruption", default_value="natural"),
             SetParameter(name="use_sim_time", value=True),
             OpaqueFunction(function=launch_setup),
         ]

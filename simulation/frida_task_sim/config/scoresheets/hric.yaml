@@ -30,7 +30,7 @@ rows:
 
 # The rulebook gives no numbers for these: they are the harness's own limits.
 limits:
-  # Closest the robot may pass to people it is not going to talk to (m)
+  # Closest the robot may pass to anyone in the room (m)
   personal_space: 0.5
   # Distance to the guest when greeting [min, max] (m) and how far the base may face away (deg)
   position_distance: [0.6, 1.5]

@@ -47,10 +47,11 @@ class GuestSpeech:
     guest_speaks(who, text) and limits.
     """
 
-    def __init__(self, node, run_dir: str, llm: str, interruption: str):
+    def __init__(self, node, run_dir: str, llm: str):
         self.node = node
         self.llm = llm
-        self.interruption = interruption
+        # What a guest said over the robot, still to be heard by the STT
+        self.over = ""
         self.transcript = os.path.join(run_dir, "transcript.jsonl") if run_dir else ""
         self.llm_log = os.path.join(run_dir, "llm.jsonl") if run_dir else ""
         self.speaking = False
@@ -121,16 +122,18 @@ class GuestSpeech:
             now = self.now()
             if onset is not None and now >= onset and not interrupting:
                 interrupting = True
-                words = "Stop." if self.interruption == "stop" else talk.change()
+                self.over = words = talk.interruption()
                 self.node.guest_speaks(talk.step["who"], words)
                 self.log(talk.step["who"], words)
-                if self.interruption == "stop":
+                if not talk.natural:
                     detected = now + KEYWORD_DELAY
             if detected is not None and now >= detected:
                 detected = None
                 self.keyword("stop")
             self.node.get_clock().sleep_for(Duration(seconds=0.05))
         self.speaking = False
+        if not self.cut:
+            self.over = ""
         stopped = None
         if onset is not None:
             limit = self.node.limits["stop_time"]
@@ -158,7 +161,9 @@ class GuestSpeech:
             who, text = line
             self._wait(goal_handle, REACTION)
             self.node.guest_speaks(who, text)
-            self.log(who, text)
+            if text != self.over:
+                self.log(who, text)
+            self.over = ""
             self.sleep(len(text) * SECONDS_PER_CHAR + goal.silence_time)
             goal_handle.publish_feedback(
                 SpeechStream.Feedback(current_transcription=text)

@@ -403,9 +403,9 @@ def main():
     )
     parser.add_argument(
         "--interruption",
-        default="stop",
-        choices=("stop", "natural"),
-        help='how an HRIC guest interrupts: saying "stop" or just talking',
+        default="natural",
+        choices=("natural", "stop"),
+        help='how an HRIC guest interrupts: with the new request or saying "stop"',
     )
     parser.add_argument(
         "--max-rtf",

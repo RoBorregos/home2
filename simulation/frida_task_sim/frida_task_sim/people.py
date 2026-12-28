@@ -1,5 +1,7 @@
 """People as visual-only primitives: the lidar and the cameras see visuals."""
 
+import math
+
 COLOURS = {
     "red": (0.85, 0.10, 0.10),
     "blue": (0.10, 0.25, 0.85),
@@ -12,6 +14,22 @@ SKIN = (0.90, 0.72, 0.60)
 HEAD_Z = 1.55
 # Centre of a standing person's bounding box
 BODY_Z = 0.85
+# Free space a moving person needs around them (m)
+SHOULDER = 0.2
+# How far past the gaze limit a guest moves (deg) and the time to go and come back (s)
+SWAY_MARGIN, SWAY_PERIOD = 5.0, 20.0
+# Side step of guests who share a conversation, already too far apart for a still camera (m)
+SHARED_SWAY = 0.12
+
+
+def sway_reach(distance: float, gaze_angle: float) -> float:
+    """Side step (m) that takes a guest at some distance out of the gaze limit."""
+    return distance * math.tan(math.radians(gaze_angle + SWAY_MARGIN))
+
+
+def sway(reach: float, seconds: float) -> float:
+    """Side offset of a guest after moving for some seconds."""
+    return reach * math.sin(2 * math.pi * seconds / SWAY_PERIOD)
 
 
 def _visual(name: str, pose: str, geometry: str, rgb) -> str:

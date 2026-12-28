@@ -51,8 +51,8 @@ GREETING_RANGE = 3.0
 GREETING_ANGLE = 25.0
 # Time between two calls of a guest who calls the robot (s)
 CALL_PERIOD = 6.0
-# Small movement of the guests while they talk (m, s)
-SWAY, SWAY_PERIOD = 0.12, 8.0
+# Seconds between two updates of the guests and how far they move in each (m)
+MOVE_PERIOD, MAX_STEP = 0.2, 0.05
 GREETING = re.compile(r"\b(hi|hello|hey|good (morning|afternoon|evening))\b", re.I)
 RAISE_HAND = re.compile(r"raise your hand", re.I)
 
@@ -63,7 +63,7 @@ class Director(Node):
         path = self.declare_parameter("scenario_file", "").value
         run_dir = self.declare_parameter("run_dir", "").value
         llm = self.declare_parameter("llm", "real").value
-        interruption = self.declare_parameter("interruption", "stop").value
+        interruption = self.declare_parameter("interruption", "natural").value
         self.scenario = scenarios.load(path)
         self.limits = scoring.load_sheet("hric")["limits"]
         self.arena = Arena(venues.load(self.scenario["venue"]))
@@ -104,9 +104,13 @@ class Director(Node):
             (SaveName, FOLLOW_BY_TOPIC, self._follow_by),
         ):
             self.create_service(srv_type, name, handler, callback_group=group)
-        self.speech = GuestSpeech(self, run_dir, llm, interruption)
+        self.natural = interruption == "natural"
+        # Seconds each guest has been moving and how far they are from their place (m)
+        self.moving: dict[str, float] = {}
+        self.shifts: dict[str, float] = {}
+        self.speech = GuestSpeech(self, run_dir, llm)
         self.create_timer(0.1, self._watch)
-        self.create_timer(0.2, self._move_guests, callback_group=group)
+        self.create_timer(MOVE_PERIOD, self._move_guests, callback_group=group)
         self.create_timer(1.0 / FACE_HZ, self._publish_faces, callback_group=group)
         self.get_logger().info(f"HRIC director ready (llm={llm})")
 
@@ -222,13 +226,17 @@ class Director(Node):
         room = self.rooms[self.room]
         bystander = person["role"] == "bystander"
         kind = "bystander" if bystander else room["scenario"]
-        self.talk = Conversation(kind, [] if bystander else room["steps"], self.judge)
+        steps = [] if bystander else room["steps"]
+        self.talk = Conversation(kind, steps, self.judge, self.natural)
         self.note("engaged", room=self.room, scenario=kind)
         if bystander:
             self.judge("non_requester", False, "REQUESTER", "greeted a bystander")
             return
         right = person["role"] == "requester"
         self.judge("requester", right, "REQUESTER", f"greeted {person['id']}")
+        if not right:
+            detail = "greeted the guest who did not ask"
+            self.judge("non_requester", False, "REQUESTER", detail)
         self._judge_position(person, base)
 
     # ── Judgements ──
@@ -242,17 +250,14 @@ class Director(Node):
         good = low <= distance <= high and heading <= self.limits["position_heading"]
         detail = f"{distance:.2f} m away, base turned {heading:.0f} deg"
         self.judge("position", good, "POSITION", detail)
-        others = [
-            d
-            for pid, d in self.passes.items()
-            if self.cast[pid]["role"] == "bystander"
-            and self.cast[pid]["room"] == self.room
+        passes = [
+            (d, pid)
+            for pid, d in list(self.passes.items())
+            if self.cast[pid]["room"] == self.room
         ]
-        closest = min(others, default=None)
-        good = closest is None or closest >= self.limits["personal_space"]
-        detail = (
-            "nobody else" if closest is None else f"{closest:.2f} m from a bystander"
-        )
+        closest, pid = min(passes, default=(math.dist(base[:2], (x, y)), person["id"]))
+        good = closest >= self.limits["personal_space"]
+        detail = f"passed {closest:.2f} m from {pid}"
         self.judge("social_approach", good, "APPROACH", detail)
 
     def _judge_attention(self):
@@ -291,25 +296,39 @@ class Director(Node):
         if not self.room:
             return
         looking = self.gaze_error(self.cast[self.speaker]) <= self.limits["gaze_angle"]
-        turning = False
-        for change in self.changes:
-            if change is self.changes[-1] and change[2] is None and looking:
-                change[2] = now - change[1]
-            if now - change[1] <= self.limits["speaker_change"]:
-                turning = True
-        if not turning:
-            self.gaze[1] += 1
-            self.gaze[0] += looking
+        if self.changes and self.changes[-1][2] is None and looking:
+            self.changes[-1][2] = now - self.changes[-1][1]
+        self.gaze[1] += 1
+        self.gaze[0] += looking
 
     def _move_guests(self):
-        """The guest who talks shifts slightly from side to side."""
-        if not self.room or not self.speaker:
+        """The guest who talks shifts from side to side and the others go back to their place."""
+        base = self.base()
+        if not self.room or not self.speaker or base is None:
             return
-        x, y, yaw = self.home[self.speaker]
-        shift = SWAY * math.sin(2 * math.pi * self.now() / SWAY_PERIOD)
-        x, y = x - shift * math.sin(yaw), y + shift * math.cos(yaw)
-        self.cast[self.speaker]["pose"] = [x, y, yaw]
-        self.poses.set_pose(WORLD_NAME, self.speaker, x, y, 0.0, yaw)
+        for pid, person in self.cast.items():
+            if person["room"] != self.room:
+                continue
+            x, y, yaw = self.home[pid]
+            goal = 0.0
+            if pid == self.speaker:
+                self.moving[pid] = self.moving.get(pid, 0.0) + MOVE_PERIOD
+                reach = people.sway_reach(
+                    math.dist(base[:2], (x, y)), self.limits["gaze_angle"]
+                )
+                if self.talk.scenario == "s4":
+                    reach = people.SHARED_SWAY
+                goal = people.sway(reach, self.moving[pid])
+            else:
+                self.moving[pid] = 0.0
+            before = self.shifts.get(pid, 0.0)
+            shift = before + max(-MAX_STEP, min(MAX_STEP, goal - before))
+            x, y = x - shift * math.sin(yaw), y + shift * math.cos(yaw)
+            if shift == before or not self.arena.walls.is_free(x, y, people.SHOULDER):
+                continue
+            self.shifts[pid] = shift
+            person["pose"] = [x, y, yaw]
+            self.poses.set_pose(WORLD_NAME, pid, x, y, 0.0, yaw)
 
     # ── People perception ──
 

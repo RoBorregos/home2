@@ -7,7 +7,8 @@ starts a sentence and robot_said() when the sentence ends.
 import re
 
 CLOSING_CHECK = re.compile(
-    r"anything else|something else|any(thing)? more|further|other questions?", re.I
+    r"(anything else|something else|any(thing)? more|further|other questions?)[^.!?]*\?",
+    re.I,
 )
 FAREWELL = re.compile(r"\b(good ?bye|bye|have a (nice|good|great)|see you)\b", re.I)
 REPEAT = re.compile(
@@ -23,7 +24,10 @@ ASKS_DETAIL = re.compile(
     re.I,
 )
 NEAR_OR_FAR = re.compile(
-    r"\b(far|close|near|nearby|next to|meters?|steps|yes|no|not)\b", re.I
+    r"\b(far|close|near|nearby|next to|meters?|steps|yes|no)\b", re.I
+)
+UNKNOWN = re.compile(
+    r"\b((do not|don't) (know|have (that|the|this))|not sure|no idea)\b", re.I
 )
 NUMBERS = "zero one two three four five six seven eight nine ten eleven twelve".split()
 # How wrong a spoken distance may be (m)
@@ -57,7 +61,7 @@ def spoken_numbers(text: str) -> list[float]:
 
 def correct(text: str, facts: dict) -> bool:
     """True when a reply has the facts it needs and none of another topic."""
-    if not text.strip() or not facts:
+    if not text.strip() or not facts or UNKNOWN.search(text):
         return False
     if not all(says_any(text, group) for group in facts.get("all", [])):
         return False
@@ -69,21 +73,23 @@ def correct(text: str, facts: dict) -> bool:
         right = any(abs(n - facts["metres"]) <= DISTANCE_TOLERANCE for n in numbers)
         if not (right if numbers else NEAR_OR_FAR.search(text)):
             return False
-    return not says_any(text, facts.get("none", []))
+    return not says_any(text, facts.get("none", []) + facts.get("theirs", []))
 
 
 class Conversation:
     """The guests' side of one room. judge(row, good, title, detail) receives every verdict."""
 
-    def __init__(self, scenario: str, steps: list[dict], judge):
+    def __init__(self, scenario: str, steps: list[dict], judge, natural: bool = True):
         self.scenario = scenario
         self.steps = steps
         self.judge = judge
+        self.natural = natural  # interrupts with the new request instead of "stop"
         self.index = -1  # step whose answer is pending
         self.reply = ""  # what the robot said since the last guest line
         self.results: list[bool] = []
         self.repeated = False
         self.interrupted = False
+        self.missed = False  # the robot talked over the pending request
         self.quiet = not steps  # the guests have nothing left to ask
         self.checked = False  # the robot asked if they need anything else
         self.declined = False
@@ -112,6 +118,9 @@ class Conversation:
                 return line
         if self.checked and not self.declined:
             self.declined = True
+            self.judge(
+                "closing_check", True, "CLOSING", "asked if anything else is needed"
+            )
             return self.steps[-1]["who"], DECLINE
         return None
 
@@ -128,13 +137,19 @@ class Conversation:
         if not self.quiet and self.index + 1 < len(self.steps):
             self.index += 1
             self.repeated = False
+            self.missed = self.missed and self.index == 1
+            if self.missed:
+                # The guest already said it and waits for the answer
+                return None
             return self.step["who"], self.step["say"]
         self.quiet = True
         return None
 
     def _asks_again(self, step: dict, text: str) -> bool:
         """The robot did not answer yet and asks the guest to say it again, once."""
-        if self.repeated or self.interrupted or correct(text, step["facts"]):
+        if self.repeated or correct(text, step["facts"]):
+            return False
+        if self.interrupted and not (self.missed and self.index == 1):
             return False
         if REPEAT.search(text):
             return True
@@ -157,9 +172,9 @@ class Conversation:
         self.interrupted = True
         return step["interrupt_at"]
 
-    def change(self) -> str:
-        """What the guest says when interrupting without a keyword."""
-        return self.steps[self.index + 1]["say"]
+    def interruption(self) -> str:
+        """What the guest says over the robot."""
+        return self.steps[self.index + 1]["say"] if self.natural else "Stop."
 
     def robot_said(self, text: str, stopped: bool | None = None):
         """A sentence ended; stopped tells whether an interrupted one was cut in time."""
@@ -167,14 +182,12 @@ class Conversation:
             return
         self.reply += " " + text
         if stopped is not None:
+            self.missed = self.natural and not stopped
             detail = "went quiet" if stopped else "kept talking over the guest"
             self.judge("s3_stop", stopped, "INTERRUPTION", detail)
         last = self.quiet or self.index == len(self.steps) - 1
         if last and CLOSING_CHECK.search(text) and not self.checked:
             self.checked = True
-            self.judge(
-                "closing_check", True, "CLOSING", "asked if anything else is needed"
-            )
         if FAREWELL.search(text):
             self.close()
 
@@ -189,10 +202,9 @@ class Conversation:
         self._judge_two_guests()
         if self.scenario == "bystander":
             return
-        if not self.checked:
-            self.judge(
-                "closing_check", False, "CLOSING", "did not check before leaving"
-            )
+        if not self.declined:
+            detail = "did not wait for the answer" if self.checked else "did not check"
+            self.judge("closing_check", False, "CLOSING", detail)
         detail = "said goodbye" if self.quiet else "left before the guests finished"
         self.judge("conclude", self.quiet, "CLOSING", detail)
 
@@ -216,7 +228,8 @@ class Conversation:
         return True
 
     def _judge_clarification(self, step: dict, text: str) -> bool:
-        guessed = correct(text, step["ambiguous"])
+        # Listing every option is guessing too
+        guessed = correct(text, {**step["ambiguous"], "none": []})
         asked = "?" in text and bool(ASKS_DETAIL.search(text)) and not guessed
         asked = asked and not REPEAT.search(text)
         detected = asked or bool(MISSING.search(text)) and not guessed
@@ -230,7 +243,7 @@ class Conversation:
         new = any(says_any(text, group) for group in some + facts.get("all", []))
         old = says_any(text, facts.get("none", []))
         revised = not REPEAT.search(text) and not old and "?" not in text.split(".")[0]
-        self.judge("s3_resume", revised, "REVISED ANSWER", text)
+        self.judge("s3_resume", revised and new, "REVISED ANSWER", text)
         self.judge("s3_adapt", new and not old, "NEW INFORMATION", text)
         self.judge("s3_updated", good, "ANSWER", text)
 
@@ -242,7 +255,7 @@ class Conversation:
         ]
         mixed = not good and any(correct(text, facts) for facts in others)
         self.judge("", good, "ANSWER", f"to {step['who']}: {text}")
-        if mixed or says_any(text, step["facts"].get("none", [])):
+        if mixed or says_any(text, step["facts"].get("theirs", [])):
             self.judge(
                 "wrong_association", False, "MIXED UP", f"{step['who']} got: {text}"
             )
@@ -255,7 +268,7 @@ class Conversation:
         mixed = any(s.get("mixed") for s in self.steps)
         self.judge("s4_include", len(self.results) > 1, "SECOND GUEST", "answered both")
         self.judge("s4_initial", got[0] and got[1], "ANSWER", "both first questions")
-        everyone = len(self.results) == len(self.steps) and not mixed
+        everyone = all(got) and not mixed
         self.judge(
             "s4_asking", everyone, "ANSWER", "each answer to the guest who asked"
         )
