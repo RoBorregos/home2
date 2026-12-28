@@ -6,6 +6,7 @@ from launch.actions import IncludeLaunchDescription, OpaqueFunction
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch_ros.substitutions import FindPackageShare
+from frida_constants.navigation_constants import RETREAT_SPEED
 
 
 def launch_function(context, *args, **kwargs):
@@ -94,6 +95,7 @@ def launch_function(context, *args, **kwargs):
         executable='table_docker.py',
         name='table_docker',
         output='screen',
+        parameters=[{'retreat_speed': RETREAT_SPEED}],
     )
 
     launch_actions = [

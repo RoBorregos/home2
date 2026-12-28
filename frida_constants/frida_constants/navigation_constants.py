@@ -57,6 +57,12 @@ INITIAL_POSE_TOPIC = "/initialpose"
 ### Manual resume service (nav_central exposes this so the UI can unpause nav2+rtabmap)
 RESUME_NAV_SERVICE = "/navigation/resume_nav"
 
+### Time per phase of each goal and dock (std_msgs/String, JSON; see phase_timer.py)
+PHASE_TIMES_TOPIC = "/navigation/phase_times"
+
+### Seconds without goals before nav_central pauses Nav2 (0: right after each goal)
+NAV2_IDLE_PAUSE = 20.0
+
 ### Path query service (distance between two map areas without moving)
 NAV_QUERY_SERVICE = "/navigation/query_path"
 COMPUTE_PATH_ACTION_SERVER = "/compute_path_to_pose"
@@ -72,6 +78,7 @@ DOCK_PREVIEW_SERVICE = (
 )
 DOCKED_TOPIC = "/navigation/docked"  # std_msgs/Bool (latched): currently docked?
 RETREAT_DISTANCE = 0.2  # m the base backs off on undock (table_docker retreat_distance)
+RETREAT_SPEED = 0.25  # m/s of that motion
 POINT_CLOUD_TOPIC = "/point_cloud"  # filtered ZED cloud also used by nav2
 
 ### General Constants

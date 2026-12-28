@@ -3,6 +3,7 @@ import yaml
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch_ros.actions import Node
+from launch_ros.parameter_descriptions import ParameterValue
 from launch.actions import IncludeLaunchDescription, OpaqueFunction
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
@@ -10,7 +11,8 @@ from launch_ros.substitutions import FindPackageShare
 
 
 def launch_function(context, *args, **kwargs):
-    from frida_constants.navigation_constants import RTAB_MAPS_PATH, RETREAT_DISTANCE
+    from frida_constants.navigation_constants import (
+        NAV2_IDLE_PAUSE, RETREAT_DISTANCE, RETREAT_SPEED, RTAB_MAPS_PATH)
 
     pkg_file_route = get_package_share_directory('nav_main')
     rtab_params_file = os.path.join(pkg_file_route, 'config', 'rtabmap', 'rtabmap_localization_config.yaml')
@@ -92,6 +94,8 @@ def launch_function(context, *args, **kwargs):
             'default_base': default_base,
             'nav_type': nav_type,
             'viewpoint_probe_distance': semantic_params['viewpoint_probe_distance'],
+            'nav2_idle_pause': ParameterValue(
+                LaunchConfiguration('nav2_idle_pause', default=str(NAV2_IDLE_PAUSE)), value_type=float),
         }],
     )
 
@@ -145,7 +149,7 @@ def launch_function(context, *args, **kwargs):
         executable='table_docker.py',
         name='table_docker',
         output='screen',
-        parameters=[{'retreat_distance': RETREAT_DISTANCE}],
+        parameters=[{'retreat_distance': RETREAT_DISTANCE, 'retreat_speed': RETREAT_SPEED}],
     )
 
     # Person-following bridge: forwards the vision tracker's target to the Nav2

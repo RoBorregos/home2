@@ -10,12 +10,13 @@ from rcl_interfaces.msg import Parameter, ParameterValue, ParameterType
 from rcl_interfaces.srv import SetParameters
 from nav2_msgs.srv import ManageLifecycleNodes, ClearEntireCostmap
 from nav2_msgs.action import NavigateToPose, ComputePathToPose
-from action_msgs.msg import GoalStatus
+from action_msgs.msg import GoalStatus, GoalStatusArray
 from sensor_msgs.msg import LaserScan
 from rtabmap_msgs.srv import GetMap
+from std_msgs.msg import String
 from std_srvs.srv import Empty, Trigger, SetBool
 from geometry_msgs.msg import PoseStamped, PoseWithCovarianceStamped, PointStamped, TwistStamped
-from nav_msgs.msg import OccupancyGrid
+from nav_msgs.msg import OccupancyGrid, Odometry, Path
 from tf2_geometry_msgs import do_transform_point
 from frida_constants.navigation_constants import(
         SCAN_TOPIC,
@@ -62,6 +63,8 @@ from frida_constants.navigation_constants import(
         DOCK_SERVICE,
         DOCK_TABLE_SERVICE,
         DEFAULT_DOCK_OFFSET,
+        PHASE_TIMES_TOPIC,
+        NAV2_IDLE_PAUSE,
         )
 from ament_index_python.packages import get_package_share_directory
 import os
@@ -76,9 +79,12 @@ from frida_interfaces.srv import (
         ApproachPoint,
         GetAreaForPoint,
         )
+from nav_main.idle_pause import IdlePause
+from nav_main.phase_timer import PhaseTimer, summary
 from nav_main.semantic.areas import area_for_point
 import tf2_ros
 import json
+import threading
 import time as t
 import math
 import statistics
@@ -276,6 +282,26 @@ class Nav_Central(Node):
             lambda msg: setattr(self, "_static_grid", msg), 1,
             callback_group=self.service_group)
 
+        # Phase times of each goal
+        self.timer = PhaseTimer(lambda: self.get_clock().now().nanoseconds / 1e9)
+        self.phase_pub = self.create_publisher(String, PHASE_TIMES_TOPIC, 10)
+        odom_topic = self.declare_parameter('odom_topic', '/odometry/filtered').value
+        self.create_subscription(
+            Odometry, odom_topic, self._odom_cb, qos_profile_sensor_data, callback_group=self.lidar_group)
+        self.create_subscription(
+            Path, '/plan', lambda _: self.timer.path_received(), 10, callback_group=self.lidar_group)
+
+        # Nav2 stays active between goals and pauses after nav2_idle_pause seconds unused
+        idle_pause = self.declare_parameter('nav2_idle_pause', NAV2_IDLE_PAUSE).value
+        self.idle = IdlePause(float(idle_pause), lambda: self.get_clock().now().nanoseconds / 1e9)
+        self._pause_lock = threading.Lock()
+        self._costmaps_stale = True  # cleared before the next goal
+        self.create_subscription(
+            GoalStatusArray, f'{GOAL_NAV_ACTION_SERVER}/_action/status', self._goal_status_cb, 10,
+            callback_group=self.lidar_group)
+        if self.idle.keeps_awake:
+            self.create_timer(1.0, self._pause_if_idle, callback_group=MutuallyExclusiveCallbackGroup())
+
         # Initial pose tracking
         self._initial_pose_set = False
         self._initial_pose_sub = self.create_subscription(
@@ -292,6 +318,7 @@ class Nav_Central(Node):
         self.no_tf_count = 0
         self.nodes_status = False
         self.nav2_paused = False
+        self.slam_paused = False
         self.rtabmap_loaded = False
         self.rtabmap_reloading = False
         self.baseline_tf_static_publishers = None
@@ -349,6 +376,7 @@ class Nav_Central(Node):
                 self.nav_logger("info", "Monitor -> Reloading rtabmap into respawned container ...")
                 self.start_slam()
                 self.rtabmap_loaded = True
+                self.slam_paused = False
                 self.rtabmap_reloading = False
                 self.nav_logger("info", "Monitor -> Rtabmap reloaded successfully")
 
@@ -417,6 +445,7 @@ class Nav_Central(Node):
     def _resume_nav_callback(self, request, response):
         """Service callback: manually resume RTABMap and nav2 from the UI."""
         self.nav_logger("info", "Resume Nav Service -> Manual resume requested")
+        self.idle.touch()
         self._set_paused(False)
         self.nodes_status = True
         self.no_topics_count = 0
@@ -767,8 +796,18 @@ class Nav_Central(Node):
     def goal_feedback(self, feedback_msg):
         """Feedback function for nav goals"""
 
-        feedback = feedback_msg.feedback
-        self.nav_logger("info", f"Goal_handler -> feedback data = {feedback.distance_remaining}")
+        self.timer.recoveries(feedback_msg.feedback.number_of_recoveries)
+
+    def _odom_cb(self, msg):
+        v = msg.twist.twist
+        self.timer.speed(math.hypot(v.linear.x, v.linear.y), v.angular.z)
+
+    def _report_phases(self, ok):
+        report = self.timer.finish(ok)
+        if report is None:
+            return
+        self.nav_logger("info", f"{report['tag']} -> {summary(report)}")
+        self.phase_pub.publish(String(data=json.dumps(report)))
 
     def send_nav_goal(self, pose, behavior_tree=None, max_attempts=None):
         """Send a NavigateToPose goal and keep retrying until Nav2 reports the
@@ -797,11 +836,13 @@ class Nav_Central(Node):
                 self.get_clock().sleep_for(Duration(seconds=NAV_GOAL_RETRY_DELAY))
                 continue
 
+            self.timer.goal_sent()
             _goal_future = self.goal_action_client.send_goal_async(goal_msg, feedback_callback=self.goal_feedback)
             self._wait(_goal_future)
             goal_handle = _goal_future.result()
 
             if not goal_handle.accepted:
+                self.timer.goal_ended()
                 self.nav_logger("warn", f"Goal_Handler -> Goal rejected (attempt {attempt}), retrying ...")
                 if max_attempts is not None and attempt >= max_attempts:
                     return (False, "Goal Rejected")
@@ -810,12 +851,14 @@ class Nav_Central(Node):
 
             result_future = goal_handle.get_result_async()
             self._wait(result_future)
+            self.timer.goal_ended()
             result = result_future.result()
 
             if result.status == GoalStatus.STATUS_SUCCEEDED:
                 self.nav_logger("info", "Goal_Handler -> Goal Reached")
                 return (True, "Goal Finished")
 
+            self._costmaps_stale = True
             self.nav_logger("warn", f"Goal_Handler -> Goal did not succeed (status={result.status}, attempt {attempt}), retrying ...")
             if max_attempts is not None and attempt >= max_attempts:
                 return (False, f"Goal failed (status {result.status})")
@@ -823,14 +866,16 @@ class Nav_Central(Node):
 
     def _retreat_if_docked(self):
         """Best-effort: ask the table_docker to back off if it's parked at a
-        surface. No-op (returns fast) when the docker node isn't running."""
+        surface. No-op (returns fast) when the docker node isn't running or isn't docked."""
         if not self.undock_client.service_is_ready():
             return
         self.nav_logger("info", "Go_To_Area -> Undocking (retreat) before new goal ...")
-        ok = self._call_service_with_timeout(
-            self.undock_client, Trigger.Request(), TIMEOUT_NAV2_LIFECYCLE * 2, "Undock")
-        if not ok:
+        future = self.undock_client.call_async(Trigger.Request())
+        if not self._wait(future, TIMEOUT_NAV2_LIFECYCLE * 2):
+            self._costmaps_stale = True
             self.nav_logger("warn", "Go_To_Area -> Undock failed/timed out, continuing anyway")
+        elif not future.result().message.startswith("Not docked"):
+            self._costmaps_stale = True
 
     def _approach_table(self, offset):
         """Set the per-call front_offset on table_docker, then trigger the
@@ -856,7 +901,10 @@ class Nav_Central(Node):
     def dock_table_callback(self, request, response):
         """Service: dock to the table/shelf in front of the robot (with offset)."""
         self.nav_logger("info", f"Dock_Table -> Service called (offset={request.offset})")
-        success, message = self._approach_table(request.offset)
+        self.timer.begin("Dock_Table")
+        with self.idle.in_use(), self.timer.phase("dock"):
+            success, message = self._approach_table(request.offset)
+        self._report_phases(success)
         response.success = success
         response.error = message
         if success:
@@ -870,39 +918,81 @@ class Nav_Central(Node):
         (removes stale obstacle marks left from the parked/docked pose that can box-in
         the planner), then settle so the layers repopulate from sensors before moving.
         Best-effort + bounded — skips a costmap whose clear service isn't up yet."""
+        cleared = True
+        calls = []
         for client, label in ((self.clear_local_costmap_client,  "Clear local costmap"),
                               (self.clear_global_costmap_client, "Clear global costmap")):
             if client.service_is_ready():
-                self._call_service_with_timeout(
-                    client, ClearEntireCostmap.Request(), TIMEOUT_RTAB_SERVICE, label)
+                calls.append((label, client.call_async(ClearEntireCostmap.Request())))
             else:
+                cleared = False
                 self.nav_logger("warn", f"{label} -> service not ready, skipping")
+        for label, future in calls:
+            if not self._wait(future, TIMEOUT_RTAB_SERVICE):
+                cleared = False
+                self.nav_logger("error", f"{label} -> Call timed out after {TIMEOUT_RTAB_SERVICE}s")
+        self._costmaps_stale = not cleared
         # Let a sensor cycle repopulate before planning/driving. The omni base strafes
         # and the forward camera won't re-see side/rear obstacles instantly, so don't
         # command motion into the brief blind window right after the clear.
         self.get_clock().sleep_for(Duration(seconds=settle_s))
 
+    def _undock_and_resume(self):
+        """Back off a docked surface while Nav2 wakes up, which the undock does not need."""
+        def resume():
+            with self.timer.phase("resume"):
+                self._set_paused(False)
+
+        waking = threading.Thread(target=resume, daemon=True) \
+            if self.nav2_paused or self.slam_paused else None
+        if waking:
+            waking.start()
+        with self.timer.phase("undock"):
+            self._retreat_if_docked()
+        if waking:
+            waking.join()
+
     def _ready_to_drive(self, tag):
-        """Resume SLAM + Nav2 and clear costmaps. False if navigation isn't up."""
-        self._set_paused(False)
+        """Resume SLAM + Nav2 and clear stale costmaps. False if navigation isn't up."""
+        self.idle.touch()
+        with self.timer.phase("resume"):
+            self._set_paused(False)
         if self.nav2_paused or not self.rtabmap_loaded:
             self.nav_logger("error", f"{tag} -> Navigation not initialized")
             return False
-        self._clear_costmaps()
+        if self._costmaps_stale:
+            with self.timer.phase("clear"):
+                self._clear_costmaps()
         return True
+
+    def _release(self):
+        """End of a goal: pause now, or leave it to the idle timer."""
+        if not self.idle.keeps_awake:
+            self._set_paused(True)
 
     def _navigate(self, goal, tag, behavior_tree=None, after=None):
         """Shared goal pipeline: back off a docked surface (so nav2 doesn't plan
-        from inside the inflation zone), resume + clear costmaps, drive, run
-        `after` on success while nav2 is still up, then pause. Returns (ok, msg)."""
-        self._retreat_if_docked()
-        if not self._ready_to_drive(tag):
-            return (False, "Navigation not initialized")
-        ok, msg = self.send_nav_goal(goal, behavior_tree)
-        if ok and after:
-            after()
-        self._set_paused(True)
-        return (ok, msg)
+        from inside the inflation zone), resume + clear costmaps if needed, drive and
+        run `after` on success while nav2 is still up. Returns (ok, msg)."""
+        with self.idle.in_use():
+            return self._drive_goal(goal, tag, behavior_tree, after)
+
+    def _drive_goal(self, goal, tag, behavior_tree, after):
+        self.timer.begin(tag)
+        ok = False
+        try:
+            self._undock_and_resume()
+            if not self._ready_to_drive(tag):
+                return (False, "Navigation not initialized")
+            ok, msg = self.send_nav_goal(goal, behavior_tree)
+            if ok and after:
+                with self.timer.phase("align"):
+                    after()
+            with self.timer.phase("pause"):
+                self._release()
+            return (ok, msg)
+        finally:
+            self._report_phases(ok)
 
     def go_to_area(self,request,response):
         """Callback for navigate to specific area"""
@@ -996,12 +1086,12 @@ class Nav_Central(Node):
                 f"Approach_Point -> direct parallel approach "
                 f"({dist:.2f} m away, align={align})")
             response.goal = self._approach_pose(rx, ry, tx, ty)
-            self._retreat_if_docked()
-            self.resume_slam()
-            ok = self._align_parallel(tx, ty, align, request.final_distance)
+            with self.idle.in_use():
+                self._undock_and_resume()
+                ok = self._align_parallel(tx, ty, align, request.final_distance)
             response.success = ok
             response.error = "" if ok else "parallel alignment failed"
-            self.pause_slam()
+            self._release()
             return response
 
         if dist <= standoff + 0.05:
@@ -1277,6 +1367,7 @@ class Nav_Central(Node):
 
         # Planner needs nav2 active; remember prior state to restore it after
         was_paused = self.nav2_paused
+        self.idle.touch()
         self._set_paused(False)
         if self.nav2_paused:
             self.nav_logger("error", "Query_Path -> Could not resume nav2")
@@ -1284,7 +1375,8 @@ class Nav_Central(Node):
             return response
 
         try:
-            path = self._compute_path(goal_pose, start_pose)
+            with self.idle.in_use():
+                path = self._compute_path(goal_pose, start_pose)
             if path is None:
                 response.error = "Planner failed to compute path"
                 return response
@@ -1294,7 +1386,7 @@ class Nav_Central(Node):
             self.nav_logger("info", f"Query_Path -> Path found: {distance:.2f} m")
         finally:
             if was_paused:
-                self._set_paused(True)
+                self._release()
         return response
 
     def check_for_topics(self, topics):
@@ -1398,8 +1490,8 @@ class Nav_Central(Node):
         """Sleep-poll until future is done (or timeout s). Returns future.done()."""
         elapsed = 0.0
         while not future.done() and (timeout is None or elapsed < timeout):
-            self.get_clock().sleep_for(Duration(seconds=0.1))
-            elapsed += 0.1
+            self.get_clock().sleep_for(Duration(seconds=0.02))
+            elapsed += 0.02
         return future.done()
 
     def _wait_for_topics(self, topics, timeout):
@@ -1430,16 +1522,35 @@ class Nav_Central(Node):
             return False
         return True
 
+    def _goal_status_cb(self, msg):
+        self.idle.set_external(any(
+            s.status in (GoalStatus.STATUS_ACCEPTED, GoalStatus.STATUS_EXECUTING,
+                         GoalStatus.STATUS_CANCELING) for s in msg.status_list))
+
+    def _pause_if_idle(self):
+        if self.nav2_paused or not self.nodes_status or not self.idle.due():
+            return
+        with self._pause_lock:
+            # A goal may have started while waiting; one that starts now resumes after us.
+            if self.idle.due():
+                self.nav_logger("info", f"Idle for {self.idle.delay:.0f}s, pausing Nav2")
+                self._apply_paused(True)
+
     def _set_paused(self, paused):
+        with self._pause_lock:
+            self._apply_paused(paused)
+
+    def _apply_paused(self, paused):
         """Pause/resume SLAM (RTABMap only; slam_toolbox self-recovers), then the
         Nav2 lifecycle. No-op for whatever is disabled or already in that state."""
         verb = "Pausing" if paused else "Resuming"
-        if not self.use_slam_toolbox:
+        if not self.use_slam_toolbox and self.slam_paused != paused:
             if not self.rtabmap_loaded:
                 self.nav_logger("warn", f"{verb} Slam -> Rtabmap not loaded, skipping")
             elif self._call_service_with_timeout(
                     self.rtabmap_pause_client if paused else self.rtabmap_resume_client,
                     Empty.Request(), TIMEOUT_RTAB_SERVICE, f"{verb} Slam"):
+                self.slam_paused = paused
                 self.nav_logger("info", f"{verb} Slam -> done")
         if not self.use_nav2 or self.nav2_paused == paused:
             return
@@ -1448,11 +1559,13 @@ class Nav_Central(Node):
         if self._call_service_with_timeout(
                 self.lifecycle_client, req, TIMEOUT_NAV2_LIFECYCLE, f"{verb} Nav2"):
             self.nav2_paused = paused
+            self._costmaps_stale = True  # frozen while paused
             self.nav_logger("info", f"{verb} Nav2 -> done")
 
 def main(args=None):
     rclpy.init(args=args)
-    executor = rclpy.executors.MultiThreadedExecutor()
+    # Callbacks block while they wait for services; the container only has 4 cores.
+    executor = rclpy.executors.MultiThreadedExecutor(num_threads=8)
     node = Nav_Central('nav_central')
     executor.add_node(node)
     try:
