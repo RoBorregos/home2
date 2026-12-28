@@ -41,8 +41,9 @@ PATROL_SCAN_YAW_TOLERANCE = 35.0  # deg of heading error still counted as scanne
 ### Move to location service
 MOVE_LOCATION_SERVICE = "/navigation/go_to_map_area"
 
-### Dock to table/shelf service (nav_central -> table_docker), with desired offset
+### Dock to table/shelf service (nav_central -> table_docker): surface type + optional target
 DOCK_TABLE_SERVICE = "/navigation/dock_table"
+GO_TO_AND_DOCK_SERVICE = "/navigation/go_to_and_dock"
 GOAL_NAV_ACTION_SERVER = "/navigate_to_pose"
 
 ### Point-based navigation services
@@ -57,6 +58,12 @@ INITIAL_POSE_TOPIC = "/initialpose"
 ### Manual resume service (nav_central exposes this so the UI can unpause nav2+rtabmap)
 RESUME_NAV_SERVICE = "/navigation/resume_nav"
 
+### Time per phase of each goal and dock (std_msgs/String, JSON; see phase_timer.py)
+PHASE_TIMES_TOPIC = "/navigation/phase_times"
+
+### Seconds without goals before nav_central pauses Nav2 (0: right after each goal)
+NAV2_IDLE_PAUSE = 20.0
+
 ### Path query service (distance between two map areas without moving)
 NAV_QUERY_SERVICE = "/navigation/query_path"
 COMPUTE_PATH_ACTION_SERVER = "/compute_path_to_pose"
@@ -70,8 +77,26 @@ UNDOCK_SERVICE = (
 DOCK_PREVIEW_SERVICE = (
     "/navigation/preview_dock"  # std_srvs/Trigger: detect + show markers, no motion
 )
+# table_docker's typed dock (frida_interfaces/DockTable); nav_central forwards to it.
+DOCKER_DOCK_TABLE_SERVICE = "/table_docker/dock_table"
+# std_srvs/Trigger: table_docker asks nav_central to resume nav2, only when it needs MPPI.
+WAKE_NAV2_SERVICE = "/navigation/wake_nav2"
+# std_srvs/Trigger: table_docker asks nav_central for the base while Nav2 is driving.
+RELEASE_BASE_SERVICE = "/navigation/release_base"
+# std_srvs/Trigger: nav_central tells table_docker to stop watching for the surface.
+STOP_WATCH_SERVICE = "/table_docker/stop_watch"
+RELEASE_BASE_TIMEOUT = 2.0  # s for Nav2 to let go of the base
+# nav2 costmaps whose `footprint` parameter is the single source of the robot outline.
+LOCAL_COSTMAP_PARAMS = "/local_costmap/local_costmap"
+GLOBAL_COSTMAP_PARAMS = "/global_costmap/global_costmap"
 DOCKED_TOPIC = "/navigation/docked"  # std_msgs/Bool (latched): currently docked?
 RETREAT_DISTANCE = 0.2  # m the base backs off on undock (table_docker retreat_distance)
+RETREAT_SPEED = 0.25  # m/s of that motion
+# Hard cap (s, wall clock) per dock request; table_docker always answers within it.
+DOCK_BUDGET = 30.0  # table_docker dock_timeout default
+# Client waits = budget + caller overhead, so clients never give up before the docker.
+DOCK_CLIENT_TIMEOUT = DOCK_BUDGET + 20.0  # nav_central -> table_docker
+DOCK_TABLE_TIMEOUT = DOCK_BUDGET + 45.0  # task manager / UI -> nav_central
 POINT_CLOUD_TOPIC = "/point_cloud"  # filtered ZED cloud also used by nav2
 
 ### General Constants
@@ -130,9 +155,6 @@ FOLLOW_LOST_GOTO_TIMEOUT = 8.0  # s driving to the last-known position ("lost")
 FOLLOW_SEARCH_TIMEOUT = 15.0  # s sweeping in place there ("searching") before "gave_up"
 # Longest time navigation can stay out of "following" before reporting "gave_up".
 FOLLOW_RECOVERY_MAX_S = FOLLOW_LOST_GOTO_TIMEOUT + FOLLOW_SEARCH_TIMEOUT
-
-# Default docking offset (table_docker front_offset).
-DEFAULT_DOCK_OFFSET = 0.16
 
 # General constants
 GOAL_TOPIC = "/navigate_to_pose"

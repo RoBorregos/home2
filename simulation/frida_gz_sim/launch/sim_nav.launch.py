@@ -8,7 +8,11 @@ sim.launch.py must be running with mobile_base:=true and the arena world, so tha
 import os
 
 from ament_index_python.packages import get_package_share_directory
-from frida_constants.navigation_constants import RETREAT_DISTANCE
+from frida_constants.navigation_constants import (
+    NAV2_IDLE_PAUSE,
+    RETREAT_DISTANCE,
+    RETREAT_SPEED,
+)
 from frida_gz_sim.nav import SPAWN_POSE
 from launch import LaunchDescription
 from launch.actions import (
@@ -20,6 +24,7 @@ from launch.actions import (
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node, SetParameter
+from launch_ros.parameter_descriptions import ParameterValue
 
 
 def launch_setup(context, *args, **kwargs):
@@ -115,6 +120,10 @@ def launch_setup(context, *args, **kwargs):
                 "areas_map_name": map_name,
                 "default_base": "omnibase",
                 "nav_type": "2d",
+                "odom_topic": "/odom",
+                "nav2_idle_pause": ParameterValue(
+                    LaunchConfiguration("nav2_idle_pause"), value_type=float
+                ),
             }
         ],
     )
@@ -144,6 +153,7 @@ def launch_setup(context, *args, **kwargs):
         parameters=[
             {
                 "retreat_distance": RETREAT_DISTANCE,
+                "retreat_speed": RETREAT_SPEED,
                 "odom_topic": "/odom",
                 "detect_source": "scan",
             }
@@ -208,6 +218,10 @@ def generate_launch_description():
             DeclareLaunchArgument("spawn_y", default_value=str(SPAWN_POSE[1])),
             DeclareLaunchArgument("spawn_yaw", default_value=str(SPAWN_POSE[2])),
             DeclareLaunchArgument("mapper_params_file", default_value=""),
+            # Seconds without goals before Nav2 pauses; 0 pauses after every goal
+            DeclareLaunchArgument(
+                "nav2_idle_pause", default_value=str(NAV2_IDLE_PAUSE)
+            ),
             DeclareLaunchArgument(
                 "nav2_config_file",
                 default_value="",

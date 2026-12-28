@@ -161,12 +161,15 @@ def transform_points(pts, x, y, yaw):
                      y + s * pts[:, 0] + c * pts[:, 1]], axis=1)
 
 
-def footprint_cost(grid, x, y, yaw, samples, ignore=None, unknown_cost=0):
+def footprint_cost(grid, x, y, yaw, samples, ignore=None, unknown_cost=0, solid=None):
     """Max cost under the footprint placed at (x, y, yaw). `samples` comes from
     footprint_samples(). `ignore(world_pts) -> bool mask` drops cells that belong to
     the surface being docked at (its own obstacle cells are expected to be close).
+    `solid(world_pts) -> bool mask` marks where the base may never be, seen or not.
     Grid values must already be in costmap units (see occupancy_to_cost)."""
     world = transform_points(samples, x, y, yaw)
+    if solid is not None and solid(world).any():
+        return LETHAL
     if ignore is not None:
         keep = ~ignore(world)
         world = world[keep]
@@ -366,7 +369,7 @@ def rank(candidates, profile, weights=None, grid=None, samples=None, robot=None,
     return valid, candidates
 
 
-def footprint_cost_field(grid, xs, ys, yaw, samples, ignore=None, unknown_cost=0):
+def footprint_cost_field(grid, xs, ys, yaw, samples, ignore=None, unknown_cost=0, solid=None):
     """footprint_cost() at every lattice pose (xs[i], ys[j], yaw) at once: a C-space cost map."""
     xs, ys = np.asarray(xs, dtype=float), np.asarray(ys, dtype=float)
     # Unknown cells already replaced, plus a border that stands for "out of the grid".
@@ -384,11 +387,15 @@ def footprint_cost_field(grid, xs, ys, yaw, samples, ignore=None, unknown_cost=0
             i, j = np.nonzero(vals > field)  # the rest cannot raise the maximum
             vals[i, j] = np.where(ignore(np.stack([wx[i], wy[j]], axis=1)), 0, vals[i, j])
         np.maximum(field, vals, out=field)
+        if solid is not None:
+            i, j = np.nonzero(field < LETHAL)
+            inside = solid(np.stack([wx[i], wy[j]], axis=1))
+            field[i[inside], j[inside]] = LETHAL
     return field
 
 
 def footprint_astar(grid, start, goal, yaw, samples, ignore=None, step=None,
-                    cost_weight=1.0, max_expansions=20000, window=1.5):
+                    cost_weight=1.0, max_expansions=20000, window=1.5, solid=None):
     """Fixed-heading footprint A* inside the start/goal box grown by `window` m; [(x, y)...] or None.
     The lattice is anchored on the goal: rounding it could put it on the obstacle beside it."""
     step = step or grid.resolution
@@ -406,7 +413,8 @@ def footprint_astar(grid, start, goal, yaw, samples, ignore=None, step=None,
     i_lo, i_hi = min(0, start_k[0]) - pad, max(0, start_k[0]) + pad
     j_lo, j_hi = min(0, start_k[1]) - pad, max(0, start_k[1]) + pad
     field = footprint_cost_field(grid, gx + np.arange(i_lo, i_hi + 1) * step,
-                                 gy + np.arange(j_lo, j_hi + 1) * step, yaw, samples, ignore)
+                                 gy + np.arange(j_lo, j_hi + 1) * step, yaw, samples, ignore,
+                                 solid=solid)
 
     def cost(k):
         if not (i_lo <= k[0] <= i_hi and j_lo <= k[1] <= j_hi):
