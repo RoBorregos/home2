@@ -56,8 +56,9 @@ class SocialCostmap(Node):
         self.boxes = deque(maxlen=3)
         self.limit = None
         self.following = False
+        self.empty_ticks = 0
         self.tf = tf2_ros.Buffer()
-        self.tf_listener = tf2_ros.TransformListener(self.tf, self)
+        self.tf_listener = None  # it costs CPU, so it runs only with people around
         self.grid_pub = self.create_publisher(OccupancyGrid, SOCIAL_GRID_TOPIC, LATCHED)
         self.patch_pub = self.create_publisher(
             OccupancyGridUpdate, SOCIAL_GRID_TOPIC + "_updates", 10)
@@ -97,7 +98,19 @@ class SocialCostmap(Node):
     def _follow_cb(self, msg):
         self.following = msg.data != FOLLOW_STATUS_IDLE
 
+    def _listen(self, needed):
+        if needed and self.tf_listener is None:
+            self.tf_listener = tf2_ros.TransformListener(self.tf, self)
+        elif not needed and self.tf_listener is not None:
+            self.tf_listener.unregister()
+            self.tf_listener = None
+            self.tf = tf2_ros.Buffer()
+
     def _people_cb(self, msg):
+        if not msg.people and not self.memory.people:
+            return
+        self.empty_ticks = 0
+        self._listen(True)
         frame = msg.header.frame_id or "map"
         pose = self._pose(frame, msg.header.stamp)
         if pose is None:
@@ -136,6 +149,9 @@ class SocialCostmap(Node):
     def _tick(self):
         self.memory.expire(self._now())
         people = [] if self.following else self.memory.people
+        self.empty_ticks += 1
+        if self.empty_ticks > 20 and not self.memory.people:
+            self._listen(False)
         self._publish_people(people)
         if self.info is not None and self._moved(people):
             self._draw(people)

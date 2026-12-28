@@ -451,6 +451,36 @@ ros2 service call /navigation/dock_table frida_interfaces/srv/DockTable \
 | `/navigation/get_area_for_point` | `GetAreaForPoint` | Which room and furniture a map point belongs to |
 | `/navigation/plan_patrol` | `PlanPatrol` | Ordered route over the tagged furniture poses (no motion) |
 
+### Keeping away from people
+
+With `use_social:=true` (default in `hric.launch.py`, off in the other tasks) `social_costmap.py` turns the
+people seen by vision into:
+
+- **a layer of the global costmap**: personal space around each person, wider in front, and an ellipse around
+  people who talk to each other. The cost is never lethal, so a doorway stays passable: the planner goes around
+  when the extra way is short (up to ~4 m) and through when it is the only way,
+- **a speed limit**: 0.35 m/s closer than 1.5 m to someone, 0.25 m/s next to a group.
+
+People who leave are forgotten after 1.5 s if the camera sees their place, or 20 s if it does not. The layer is
+empty while the robot follows a person.
+
+`approach_point` uses the same people. It stops diagonally in front of the person at the point, away from the
+others and out of any group. If the way crosses a group it waits before it and answers `blocked_by: people`;
+`composite_tasks.approach_person` then asks to pass, waits 3 s and, if they stay, calls it with
+`allow_crossing`.
+
+**What vision has to publish**: `PeopleState` on `/vision/people` (`PEOPLE_TOPIC`), 2-5 Hz.
+
+- Everyone visible, also an **empty list** when there is nobody. That is what clears the people who left.
+- `header.stamp` is the time of the image and `header.frame_id` any TF frame, e.g. the camera's.
+- `position` of the torso. `facing` is a unit vector in the same frame, all zero if unknown: two people are then
+  a group only within 1.2 m instead of 2 m, and the requester is taken to look at the robot.
+- `_person_point` (`gpsr_commands.py`) and `personAngle` (`pose_detection.py`) already compute most of it.
+
+Nothing changes in the robot until that topic is published. Test: `sim_social_test.py`, see
+[`simulation/frida_gz_sim`](../simulation/frida_gz_sim/README.md). The distances and costs are at the top of
+`nav_main/social_space.py`.
+
 ### Docking from the way in
 
 `/navigation/go_to_and_dock` (`nav_tasks.go_to_and_dock`, used by

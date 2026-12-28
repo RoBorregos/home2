@@ -9,15 +9,15 @@ INTIMATE = 0.45  # m, Hall's zones
 PLATEAU = 0.80  # the cost stops growing here, so the robot can come close to talk
 PERSONAL = 1.20
 # Never lethal: a group in a doorway makes the way expensive, not impossible
-INTIMATE_COST, PERSONAL_COST, GROUP_COST = 230, 160, 240
+INTIMATE_COST, PERSONAL_COST, GROUP_COST = 250, 160, 210
 
 GROUP_RANGE = 2.0  # m between two people who face each other
 GROUP_RANGE_BLIND = 1.2  # when it is not known where one of them faces
-GROUP_FACING = math.radians(60)
+GROUP_FACING = math.radians(50)
 GROUP_MARGIN = 0.5  # m around the line between them
 
 FORGET_SEEN = 1.5  # s without seeing someone who should be in view
-FORGET_HIDDEN = 10.0  # s out of view
+FORGET_HIDDEN = 20.0  # s out of view, enough to drive around a group
 SAME_PERSON = 0.6  # m between two sightings of someone without an id
 
 Person = namedtuple("Person", "id x y yaw seated", defaults=(None, False))
@@ -135,7 +135,10 @@ def social_cost(people, groups, xs, ys):
     for p in people:
         cost = np.maximum(cost, person_cost(p, xs, ys))
     for g in groups:
-        cost = np.maximum(cost, np.where(in_group(g, xs, ys), GROUP_COST, 0))
+        # If there is no other way, the middle is better than next to someone
+        near = np.min([np.hypot(xs - p.x, ys - p.y) for p in g.members], axis=0)
+        inside = GROUP_COST + (INTIMATE_COST - GROUP_COST) * np.clip(1 - near / PLATEAU, 0, 1)
+        cost = np.maximum(cost, np.where(in_group(g, xs, ys), inside, 0))
     return cost.astype(np.uint8)
 
 

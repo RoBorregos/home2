@@ -254,6 +254,8 @@ All under `navigation/packages/`. Ignore `build/ install/ log/ __pycache__/`.
   `rgbd_obstacle_layer` from ZED cloud; odom `/odrive/odom`).
 - `omni_config/nav2_omni_keepout.yaml` — keepout/virtual-obstacle filter overlay
   (editable from `nav_ui`).
+- `omni_config/nav2_omni_social.yaml` — personal space of people, fed by `social_costmap.py`
+  (`use_social:=true`, on in HRIC); see "Keeping away from people" in `navigation/README.md`.
 - `omni_config/mapper_params_online_async.yaml` / `mapper_params_localization.yaml` —
   slam_toolbox mapping vs localization.
 - `nav2_standard.yaml` — dashgo Nav2 (MPPI-DiffDrive).

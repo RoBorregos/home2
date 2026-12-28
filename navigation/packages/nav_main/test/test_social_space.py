@@ -58,7 +58,7 @@ def test_cost_reaches_farther_in_front():
 
 
 def test_who_leaves_is_forgotten_soon_only_if_the_place_is_in_view():
-    for in_view, gone_at in ((True, 2.5), (False, 11.0)):
+    for in_view, gone_at in ((True, 2.5), (False, social.FORGET_HIDDEN + 1)):
         memory = PeopleMemory()
         memory.update([A], 0.0)
         t = 0.0
@@ -74,7 +74,7 @@ def test_people_are_forgotten_if_vision_stops():
     memory.update([A], 0.0)
     memory.expire(5.0)
     assert memory.people
-    memory.expire(11.0)
+    memory.expire(social.FORGET_HIDDEN + 1)
     assert not memory.people
 
 
@@ -149,3 +149,16 @@ def test_speed_near_people():
     assert social.speed_near([A], [], 1.0, 0.0) == 0.35
     assert social.speed_near([A, B], groups, 0.8, 0.0) == 0.25
     assert social.speed_near([A], [], 3.0, 0.0) is None
+
+
+def test_someone_watching_a_conversation_from_the_side_is_not_in_it():
+    talking = [Person(1, -0.9, -8.8, math.radians(-78)), Person(2, -0.9, -10.4, math.pi / 2)]
+    (group,) = social.find_groups([*talking, Person(3, 0.9, -9.6, math.pi)])
+    assert len(group.members) == 2
+
+
+def test_middle_of_a_group_is_cheaper_than_next_to_someone():
+    line = social.social_cost([A, B], social.find_groups([A, B]), np.array([0.5, 0.8, 1.1]), 0.0)
+    assert line[1] < line[0]
+    assert line[1] < line[2]
+    assert line[1] >= social.PERSONAL_COST

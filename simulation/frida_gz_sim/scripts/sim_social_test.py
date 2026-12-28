@@ -45,7 +45,7 @@ SCENARIOS = {
     # Two people talking across the straight way
     "group": {
         "start": (-2.0, -9.6, E),
-        "people": [(0.6, -9.6, W), (-0.7, -8.8, S), (-0.7, -10.4, N)],
+        "people": [(0.9, -9.6, W), (-0.9, -8.8, S), (-0.9, -10.4, N)],
     },
     # Someone sitting who shows the side to the robot
     "seated": {
@@ -259,7 +259,7 @@ class SimSocialTest(SimFollowTest):
         crossings = sum(
             crosses(a[:2], b[:2], b[3], b[4])
             for a, b in zip(self.trail, self.trail[1:])
-            if len(b) == 5
+            if len(b) == 5 and math.dist(b[3], b[4]) < 2.0  # still talking
         )
         (px, py, pyaw), (rx, ry, ryaw) = self.people[0], self.robot
         side = abs(math.degrees(wrap(math.atan2(ry - py, rx - px) - pyaw)))

@@ -1,29 +1,29 @@
 # Personal space of people (social_costmap.py), merged by nav2_omni.launch.py when use_social:=true.
 # The launch file adds social_layer to the plugins, after the inflation.
+# StaticLayer reads trinary_costmap and use_maximum from the costmap, not from the layer; for the
+# map's own layer they change nothing, as the map only has free, occupied and unknown cells.
 
 global_costmap:
   global_costmap:
     ros__parameters:
+      trinary_costmap: False
+      use_maximum: True
       social_layer:
         plugin: "nav2_costmap_2d::StaticLayer"
         enabled: True
         map_topic: "/navigation/social_grid"
         map_subscribe_transient_local: True
         subscribe_to_updates: True
-        trinary_costmap: False
-        lethal_cost_threshold: 100
-        use_maximum: True
 
 # Only used with social_local:=true
 local_costmap:
   local_costmap:
     ros__parameters:
+      trinary_costmap: False
+      use_maximum: True
       social_layer:
         plugin: "nav2_costmap_2d::StaticLayer"
         enabled: True
         map_topic: "/navigation/social_grid"
         map_subscribe_transient_local: True
         subscribe_to_updates: True
-        trinary_costmap: False
-        lethal_cost_threshold: 100
-        use_maximum: True
