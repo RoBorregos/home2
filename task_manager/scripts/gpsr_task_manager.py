@@ -31,6 +31,12 @@ from task_manager.gpsr.command_change import (
     parse_change,
     replan,
 )
+from task_manager.gpsr.extended_commands import (
+    EXTENDED_CONTEXT,
+    EXTENDED_INSTRUCTION,
+    complete_plan,
+    needs_extended,
+)
 from task_manager.gpsr.merger import merge
 from task_manager.gpsr.plan_checklist import PlanChecklist
 from task_manager.gpsr.timeouts import GLOBAL_BUDGET_S, PARALLEL_INTERPRET_TIMEOUT_S
@@ -38,7 +44,8 @@ from task_manager.subtask_managers.gpsr_single_tasks import GPSRSingleTask
 from task_manager.subtask_managers.gpsr_tasks import GPSRTask
 
 # from task_manager.subtask_managers.gpsr_test_commands import get_gpsr_comands
-from task_manager.utils.baml_client.types import CommandListLLM, PlaceObject
+from task_manager.utils.baml_client.sync_client import b
+from task_manager.utils.baml_client.types import CommandListLLM, PlaceInTrash, PlaceObject
 from task_manager.utils.colored_logger import CLog
 from task_manager.utils.status import Status
 from task_manager.utils.subtask_manager import SubtaskManager, Task
@@ -141,6 +148,11 @@ class GPSRTM(Node):
         self.declare_parameter("command_change", False)
         self.command_change = bool(
             self.get_parameter("command_change").get_parameter_value().bool_value
+        )
+        # Doors, furniture and appliances, trash, pouring and chairs
+        self.declare_parameter("extended_categories", False)
+        self.extended_categories = bool(
+            self.get_parameter("extended_categories").get_parameter_value().bool_value
         )
         self._change_listening = False  # a plan is running and can still be changed
         self._change_requested = False
@@ -362,8 +374,44 @@ class GPSRTM(Node):
             return
         self.get_logger().info(f"Interpreting in parallel with confirmation: {text}")
         self._pending_interpretations[text] = (
-            self.subtask_manager.hri.command_interpreter(text, is_async=True),
+            self._interpret_async(text),
             self.subtask_manager.hri.check_coherence(text, is_async=True),
+        )
+
+    def _is_extended(self, text: str) -> bool:
+        return self.extended_categories and needs_extended(text)
+
+    def _interpret_async(self, text: str):
+        """Future with (status, actions), from the interpreter that knows the category."""
+        hri = self.subtask_manager.hri
+        if not self._is_extended(text):
+            return hri.command_interpreter(text, is_async=True)
+        answer = hri.answer_with_context(
+            EXTENDED_INSTRUCTION + text, EXTENDED_CONTEXT, is_async=True
+        )
+        if not isinstance(answer, Future):
+            return Status.EXECUTION_ERROR, []  # llm_utils is down
+        future = Future()
+
+        def callback(f):
+            try:
+                actions = b.parse.GenerateCommandList(f.result()[1]).commands
+            except Exception as e:  # noqa: BLE001 — a raise would leave `future` pending forever
+                self.get_logger().warning(f"Extended interpretation failed: {e}")
+                actions = []
+            status = Status.EXECUTION_SUCCESS if actions else Status.EXECUTION_ERROR
+            future.set_result((status, actions))
+
+        answer.add_done_callback(callback)
+        return future
+
+    def _complete_plan(self, actions: list) -> list:
+        if not self.extended_categories:
+            return actions
+        return complete_plan(
+            actions,
+            PlaceObject(action="place_object"),
+            PlaceInTrash(action="place_in_trash"),
         )
 
     def _await_result(self, future, deadline: float):
@@ -414,7 +462,7 @@ class GPSRTM(Node):
             if status != Status.EXECUTION_SUCCESS or change is None:
                 continue
             index, text = change
-            future = hri.command_interpreter(text, is_async=True)
+            future = self._interpret_async(text)
             _, answer = hri.confirm(f"The new command is: {text}. Is that right?", retries=2)
             if answer != "yes":
                 continue
@@ -424,7 +472,7 @@ class GPSRTM(Node):
                 self.get_logger().warning(f"Could not interpret the new command: {text}")
                 return None
             self.batched_texts[index] = text
-            return index, actions
+            return index, self._complete_plan(actions)
         return None
 
     def _change_plan(self):
@@ -692,7 +740,9 @@ class GPSRTM(Node):
                 self.current_hear_attempt += 1
             else:
                 interpreted = None
-                if pending:
+                if interpret_future is None and self._is_extended(user_command):
+                    interpret_future = self._interpret_async(user_command)
+                if interpret_future is not None:
                     if isinstance(interpret_future, Future) and not interpret_future.done():
                         self.subtask_manager.hri.say(
                             "I am planning how to perform your command, please wait a moment",
@@ -703,7 +753,7 @@ class GPSRTM(Node):
                 if interpret_status == Status.EXECUTION_SUCCESS:
                     s, self.commands = interpret_status, interpreted_commands
                 else:
-                    if pending:
+                    if interpret_future is not None:
                         self.get_logger().warning(
                             "Parallel interpretation unavailable, interpreting synchronously"
                         )
@@ -713,6 +763,7 @@ class GPSRTM(Node):
                             wait=False,
                         )
                     s, self.commands = self.subtask_manager.hri.command_interpreter(user_command)
+                self.commands = self._complete_plan(self.commands)
 
                 self.get_logger().info(
                     f"Interpreted command: {user_command} -> {str(self.commands)}"

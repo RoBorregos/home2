@@ -11,6 +11,9 @@ DEFAULT_TIMEOUT_S = 30.0
 # a follow that ended normally.
 FOLLOW_TIMEOUT_S = 160.0
 
+# Two questions to the person who helps, with the time to do it.
+ASSISTED_TIMEOUT_S = 90.0
+
 GLOBAL_BUDGET_S = 300.0
 
 # Shared wait for the coherence + interpretation started during confirmation;
@@ -31,6 +34,13 @@ ACTION_TIMEOUTS = {
     "get_visual_info": FIND_TIMEOUT_S,
     "answer_question": FIND_TIMEOUT_S,
     "say_with_context": SAY_TIMEOUT_S,
+    "pick_from_floor": PICK_TIMEOUT_S,
+    "place_in_trash": PICK_TIMEOUT_S,
+    "pour_into": PICK_TIMEOUT_S,
+    "operate_door": ASSISTED_TIMEOUT_S,
+    "operate_furniture": ASSISTED_TIMEOUT_S,
+    "grab_chair": ASSISTED_TIMEOUT_S,
+    "release_chair": ASSISTED_TIMEOUT_S,
 }
 
 
