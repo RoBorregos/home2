@@ -232,7 +232,7 @@ def generate_launch_description():
             DeclareLaunchArgument("spawn_y", default_value=str(SPAWN_POSE[1])),
             DeclareLaunchArgument("spawn_yaw", default_value=str(SPAWN_POSE[2])),
             DeclareLaunchArgument("mapper_params_file", default_value=""),
-            # Keep away from people (needs sim_people.py); social_local also tells MPPI
+            # Keep away from people (tested by sim_social_test.py); social_local also tells MPPI
             DeclareLaunchArgument("use_social", default_value="false"),
             DeclareLaunchArgument("social_local", default_value="false"),
             # Seconds without goals before Nav2 pauses; 0 pauses after every goal
