@@ -133,6 +133,27 @@ SCENARIOS = {
         "check": "line",
         "region": (-3.2, -2.75, -16.2, -15.0),  # wall only, not the jut above it
     },
+    # Docks on the way in from start_location, without stopping at the map goal
+    "handover": {
+        "staging": ("start_location", "safe_place"),
+        "go_to": ("kitchen", "counter"),
+        "surface": "counter",
+        "target": None,
+        "check": "line",
+        "region": (-3.2, -2.75, -13.9, -12.35),
+        "expect_handover": True,
+    },
+    # Something thin in the way: Nav2 must finish the goal and the usual dock run
+    "handover_blocked": {
+        "staging": ("start_location", "safe_place"),
+        "go_to": ("kitchen", "counter"),
+        "surface": "counter",
+        "target": None,
+        "check": "line",
+        "region": (-3.2, -2.75, -13.9, -12.35),
+        "obstacle": (-2.62, -12.45),
+        "expect_handover": False,
+    },
     "approach_point": {
         "staging": ("kitchen", "dishwasher"),
         "approach_point": (-2.55, -14.6),
@@ -404,7 +425,11 @@ class SimDockTest(Node):
     # ------------------------------------------------------------ checks
     def evaluate(self, name, sc, pose):
         out = {"pose": [round(v, 3) for v in pose], "checks": {}}
-        clear_all, nearest = gt.clearance(self.all_obstacles, pose, radius=2.5)
+        obstacles = self.all_obstacles
+        if sc.get("obstacle"):
+            leg = gt.box_points(*sc["obstacle"], 0.0, 0.04, 0.04)
+            obstacles = np.vstack([obstacles, leg])
+        clear_all, nearest = gt.clearance(obstacles, pose, radius=2.5)
         out["min_clearance"] = round(clear_all, 3)
         out["checks"]["no_collision"] = clear_all > MIN_CLEARANCE
         x, y, yaw = pose
@@ -489,8 +514,17 @@ class SimDockTest(Node):
             return {"name": name, "passed": False, "error": f"staging: {err}"}
         self.wait(self.settle_time)
         self.event(name, "staged")
+        if sc.get("obstacle"):
+            sdf = box_sdf("test_obstacle", *sc["obstacle"], 0, 0.04, 0.04, 0.45)
+            self.gz_service("create", "gz.msgs.EntityFactory", f'sdf: "{sdf}"')
         start = time.time()
-        if sc["check"] == "point":
+        if sc.get("go_to"):
+            status, err = self.navigation.go_to_and_dock(
+                *sc["go_to"], surface_type=sc["surface"]
+            )
+            if status == Status.EXECUTION_SUCCESS and not self.navigation.docked:
+                status, err = Status.EXECUTION_ERROR, "not docked"
+        elif sc["check"] == "point":
             pt = PointStamped()
             pt.header.frame_id = "map"
             pt.point = Point(x=sc["approach_point"][0], y=sc["approach_point"][1])
@@ -509,6 +543,10 @@ class SimDockTest(Node):
         self.wait(self.settle_time)
         self.event(name, "done")
         pose = gazebo_pose()
+        if sc.get("obstacle"):
+            self.gz_service(
+                "remove", "gz.msgs.Entity", 'name: "test_obstacle" type: MODEL'
+            )
         res = {
             "name": name,
             "service_ok": status == Status.EXECUTION_SUCCESS,
@@ -530,7 +568,13 @@ class SimDockTest(Node):
         res["dock_result"] = diag
         if sc["check"] != "point":
             last = docker_last_result()
-            res["docker"] = {k: last.get(k) for k in ("path", "degraded", "timings")}
+            res["docker"] = {
+                k: last.get(k) for k in ("path", "degraded", "handover", "timings")
+            }
+            if "expect_handover" in sc:
+                res["checks"]["handover_as_expected"] = (
+                    last.get("handover") == sc["expect_handover"]
+                )
             total = (last.get("timings") or {}).get("total")
             # Node-clock time, so a slow simulation does not fail it.
             res["checks"]["within_budget"] = (

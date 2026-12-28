@@ -1,12 +1,14 @@
 import os
 import sys
 import threading
+from types import SimpleNamespace as Reply
 
 import pytest
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 sys.path[:0] = [ROOT, os.path.join(ROOT, "scripts")]
-from nav_central import Nav_Central  # noqa: E402
+from nav_central import HANDED_OVER, Nav_Central  # noqa: E402
+from nav_main.handover import BaseHandover  # noqa: E402
 from nav_main.idle_pause import IdlePause  # noqa: E402
 from nav_main.phase_timer import PhaseTimer, summary  # noqa: E402
 
@@ -203,3 +205,78 @@ def test_goal_that_arrives_while_pausing_gets_nav2_back(clock):
     goal.join(5.0)
     assert nav.calls == ["goal", "pause", "resume", "clear", "goal"]
     assert not nav.nav2_paused
+
+
+class Watch:
+    """Future of table_docker's watch."""
+
+    def __init__(self, reply):
+        self.reply, self.ended = reply, False
+
+    def done(self):
+        return self.ended
+
+    def result(self):
+        return self.reply
+
+
+class DockNav(Nav):
+    _navigate_and_dock = Nav_Central._navigate_and_dock
+    _stop_watch = Nav_Central._stop_watch
+
+    def __init__(self, clock, goals, watch_reply=None):
+        super().__init__(clock, 20.0)
+        self.goals, self.watch = list(goals), Watch(watch_reply)
+        self.handover = BaseHandover()
+        self.dock_client = Reply(service_is_ready=lambda: True, call_async=lambda _: self._start())
+        self.stop_watch_client = Reply(service_is_ready=lambda: True, call_async=lambda _: self._stop())
+
+    def _start(self):
+        self.calls.append("watch")
+        return self.watch
+
+    def _stop(self):
+        self.calls.append("stop")
+        self.watch.ended = True
+
+    def _wait(self, *_):
+        return True
+
+    def _approach_table(self, _):
+        self.calls.append("dock")
+        return Reply(success=True, error="")
+
+    def send_nav_goal(self, *_):
+        self.calls.append("goal")
+        return self.goals.pop(0)
+
+
+REQUEST = Reply(surface_type="", target=None, check_reach=False)
+
+
+def test_docks_from_the_goal_without_a_handover(clock):
+    nav = DockNav(clock, [(True, "")])
+    reached, reply = nav._navigate_and_dock(None, REQUEST)
+    assert reached and reply.success
+    assert nav.calls == ["watch", "goal", "stop", "dock"]
+
+
+def test_handover_docks_once(clock):
+    nav = DockNav(clock, [(True, HANDED_OVER)], Reply(success=True, error=""))
+    reached, reply = nav._navigate_and_dock(None, REQUEST)
+    assert reached and reply.success
+    assert nav.calls == ["watch", "goal"]
+
+
+def test_failed_handover_docks_from_the_goal(clock):
+    nav = DockNav(clock, [(True, HANDED_OVER), (True, "")], Reply(success=False, error="blocked"))
+    reached, reply = nav._navigate_and_dock(None, REQUEST)
+    assert reached and reply.success
+    assert nav.calls == ["watch", "goal", "goal", "dock"]
+
+
+def test_failed_navigation_does_not_dock(clock):
+    nav = DockNav(clock, [(False, "aborted")])
+    reached, reply = nav._navigate_and_dock(None, REQUEST)
+    assert not reached and reply is None
+    assert nav.calls == ["watch", "goal", "stop"]

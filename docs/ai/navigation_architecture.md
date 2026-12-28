@@ -147,6 +147,7 @@ auto-restarts failed components, and chooses base/backend from launch params.
 | `MOVE_LOCATION_SERVICE` | `MoveLocation` | Resolve name→pose, retreat-if-docked, send Nav2 goal, report success. |
 | `NAV_QUERY_SERVICE` | `NavQuery` | Plan a path (no motion) and return distance/time. Uses `ComputePathToPose`. |
 | `DOCK_TABLE_SERVICE` | `DockTable` | Forward to the `table_docker` dock service with a per-call front offset. |
+| `GO_TO_AND_DOCK_SERVICE` | `GoToAndDock` | Resolve name→pose, drive and dock; `table_docker` takes the base over on the way in when it is free (`nav_main/handover.py`). |
 | `CHECK_DOOR_SERVICE` | `CheckDoor` | Watch `/scan` for the door in front to open. |
 | `AREAS_SERVICE` | `MapAreas` | Serve `areas.json`. |
 | `RESUME_NAV_SERVICE` | `std_srvs/Empty` | Manually resume Nav2 (+ rtabmap) after a pause. |

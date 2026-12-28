@@ -443,6 +443,7 @@ ros2 service call /navigation/dock_table frida_interfaces/srv/DockTable \
 | `/navigation/get_robot_pose` | `GetRobotPose` | Current pose from TF (map → base_link) |
 | `/navigation/query_path` | `NavQuery` | Path distance between two areas (no motion) |
 | `/navigation/dock_table` | `DockTable` | Planned dock at the surface in front (surface type + optional target) |
+| `/navigation/go_to_and_dock` | `GoToAndDock` | Go to a sublocation and dock there, without stopping in between when the way in is free |
 | `/navigation/is_door_open` | `CheckDoor` | Door open/closed via lidar |
 | `/navigation/areas_json` | `MapAreas` | Return `areas.json` as a string |
 | `/navigation/follow_person` | `SetBool` | Start/stop person following |
@@ -450,12 +451,27 @@ ros2 service call /navigation/dock_table frida_interfaces/srv/DockTable \
 | `/navigation/get_area_for_point` | `GetAreaForPoint` | Which room and furniture a map point belongs to |
 | `/navigation/plan_patrol` | `PlanPatrol` | Ordered route over the tagged furniture poses (no motion) |
 
+### Docking from the way in
+
+`/navigation/go_to_and_dock` (`nav_tasks.go_to_and_dock`, used by
+`navigate_and_dock`) saves the stop between the goal and the dock. From 1.5 m to
+the goal (`handover_range`), `table_docker` looks for the surface while Nav2
+drives. It takes the base over when all of this holds:
+
+- two detections in a row agree, and the surface is the one ahead of the goal;
+- the ideal dock pose and the straight way to it are free;
+- the base can still brake before the surface.
+
+It asks through `/navigation/release_base`. `nav_central` cancels the Nav2 goal
+and answers once it has ended, so both never drive at once. In any other case
+Nav2 finishes the goal and the usual dock runs from there.
+
 ### Timing a route
 
 `nav_timing_route.py` drives a fixed route, on the robot or in simulation, and
 prints a table with the phases of each goal and dock. `not driving` is the whole
 request minus drive, align and dock. `stopped` is the time standing still while
-Nav2 was driving.
+Nav2 was driving. Add `-p handover:=true` to dock from the way in.
 
 ```bash
 ros2 launch nav_main general_navigation.launch.py nav2_idle_pause:=20.0

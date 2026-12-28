@@ -233,9 +233,10 @@ Navigation-only pieces:
   `nav_main/approach_planner.py`). It spawns `TEST_FURNITURE` from
   `frida_gz_sim/nav.py`: a living-room island with a chair in front of the
   target object. It then docks with `dock_table(surface_type=..., target=...)` in
-  nine scenarios: the round dinner table, the counter, the island (three
-  times), the dishwasher, the cabinet, a legacy `offset` call, and
-  `approach_point`. Two of the island scenarios also ask for the arm's reach
+  eleven scenarios: the round dinner table, the counter, the island (three
+  times), the dishwasher, the cabinet, a legacy `offset` call, two
+  `go_to_and_dock` calls (`handover`, and `handover_blocked` with a post in the way,
+  which must fall back to the usual dock), and `approach_point`. Two of the island scenarios also ask for the arm's reach
   check (`check_reach`), so they need `move_group` running (`--all`, or
   `sim_manipulation.launch.py`):
   - `island_reach_blocked`: the target is the mug behind the chair. The

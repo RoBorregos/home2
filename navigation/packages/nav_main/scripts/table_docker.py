@@ -450,7 +450,7 @@ class TableDocker(Node):
             GetParameters, f"{LOCAL_COSTMAP_PARAMS}/get_parameters", callback_group=client_cb)
         self.wake_client = self.create_client(Trigger, WAKE_NAV2_SERVICE, callback_group=client_cb)
         self.release_client = self.create_client(Trigger, RELEASE_BASE_SERVICE, callback_group=client_cb)
-        self._watch_stop = False
+        self._watch_stop = self._handed_over = False
         self._aim_odom = None  # where to dock without a target; None: ahead of the robot
         self.create_service(Trigger, STOP_WATCH_SERVICE, self._stop_watch_cb, callback_group=client_cb)
         self.ik_client = None
@@ -2188,6 +2188,7 @@ class TableDocker(Node):
                 return None
             if profile.shape == "auto":
                 profile.shape = "circle" if "radius" in fit else "line"
+            self._handed_over = True
             self.log("info", f"Took over from Nav2 {math.dist(plan['pose'][:2], robot[:2]):.2f}m "
                              "before the dock pose")
             self._publish_markers(self._face_in_base(), None, contour=fit["contour"])
@@ -2233,6 +2234,7 @@ class TableDocker(Node):
                 self._remember_scan_hits(scan)
         self._dock_deadline = self._now() + self.dock_timeout
         self._timings, self._path_used, self._degraded = {}, "", False
+        self._handed_over = False
         self._nav2_awake = False
         self._active_profile = profile
         t_start = self._now()
@@ -2464,6 +2466,7 @@ class TableDocker(Node):
             "blocker_side": "",
             "degraded": self._degraded,
             "path": self._path_used,
+            "handover": self._handed_over,
             "timings": {k: round(v, 2) for k, v in self._timings.items()},
         }
         if response.success:

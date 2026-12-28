@@ -6,7 +6,8 @@ Time a fixed route and print the table for the PR (robot or simulation).
   ros2 run task_manager nav_timing_route.py --ros-args \
     -p route:="kitchen/counter:dock:5,living_room/sofa,kitchen/counter:dock:30" -p label:=before
 
-Each stop is location/sublocation[:dock][:seconds to hold there].
+Each stop is location/sublocation[:dock][:seconds to hold there]. With handover:=true the
+dock starts on the way in (go_to_and_dock).
 """
 
 import json
@@ -39,6 +40,7 @@ class TimingRoute(Node):
     def __init__(self):
         super().__init__("nav_timing_route")
         self.route = parse_route(self.declare_parameter("route", DEFAULT_ROUTE).value)
+        self.handover = self.declare_parameter("handover", False).value
         self.label = self.declare_parameter("label", "run").value
         self.output = self.declare_parameter("output", "").value
         self.reports = []
@@ -69,6 +71,11 @@ class TimingRoute(Node):
         rows = []
         for location, sublocation, dock, hold in self.route:
             name = f"{location}/{sublocation}"
+            if dock and self.handover:
+                call = lambda: self.nav.go_to_and_dock(location, sublocation)  # noqa: E731
+                rows.append(self.timed(f"{name} (go and dock)", call))
+                self.spin_for(hold)
+                continue
             rows.append(self.timed(name, lambda: self.nav.move_to_location(location, sublocation)))
             if dock and rows[-1]["ok"]:
                 rows.append(self.timed(f"{name} (dock)", self.nav.dock_table))
