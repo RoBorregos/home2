@@ -27,7 +27,7 @@ def describe(event: dict) -> tuple[str, str] | None:
     if kind == "step":
         return DIM, f"step  {event['name']}"
     if kind == "start":
-        return BOLD, "START  button pressed"
+        return BOLD, "START"
     if kind == "door_open":
         return BOLD, "DOOR  the arena door opens"
     if kind == "at_table":
@@ -52,6 +52,17 @@ def describe(event: dict) -> tuple[str, str] | None:
         )
     if kind == "knocked":
         return RED, f"KNOCKED  {event['object']} off {event['source']}"
+    if kind == "judge":
+        colour = GREEN if event["good"] else RED
+        return (
+            colour,
+            f"{'OK' if event['good'] else 'NO'}  {event['title']}  {event['detail']}",
+        )
+    if kind in ("engaged", "closed"):
+        verb = "starts" if kind == "engaged" else "ends"
+        return BOLD, f"CONVERSATION {verb} in the {event['room']} ({event['scenario']})"
+    if kind == "llm":
+        return DIM, f"LLM  {event['latency']:.1f} s, {event['tokens']} prompt tokens"
     if kind == "finish":
         return BOLD, "FINISH"
     return None

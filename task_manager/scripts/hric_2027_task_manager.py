@@ -137,10 +137,14 @@ def shared_names(areas: dict) -> dict[str, list[str]]:
     return {noun: found for noun, found in places.items() if len(found) > 1}
 
 
-def ambiguity_note(text: str, areas: dict) -> str:
-    """Tells the LLM to clarify when text names a shared noun without saying which one."""
+def ambiguity_note(text: str, areas: dict, earlier: str = "") -> str:
+    """Tells the LLM to clarify when text names a shared noun without saying which one, or
+    "that room" or "the room" when no room was named earlier in the guest's conversation."""
     said = " ".join(re.findall(r"\w+", text.lower()))
     rooms = [spoken(r) for r in areas]
+    vague = re.search(r"\b(that|the|the other) room\b", said)
+    if vague and not any(r in said + earlier.lower() for r in rooms):
+        return f'"{vague.group()}" is unknown, clarify. The guest did not say which room.'
     for noun, found in shared_names(areas).items():
         names = [f.removeprefix("the ").split(" in the ")[0] for f in found]
         specific = any(n in said for n in names if n != noun) or any(r in said for r in rooms)
@@ -220,6 +224,7 @@ class HRIC:
             timeout=self.spec["search_s"],
             pans=self.spec["search_pans"],
             wake_keyword=self.spec["wake_keyword"],
+            room=self.state.room,
         )
         return status
 
@@ -229,7 +234,12 @@ class HRIC:
         )
 
     def greet(self) -> Status:
-        self.state.closed = False
+        s = self.state
+        s.closed = False
+        # A long drive must not cut the conversation short while there is time left
+        last_call = self.spec["time_limit_s"] - self.spec["close_margin_s"]
+        talk_until = min(self.elapsed() + self.spec["min_talk_s"], last_call)
+        s.room_deadline = max(s.room_deadline, talk_until)
         text = "Hi, I'm Frida."
         if self.spec["announce_stop"]:
             text += " Say stop if you want to interrupt me."
@@ -297,7 +307,7 @@ class HRIC:
                 f'The guest asked "{asked[-1] if asked else ""}" and now changes it with "{s.heard}" '
                 "(it may have small transcription errors). Answer the changed question now."
             )
-        note = ambiguity_note(s.heard, self.areas)
+        note = ambiguity_note(s.heard, self.areas, " ".join(t["text"] for t in own))
         if note:
             lines.append(f"Note: {note}")
         lines.append(f"\nReply to the last message, from {s.speaker}.")
@@ -357,7 +367,9 @@ class HRIC:
         guest_turns = sum(not t["who"].startswith("Frida") for t in s.turns)
         if s.finished or guest_turns >= self.spec["max_turns"]:
             return None
-        return None if self.elapsed() > s.room_deadline else guest_turns + 1
+        # After asking if they need anything else, wait for the answer
+        late = self.elapsed() > s.room_deadline and s.silences != 1
+        return None if late else guest_turns + 1
 
     def turn(self, _number: int):
         return sequence(

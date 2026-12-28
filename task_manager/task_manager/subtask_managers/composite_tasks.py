@@ -275,11 +275,12 @@ class CompositeTasks:
     # ── People ──
 
     def find_person_by_gesture(
-        self, gestures, timeout: float, pans=(0,), wake_keyword: str = ""
+        self, gestures, timeout: float, pans=(0,), wake_keyword: str = "", room: str = ""
     ) -> tuple:
         """Sweep the camera until someone makes one of the gestures: (Status, map point).
 
-        Asks once for a raised hand, sooner if wake_keyword is heard. The point is None if vision is mocked.
+        Asks once for a raised hand, sooner if wake_keyword is heard. With room, people seen in
+        another room are ignored. The point is None if vision is mocked.
         """
         self.manipulation.move_to_position("front_stare")
         self.hri.keywords_heard.clear()
@@ -291,7 +292,7 @@ class CompositeTasks:
                 for gesture in gestures:
                     status, _ = self.vision.count_by_gesture(gesture)
                     if status == Status.EXECUTION_SUCCESS:
-                        point = self._nearest_map_point(self.vision.last_person_points)
+                        point = self._nearest_map_point(self.vision.last_person_points, room)
                         if point is not None:
                             return status, point
                 if self.vision.mock_data:
@@ -306,13 +307,23 @@ class CompositeTasks:
                 self.hri.say("If you need help, please raise your hand.")
         return Status.TARGET_NOT_FOUND, None
 
-    def _nearest_map_point(self, points):
-        """Nearest point that converts to the map frame; call before the camera moves."""
+    def _nearest_map_point(self, points, room: str = ""):
+        """Nearest point that converts to the map frame; call before the camera moves.
+
+        With room, points that fall in another room are skipped.
+        """
         for p in sorted(points, key=lambda p: p.point.x**2 + p.point.y**2 + p.point.z**2):
             point = self.nav.to_map_point(p)
-            if point is not None:
+            if point is not None and not self._in_another_room(point, room):
                 return point
         return None
+
+    def _in_another_room(self, point, room: str) -> bool:
+        """True only when navigation knows the point's room and it is not the given one."""
+        if not room or self.nav.mock_data:
+            return False
+        _, found = self.nav.get_area_for_point(point)
+        return found.get("area", "") not in ("", room)
 
     def approach_person(self, point, standoff: float = 1.0, attempts: int = 2) -> Status:
         """Drive to standoff meters from a person and look at them; a None point only looks."""
