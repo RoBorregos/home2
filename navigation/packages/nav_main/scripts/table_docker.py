@@ -41,6 +41,7 @@ from ament_index_python.packages import get_package_share_directory
 from tf2_geometry_msgs import do_transform_point
 
 from nav_main import approach_planner as ap
+from nav_main.handover import can_stop, faces_goal, same_face
 
 try:
     from sensor_msgs_py import point_cloud2 as pc2
@@ -68,6 +69,9 @@ from frida_constants.navigation_constants import (
     POINT_CLOUD_TOPIC,
     DOCK_BUDGET,
     WAKE_NAV2_SERVICE,
+    RELEASE_BASE_SERVICE,
+    RELEASE_BASE_TIMEOUT,
+    STOP_WATCH_SERVICE,
     TIMEOUT_NAV2_LIFECYCLE,
 )
 
@@ -318,6 +322,8 @@ class TableDocker(Node):
         # Paths around obstacles are followed by the docker: MPPI would cut the corners.
         self.follow_detours = self.declare_parameter("follow_detours", True).value
         self.path_speed = self.declare_parameter("path_speed", 0.20).value
+        # Dock without stopping: distance to Nav2's goal where the docker starts looking
+        self.handover_range = self.declare_parameter("handover_range", 1.5).value
         self.straight_speed = self.declare_parameter("straight_speed", 0.30).value  # free straight line
         self.path_lookahead = self.declare_parameter("path_lookahead", 0.10).value
         # The docker's own controller can settle tighter on the pre-dock than MPPI.
@@ -443,6 +449,10 @@ class TableDocker(Node):
         self.costmap_param_client = self.create_client(
             GetParameters, f"{LOCAL_COSTMAP_PARAMS}/get_parameters", callback_group=client_cb)
         self.wake_client = self.create_client(Trigger, WAKE_NAV2_SERVICE, callback_group=client_cb)
+        self.release_client = self.create_client(Trigger, RELEASE_BASE_SERVICE, callback_group=client_cb)
+        self._watch_stop = False
+        self._aim_odom = None  # where to dock without a target; None: ahead of the robot
+        self.create_service(Trigger, STOP_WATCH_SERVICE, self._stop_watch_cb, callback_group=client_cb)
         self.ik_client = None
         if self.reach_cfg["enabled"] and _HAVE_MOVEIT:
             self.ik_client = self.create_client(GetPositionIK, self.reach_cfg["service"],
@@ -804,18 +814,29 @@ class TableDocker(Node):
             self.log("warn", f"cloud read/transform failed ({e})")
             return np.empty((0, 2))
 
-    def _accumulate_points(self):
-        """Combine points from the last num_samples cloud/scan frames (base_link)."""
+    def _to_base(self, pts, stamp, now):
+        """Points of a frame taken at `stamp` while moving, in the base_link at `now` (odom R, t)."""
+        then = self._base_in_odom_at(stamp)
+        if then is None or len(pts) == 0:
+            return np.empty((0, 2))
+        odom = np.column_stack([pts, np.zeros(len(pts))]) @ then[0].T + then[1]
+        return ((odom - now[1]) @ now[0])[:, :2]
+
+    def _accumulate_points(self, now=None):
+        """Combine points from the last num_samples cloud/scan frames (base_link).
+        While moving, `now` is the base in odom that they are brought to."""
         with self._lock:
             clouds = list(self._cloud_buf)
             scans = list(self._scan_buf)
         parts = []
         if self.detect_source in ("scan", "both"):
             for s in scans:
-                parts.append(self._scan_points(s))
+                p = self._scan_points(s)
+                parts.append(self._to_base(p, s.header.stamp, now) if now else p)
         if self.detect_source in ("cloud", "both"):
             for c in clouds:
-                parts.append(self._cloud_points(c))
+                p = self._cloud_points(c)
+                parts.append(self._to_base(p, c.header.stamp, now) if now else p)
         parts = [p for p in parts if len(p)]
         if not parts:
             return np.empty((0, 2))
@@ -855,11 +876,11 @@ class TableDocker(Node):
                 keep.append(i)
         return pts[np.array(keep, dtype=int)]
 
-    def _fit_face(self, shape):
+    def _fit_face(self, shape, now=None):
         """One stable fit from the accumulated samples. Returns base_link geometry
         dict {normal, centroid, direction, p1, p2, pts, contour, nearest, count}
         (a flat 'face' usable by the approach loop regardless of shape) or None."""
-        pts = self._accumulate_points()
+        pts = self._accumulate_points(now)
         if len(pts) < self.ransac_min_inliers:
             return None
         # Fit the front edge (contour), not the filled surface.
@@ -944,10 +965,10 @@ class TableDocker(Node):
                 "p1": p1, "p2": p2, "pts": pts, "contour": fit_pts, "nearest": nearest,
                 "count": fit["count"], "center": center, "radius": radius}
 
-    def _lock_face(self, fit):
+    def _lock_face(self, fit, base=None):
         """Store the fitted face in the odom frame so it stays world-fixed while
         the robot drives (no per-cycle re-fit -> no orientation jitter)."""
-        Rt = self._lookup_Rt(self.odom_frame, self.base_frame)
+        Rt = base or self._lookup_Rt(self.odom_frame, self.base_frame)
         if Rt is None:
             return False
         R, t = Rt
@@ -1217,7 +1238,8 @@ class TableDocker(Node):
         grid = self._fresh_grid(wait=0.5)
         if "center" in face:
             center, radius = face["center"], face["radius"]
-            ref = math.atan2(robot[1] - center[1], robot[0] - center[0])
+            ref_xy = robot if self._aim_odom is None else self._aim_odom
+            ref = math.atan2(ref_xy[1] - center[1], ref_xy[0] - center[0])
             cands = ap.circle_face_candidates(center, radius, self.front, profile, ref, target,
                                               angle_step_deg=5.0, max_angle_deg=120.0,
                                               gap_step=0.02)
@@ -1225,7 +1247,8 @@ class TableDocker(Node):
         else:
             n = face["normal"]
             # No object given: straight ahead of where nav2 left the robot.
-            aim = target if target is not None else np.array(robot[:2])
+            aim = target if target is not None else np.array(
+                robot[:2] if self._aim_odom is None else self._aim_odom)
             # 2 cm gap steps: the bands are +-2 cm around the old stand-offs.
             cands = ap.line_face_candidates(face["p1"], face["p2"], n, self.front, self.half_width,
                                             profile, aim, lateral_step=0.025, gap_step=0.02)
@@ -2096,7 +2119,9 @@ class TableDocker(Node):
             self.target_point = [t.point.x, t.point.y, t.point.z]
             self.target_frame = t.header.frame_id
         self.check_reach = bool(request.check_reach and self.target_point)
-        trig = self._dock_cb(Trigger.Request(), Trigger.Response())
+        goal = request.approach_goal
+        trig = self._dock_cb(Trigger.Request(), Trigger.Response(),
+                             goal if goal.header.frame_id else None)
         result = self._last_result
         response.success = trig.success
         response.error = "" if trig.success else trig.message
@@ -2111,7 +2136,82 @@ class TableDocker(Node):
             response.blocker_side = result.get("blocker_side") or ""
         return response
 
-    def _dock_cb(self, request, response):
+    # ------------------------------------------------- handover from nav2
+    def _stop_watch_cb(self, request, response):
+        self._watch_stop = True
+        response.success = True
+        return response
+
+    def _goal_in_odom(self, goal):
+        """(x, y, yaw) in odom of a PoseStamped, or None."""
+        Rt = self._lookup_Rt(self.odom_frame, goal.header.frame_id)
+        if Rt is None:
+            return None
+        R, t = Rt
+        p, q = goal.pose.position, goal.pose.orientation
+        x, y = self._xform_pt(R, t, (p.x, p.y))
+        ahead = self._xform_vec(R, quat_to_rot(q.x, q.y, q.z, q.w)[:2, 0])
+        return float(x), float(y), math.atan2(ahead[1], ahead[0])
+
+    def _watch_approach(self, goal, profile):
+        """Look for the surface while Nav2 drives to `goal`. Returns the plan once
+        nav_central has handed the base over, or None: this node must not move it then."""
+        last = None
+        while rclpy.ok() and not self._watch_stop:
+            self.clock.sleep(0.1)
+            goal_odom, robot = self._goal_in_odom(goal), self._robot_pose(self.odom_frame)
+            if goal_odom is None or robot is None \
+                    or math.dist(goal_odom[:2], robot[:2]) > self.handover_range:
+                last = None
+                continue
+            with self._lock:
+                self._remember = True
+                self._memory_since = self._now() - 2.0
+            shape = self.table_shape if profile.shape == "auto" else profile.shape
+            base = self._lookup_Rt(self.odom_frame, self.base_frame)
+            fit = self._fit_face(shape, base) if base and self._data_fresh() else None
+            if fit is None or not self._lock_face(fit, base):
+                last = None
+                continue
+            with self._lock:
+                face = self._face
+            steady = last is not None and same_face(last, face)
+            last = face
+            if not steady or not faces_goal(face, goal_odom):
+                continue
+            self._aim_odom = goal_odom[:2]
+            self._fix_target()
+            plan = self._direct_plan(profile)
+            if plan is None or not self._fast_path_ok(plan) or not self._can_stop_before(plan):
+                continue
+            if self._watch_stop or not self._take_base():
+                return None
+            if profile.shape == "auto":
+                profile.shape = "circle" if "radius" in fit else "line"
+            self.log("info", f"Took over from Nav2 {math.dist(plan['pose'][:2], robot[:2]):.2f}m "
+                             "before the dock pose")
+            self._publish_markers(self._face_in_base(), None, contour=fit["contour"])
+            return plan
+        return None
+
+    def _can_stop_before(self, plan):
+        """Whether the base can still brake before the planned dock pose."""
+        with self._lock:
+            odom = self._odom
+        pb = self._plan_in_base()
+        if odom is None or pb is None:
+            return False
+        v = odom.twist.twist.linear
+        return can_stop(math.hypot(v.x, v.y), float(pb["normal"] @ pb["q"]) - self.front)
+
+    def _take_base(self):
+        """Ask nav_central to stop Nav2 and leave the base to this node."""
+        if not self.release_client.service_is_ready():
+            return False
+        future = self.release_client.call_async(Trigger.Request())
+        return self._wait(future, RELEASE_BASE_TIMEOUT + 1.0) and future.result().success
+
+    def _dock_cb(self, request, response, goal=None):
         self._last_result = {}
         self._sync_footprint()
         profile = self._profile()
@@ -2123,12 +2223,12 @@ class TableDocker(Node):
             self._memory = {}
             self._scan_memory = {}
             self._memory_since = None
-            self._remember = True
+            self._remember = goal is None
             self._plan = None
             self._blocked = None
             scans = list(self._scan_buf)
         # nav2's costmap can miss chair legs: start from what the lidar just saw.
-        for scan in scans:
+        for scan in scans if goal is None else ():
             if (self.get_clock().now() - RclpyTime.from_msg(scan.header.stamp)).nanoseconds * 1e-9 <= 2.0:
                 self._remember_scan_hits(scan)
         self._dock_deadline = self._now() + self.dock_timeout
@@ -2138,9 +2238,19 @@ class TableDocker(Node):
         t_start = self._now()
         self._near_surface = False
         self._contact = False
-        start_pose = self._robot_pose(self.odom_frame)
         try:
-            response = self._dock(profile, response)
+            plan = None
+            if goal is not None:
+                self._dock_deadline, self._watch_stop = math.inf, False
+                plan = self._watch_approach(goal, profile)
+                if plan is None:
+                    response.success = False
+                    response.message = "No handover from Nav2"
+                    self.log("info", response.message)
+                    return response
+                self._dock_deadline, t_start = self._now() + self.dock_timeout, self._now()
+            start_pose = self._robot_pose(self.odom_frame)
+            response = self._dock(profile, response, plan)
             if not response.success:
                 # Only a dock that moved can have left the robot too close to the surface.
                 end_pose = self._robot_pose(self.odom_frame)
@@ -2158,6 +2268,7 @@ class TableDocker(Node):
         finally:
             self._dock_deadline = math.inf
             self._active_profile = None
+            self._aim_odom = None
             with self._lock:
                 self._remember = False
                 self._memory = {}
@@ -2165,7 +2276,16 @@ class TableDocker(Node):
                 self._memory_since = None
             self._reset_request()
 
-    def _dock(self, profile, response):
+    def _dock(self, profile, response, plan=None):
+        """Detect, plan and drive to the dock pose; `plan` comes from a handover."""
+        if plan is None:
+            plan = self._detect_and_plan(profile, response)
+        if plan is None:
+            return response
+        return self._drive_and_servo(profile, plan, response)
+
+    def _detect_and_plan(self, profile, response):
+        """The dock plan, or None with the reason in `response`."""
         t0 = self._now()
         fit = self._detect_and_lock(profile.shape)
         if fit is not None and profile.shape == "auto":
@@ -2177,7 +2297,7 @@ class TableDocker(Node):
             response.success = False
             response.message = "Could not detect a surface in front of the robot"
             self.log("error", response.message)
-            return response
+            return None
 
         e0 = reduce_angle_mod_pi(math.atan2(fit["normal"][1], fit["normal"][0]))
         shape_txt = f"circle r={fit['radius']:.3f}m" if "radius" in fit else "line"
@@ -2223,11 +2343,13 @@ class TableDocker(Node):
             response.success = False
             response.message = "No collision-free dock pose inside the reach band"
             self.log("error", response.message)
-            return response
+            return None
         self.log("info", f"Planned dock: gap={plan['gap']:.2f}m lateral_err={plan['lateral']:.2f}m "
                          f"cost={plan['cost']} ({plan['n_valid']}/{plan['n_total']} candidates free"
                          + ("" if plan["checked"] else ", no costmap") + ")")
+        return plan
 
+    def _drive_and_servo(self, profile, plan, response):
         # (b) Fast path straight in, else MPPI to the pre-dock pose with re-planning on arrival
         t0 = self._now()
         if self._fast_path_ok(plan):

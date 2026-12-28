@@ -43,6 +43,7 @@ MOVE_LOCATION_SERVICE = "/navigation/go_to_map_area"
 
 ### Dock to table/shelf service (nav_central -> table_docker): surface type + optional target
 DOCK_TABLE_SERVICE = "/navigation/dock_table"
+GO_TO_AND_DOCK_SERVICE = "/navigation/go_to_and_dock"
 GOAL_NAV_ACTION_SERVER = "/navigate_to_pose"
 
 ### Point-based navigation services
@@ -80,6 +81,11 @@ DOCK_PREVIEW_SERVICE = (
 DOCKER_DOCK_TABLE_SERVICE = "/table_docker/dock_table"
 # std_srvs/Trigger: table_docker asks nav_central to resume nav2, only when it needs MPPI.
 WAKE_NAV2_SERVICE = "/navigation/wake_nav2"
+# std_srvs/Trigger: table_docker asks nav_central for the base while Nav2 is driving.
+RELEASE_BASE_SERVICE = "/navigation/release_base"
+# std_srvs/Trigger: nav_central tells table_docker to stop watching for the surface.
+STOP_WATCH_SERVICE = "/table_docker/stop_watch"
+RELEASE_BASE_TIMEOUT = 2.0  # s for Nav2 to let go of the base
 # nav2 costmaps whose `footprint` parameter is the single source of the robot outline.
 LOCAL_COSTMAP_PARAMS = "/local_costmap/local_costmap"
 GLOBAL_COSTMAP_PARAMS = "/global_costmap/global_costmap"

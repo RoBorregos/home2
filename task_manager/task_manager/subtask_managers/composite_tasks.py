@@ -85,14 +85,16 @@ class CompositeTasks:
         if say:
             self.hri.say(f"Now I will go to the {(place or room).replace('_', ' ')}.", wait=False)
         # TODO(navigation): resolve the room from the sublocation inside move_to_location
-        status, _ = self.nav.move_to_location(room or self.room_of(place), place)
+        room = room or self.room_of(place)
+        if dock:
+            status, _ = self.nav.go_to_and_dock(
+                room, place, surface_type, target, check_reach=target is not None
+            )
+        else:
+            status, _ = self.nav.move_to_location(room, place)
         if status != Status.EXECUTION_SUCCESS:
             CLog.nav(self.node, "FAIL", f"Could not reach {place or room}.", level="error")
             return status
-        if dock:
-            self.nav.dock_table(
-                surface_type=surface_type, target=target, check_reach=target is not None
-            )
         return Status.EXECUTION_SUCCESS
 
     def shelf_scan(self, rescan: bool = False):

@@ -11,6 +11,9 @@ bool check_reach
 # DEPRECATED (kept for old callers): legacy front offset (m) when surface_type is
 # empty. 0.0 -> the 'default' surface profile.
 float32 offset
+# Set by nav_central only: goal Nav2 is still driving to. table_docker watches for the
+# surface on the way and docks only if nav_central hands the base over.
+geometry_msgs/PoseStamped approach_goal
 ---
 #Response
 bool success

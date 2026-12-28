@@ -66,6 +66,10 @@ from frida_constants.navigation_constants import(
         WAKE_NAV2_SERVICE,
         GLOBAL_COSTMAP_PARAMS,
         DOCK_TABLE_SERVICE,
+        GO_TO_AND_DOCK_SERVICE,
+        RELEASE_BASE_SERVICE,
+        RELEASE_BASE_TIMEOUT,
+        STOP_WATCH_SERVICE,
         PHASE_TIMES_TOPIC,
         NAV2_IDLE_PAUSE,
         )
@@ -77,11 +81,13 @@ from frida_interfaces.srv import (
         MoveLocation,
         NavQuery,
         DockTable,
+        GoToAndDock,
         GoToPose,
         GetRobotPose,
         ApproachPoint,
         GetAreaForPoint,
         )
+from nav_main.handover import BaseHandover
 from nav_main.idle_pause import IdlePause
 from nav_main.phase_timer import PhaseTimer, summary
 from nav_main.semantic.areas import area_for_point
@@ -100,6 +106,7 @@ from nav_main import approach_planner as ap
 # aborted. send_nav_goal keeps retrying (by default forever) until Nav2 reports
 # the goal SUCCEEDED, so a transient abort no longer leaves the robot stranded.
 NAV_GOAL_RETRY_DELAY = 2.0
+HANDED_OVER = "Handed over"
 APPROACH_DIRECT_ALIGN_RANGE = 2.0
 # Max time to wait for the arm pointer to home back to its normal pose before
 # returning from a nav goal. Bounded so a stuck/absent arm never blocks nav.
@@ -224,6 +231,8 @@ class Nav_Central(Node):
         
         self.move_location_srv = self.create_service(MoveLocation, MOVE_LOCATION_SERVICE, self.go_to_area, callback_group=self.service_group)
         self.dock_table_srv = self.create_service(DockTable, DOCK_TABLE_SERVICE, self.dock_table_callback, callback_group=self.service_group)
+        self.go_to_and_dock_srv = self.create_service(
+            GoToAndDock, GO_TO_AND_DOCK_SERVICE, self.go_to_and_dock_callback, callback_group=self.service_group)
         self.goal_action_client = ActionClient(self,NavigateToPose ,GOAL_NAV_ACTION_SERVER)
 
         # Path query service — distance/time between two areas without navigating
@@ -240,6 +249,14 @@ class Nav_Central(Node):
         self.wake_nav2_srv = self.create_service(
             Trigger, WAKE_NAV2_SERVICE, self._wake_nav2_callback,
             callback_group=self.rtab_service_group)
+
+        # Dock on the way: table_docker asks for the base while go_to_and_dock drives
+        self.handover = BaseHandover()
+        self.release_base_srv = self.create_service(
+            Trigger, RELEASE_BASE_SERVICE, self._release_base_callback,
+            callback_group=self.rtab_service_group)
+        self.stop_watch_client = self.create_client(
+            Trigger, STOP_WATCH_SERVICE, callback_group=self.rtab_service_group)
 
         # Follow person: orchestrates person_goal_smoother + initial NavigateToPose goal
         self.follow_person_srv = self.create_service(
@@ -880,10 +897,16 @@ class Nav_Central(Node):
                 self.get_clock().sleep_for(Duration(seconds=NAV_GOAL_RETRY_DELAY))
                 continue
 
+            self.handover.driving(goal_handle.cancel_goal_async)
             result_future = goal_handle.get_result_async()
             self._wait(result_future)
             self.timer.goal_ended()
             result = result_future.result()
+
+            if self.handover.goal_ended(
+                    result.status in (GoalStatus.STATUS_SUCCEEDED, GoalStatus.STATUS_CANCELED)):
+                self.nav_logger("info", "Goal_Handler -> Base handed over to table_docker")
+                return (True, HANDED_OVER)
 
             if result.status == GoalStatus.STATUS_SUCCEEDED:
                 self.nav_logger("info", "Goal_Handler -> Goal Reached")
@@ -925,6 +948,87 @@ class Nav_Central(Node):
         if not self._wait(future, DOCK_CLIENT_TIMEOUT):
             return None
         return future.result()
+
+    def _release_base_callback(self, request, response):
+        """Service: stop Nav2 and leave the base to table_docker."""
+        response.success = self.handover.request(RELEASE_BASE_TIMEOUT)
+        return response
+
+    def _stop_watch(self, watch):
+        """End table_docker's watch, unless it already has the base."""
+        self.handover.close()
+        # Repeated: the watch may start after the first request.
+        for _ in range(20):
+            if watch.done() or not self.stop_watch_client.service_is_ready():
+                return
+            self.stop_watch_client.call_async(Trigger.Request())
+            self._wait(watch, 0.25)
+
+    def go_to_and_dock_callback(self, request, response):
+        """Service: drive to a sublocation and dock there, on the way in if it is free."""
+        self.nav_logger("info", f"Go_To_And_Dock -> {request.location}/{request.sublocation} "
+                                f"(surface='{request.surface_type}')")
+        response.reach = "unchecked"
+        coords = None if self.areas_data is None else \
+            self._fetch_area_coords(request.location, request.sublocation)
+        if coords is None:
+            response.error = "Areas not loaded" if self.areas_data is None else "Area not found"
+            self.nav_logger("error", f"Go_To_And_Dock -> {response.error}")
+            return response
+        goal = self._pose_from_coords(coords)
+        dock = DockTable.Request(surface_type=request.surface_type, target=request.target,
+                                 check_reach=request.check_reach)
+        response.reached, res = self._navigate_and_dock(goal, dock)
+        if not response.reached:
+            response.error = "Navigation failed"
+        elif res is None:
+            response.error = "table_docker not available or dock timed out"
+        else:
+            for field in ("success", "error", "lateral_error", "reach", "target_blocked",
+                          "blocker", "blocker_side"):
+                setattr(response, field, getattr(res, field))
+        self.nav_logger("info" if response.success else "error",
+                        f"Go_To_And_Dock -> {'Docked' if response.success else response.error}")
+        return response
+
+    def _navigate_and_dock(self, goal, dock):
+        """Returns (reached, DockTable response or None)."""
+        watch = result = None
+        handed_over = False
+
+        def start_watch():
+            nonlocal watch
+            if self.dock_client.service_is_ready():
+                self.handover.open()
+                watch = self.dock_client.call_async(DockTable.Request(
+                    surface_type=dock.surface_type, target=dock.target,
+                    check_reach=dock.check_reach, approach_goal=goal))
+
+        def finish_dock(msg):
+            nonlocal result, handed_over
+            handed_over = msg == HANDED_OVER
+            if handed_over:
+                self.handover.close()
+                if self._wait(watch, DOCK_CLIENT_TIMEOUT):
+                    result = watch.result()
+                return
+            if watch is not None:
+                self._stop_watch(watch)
+            result = self._approach_table(dock)
+
+        with self.idle.in_use():
+            try:
+                ok, _ = self._navigate(goal, "Go_To_And_Dock", after=finish_dock,
+                                       before=start_watch, after_phase="dock")
+            finally:
+                if watch is not None and not handed_over:
+                    self._stop_watch(watch)
+            if handed_over and result is not None and not result.success:
+                # Docking from the way in failed: get to the goal and dock from there.
+                self.nav_logger("warn", f"Go_To_And_Dock -> {result.error}; docking from the goal")
+                watch = None
+                ok, _ = self._navigate(goal, "Go_To_And_Dock", after=finish_dock, after_phase="dock")
+        return ok, result
 
     def _wake_nav2_callback(self, request, response):
         """Service: resume nav2 for a dock that needs MPPI."""
@@ -1017,26 +1121,29 @@ class Nav_Central(Node):
         if not self.idle.keeps_awake:
             self._set_paused(True)
 
-    def _navigate(self, goal, tag, behavior_tree=None, after=None):
+    def _navigate(self, goal, tag, behavior_tree=None, after=None, **hooks):
         """Shared goal pipeline: back off a docked surface (so nav2 doesn't plan
         from inside the inflation zone), resume + clear costmaps if needed, drive and
         run `after` on success while nav2 is still up. Returns (ok, msg)."""
-        ok, msg, _ = self._navigate_any([goal], tag, behavior_tree, after)
+        ok, msg, _ = self._navigate_any([goal], tag, behavior_tree, after, **hooks)
         return (ok, msg)
 
-    def _navigate_any(self, goals, tag, behavior_tree=None, after=None):
+    def _navigate_any(self, goals, tag, behavior_tree=None, after=None, before=None, after_phase="align"):
         """_navigate to the first of `goals` (best first) that Nav2 can reach.
+        `before` runs once ready to drive; `after(msg)` is timed as `after_phase`.
         Returns (ok, msg, index of the goal)."""
         with self.idle.in_use():
-            return self._drive_goals(goals, tag, behavior_tree, after)
+            return self._drive_goals(goals, tag, behavior_tree, after, before, after_phase)
 
-    def _drive_goals(self, goals, tag, behavior_tree, after):
+    def _drive_goals(self, goals, tag, behavior_tree, after, before, after_phase):
         self.timer.begin(tag)
         ok, msg, i = False, "", 0
         try:
             self._undock_and_resume()
             if not self._ready_to_drive(tag):
                 return (False, "Navigation not initialized", 0)
+            if before:
+                before()
             for i, goal in enumerate(goals):
                 # Fallbacks get 2 attempts each; the last one keeps retrying
                 last = i == len(goals) - 1
@@ -1045,8 +1152,8 @@ class Nav_Central(Node):
                     break
                 self.nav_logger("warn", f"{tag} -> candidate {i} failed ({msg}), trying next")
             if ok and after:
-                with self.timer.phase("align"):
-                    after()
+                with self.timer.phase(after_phase):
+                    after(msg)
             with self.timer.phase("pause"):
                 self._release()
             return (ok, msg, i)
@@ -1182,7 +1289,7 @@ class Nav_Central(Node):
         # still up; a failure here fails the whole request.
         align_ok = True
 
-        def _after():
+        def _after(_):
             nonlocal align_ok
             if align in ("left", "right"):
                 if not self._align_parallel(tx, ty, align, request.final_distance):

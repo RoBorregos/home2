@@ -47,6 +47,7 @@ if(BUILD_TESTING)
   ament_add_pytest_test(test_approach_planner test/test_approach_planner.py)
   ament_add_pytest_test(test_door_window test/test_door_window.py)
   ament_add_pytest_test(test_follow_planner test/test_follow_planner.py)
+  ament_add_pytest_test(test_handover test/test_handover.py)
   ament_add_pytest_test(test_nav_timing test/test_nav_timing.py)
   ament_add_pytest_test(test_semantic_nav test/test_semantic_nav.py)
 

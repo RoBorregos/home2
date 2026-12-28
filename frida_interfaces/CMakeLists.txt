@@ -94,6 +94,7 @@ set(navigation_files
   "navigation/srv/MoveLocation.srv"
   "navigation/srv/NavQuery.srv"
   "navigation/srv/DockTable.srv"
+  "navigation/srv/GoToAndDock.srv"
   "navigation/srv/GetRobotPose.srv"
   "navigation/srv/GoToPose.srv"
   "navigation/srv/ApproachPoint.srv"

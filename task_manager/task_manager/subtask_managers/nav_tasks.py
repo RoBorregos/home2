@@ -26,6 +26,7 @@ from frida_constants.navigation_constants import (
     RESUME_NAV_SERVICE,
     DOCK_TABLE_SERVICE,
     DOCK_TABLE_TIMEOUT,
+    GO_TO_AND_DOCK_SERVICE,
     DOCKED_TOPIC,
     GO_TO_POSE_SERVICE,
     GET_ROBOT_POSE_SERVICE,
@@ -40,6 +41,7 @@ from frida_interfaces.srv import (
     MoveLocation,
     NavQuery,
     DockTable,
+    GoToAndDock,
     GoToPose,
     GetRobotPose,
     ApproachPoint,
@@ -103,6 +105,7 @@ class NavigationTasks:
         self.follow_person_srv = self.node.create_client(SetBool, FOLLOW_PERSON_NAV_SERVICE)
         self.nav_query_srv = self.node.create_client(NavQuery, NAV_QUERY_SERVICE)
         self.dock_table_srv = self.node.create_client(DockTable, DOCK_TABLE_SERVICE)
+        self.go_to_and_dock_srv = self.node.create_client(GoToAndDock, GO_TO_AND_DOCK_SERVICE)
         self.go_to_pose_srv = self.node.create_client(GoToPose, GO_TO_POSE_SERVICE)
         self.get_robot_pose_srv = self.node.create_client(GetRobotPose, GET_ROBOT_POSE_SERVICE)
         self.approach_point_srv = self.node.create_client(ApproachPoint, APPROACH_POINT_SERVICE)
@@ -144,6 +147,7 @@ class NavigationTasks:
                 "follow_person_srv": {"client": self.follow_person_srv, "type": "service"},
                 "nav_query_srv": {"client": self.nav_query_srv, "type": "service"},
                 "dock_table_srv": {"client": self.dock_table_srv, "type": "service"},
+                "go_to_and_dock_srv": {"client": self.go_to_and_dock_srv, "type": "service"},
                 "get_area_for_point_srv": {
                     "client": self.get_area_for_point_srv,
                     "type": "service",
@@ -541,7 +545,49 @@ class NavigationTasks:
         request.check_reach = bool(check_reach and target is not None)
         future = self.dock_table_srv.call_async(request)
         rclpy.spin_until_future_complete(self.node, future, timeout_sec=DOCK_TIMEOUT)
+        return self._dock_status(future.result())
+
+    def go_to_and_dock(
+        self, location, sublocation, surface_type="", target=None, check_reach: bool = False
+    ):
+        """Move to an areas json location and dock there, without stopping in between when
+        the way in is free. An error means it was not reached; see `docked` for the dock."""
+        self.last_dock_result = {}
+        self.docked = False
+        status, error, self.docked = self._go_to_and_dock(
+            location, sublocation, surface_type, target, check_reach
+        )
+        return status, error
+
+    @mockable(return_value=(Status.EXECUTION_SUCCESS, "", True), delay=5)
+    @service_check(
+        "go_to_and_dock_srv",
+        (Status.EXECUTION_ERROR, "Service not started", False),
+        timeout=SUBTASK_MANAGER.SERVICE_TIMEOUT.value,
+    )
+    def _go_to_and_dock(self, location, sublocation, surface_type, target, check_reach):
+        CLog.nav(self.node, "MOVE", f"Requesting {location} - {sublocation} and dock")
+        request = GoToAndDock.Request()
+        request.location = location
+        request.sublocation = sublocation or "safe_place"
+        request.surface_type = surface_type
+        if target is not None:
+            request.target = target
+        request.check_reach = bool(check_reach and target is not None)
+        future = self.go_to_and_dock_srv.call_async(request)
+        rclpy.spin_until_future_complete(
+            self.node, future, timeout_sec=NAV_GOAL_TIMEOUT + DOCK_TIMEOUT
+        )
         result = future.result()
+        if result is None or not result.reached:
+            error = result.error if result is not None else "Error with request"
+            CLog.nav(self.node, "ERROR", f"Goal failed: {error}")
+            return (Status.EXECUTION_ERROR, error, False)
+        docked = self._dock_status(result)[0] == Status.EXECUTION_SUCCESS
+        return (Status.EXECUTION_SUCCESS, "", docked)
+
+    def _dock_status(self, result):
+        """Log a dock result and keep its diagnostics in `last_dock_result`."""
         if result is not None:
             self.last_dock_result = {
                 "lateral_error": result.lateral_error,
