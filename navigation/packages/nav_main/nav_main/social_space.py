@@ -2,6 +2,7 @@
 
 import math
 from collections import namedtuple
+from itertools import combinations
 
 import numpy as np
 
@@ -172,13 +173,28 @@ def approach_penalty(person, people, groups, robot):
     return penalty
 
 
+def _cut(p, q, a, b):
+    """Whether the segments p-q and a-b cut each other."""
+
+    def side(o, u, v):
+        return (u[0] - o[0]) * (v[1] - o[1]) - (u[1] - o[1]) * (v[0] - o[0])
+
+    return side(a, b, p) * side(a, b, q) < 0 and side(p, q, a) * side(p, q, b) <= 0
+
+
 def crossed_group(path, groups):
     """(group, index of the path point where it starts) of the first group the path crosses."""
-    # A robot that is already inside has to come out
-    groups = [g for g in groups if not in_group(g, *path[0])]
-    for i, (x, y) in enumerate(path):
-        for g in groups:
-            if in_group(g, x, y):
+    # A robot at the edge of a group may leave it, but not pass between its people
+    edge = [in_group(g, *path[0]) for g in groups]
+    for i, p in enumerate(path):
+        for g, started_in in zip(groups, edge):
+            if not started_in:
+                if in_group(g, *p):
+                    return g, i
+            elif i and any(
+                _cut(path[i - 1], p, (a.x, a.y), (b.x, b.y))
+                for a, b in combinations(g.members, 2)
+            ):
                 return g, i
     return None, None
 

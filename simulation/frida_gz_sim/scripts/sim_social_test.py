@@ -47,6 +47,12 @@ SCENARIOS = {
         "start": (-2.0, -9.6, E),
         "people": [(0.9, -9.6, W), (-0.9, -8.8, S), (-0.9, -10.4, N)],
     },
+    # The same, but they are noticed once the robot is already driving
+    "group_late": {
+        "start": (-2.0, -9.6, E),
+        "people": [(0.9, -9.6, W), (-0.9, -8.8, S), (-0.9, -10.4, N)],
+        "late": 1.0,
+    },
     # Someone sitting who shows the side to the robot
     "seated": {
         "start": (-2.0, -9.6, E),
@@ -133,6 +139,7 @@ class SimSocialTest(SimFollowTest):
         self.people, self.seated, self.trail, self.said = [], False, [], []
         self.leave = None
         self.recording = False
+        self.unseen_until = 0.0
         self.people_pub = self.create_publisher(PeopleState, PEOPLE_TOPIC, 10)
         self.create_timer(0.25, self._publish_people)
         self.create_timer(0.1, self._record)
@@ -167,7 +174,7 @@ class SimSocialTest(SimFollowTest):
 
     def _publish_people(self):
         """What a camera on the base would tell, with 3 cm of noise."""
-        if self.robot is None:
+        if self.robot is None or self.now_s() < self.unseen_until:
             return
         rx, ry, ryaw = self.robot
         msg = PeopleState()
@@ -229,14 +236,17 @@ class SimSocialTest(SimFollowTest):
         self.leave = [moved(p) for p in sc.get("leave", [])]
         self.seated = sc.get("seated", False)
         self.trail, self.said = [], []
+        if "late" in sc:
+            self.unseen_until = math.inf
         self._spawn()
-        self.wait(6.0)  # vision and the costmap notice them
+        self.wait_sim(2.0)  # vision and the costmap notice them
 
         point = PointStamped()
         point.header.frame_id = "map"
         point.point.x, point.point.y = self.people[0][:2]
         point.point.z = 1.0
         start = self.now_s()
+        self.unseen_until = start + sc.get("late", 0.0)
         self.recording = True
         status = self.tasks.approach_person(point, standoff=STANDOFF)
         self.wait(1.0)
@@ -247,8 +257,13 @@ class SimSocialTest(SimFollowTest):
         )
         self._remove()
         self.people = []
-        self.wait(2.0)
+        self.wait_sim(2.0)
         return result
+
+    def wait_sim(self, seconds):
+        end = self.now_s() + seconds
+        while self.now_s() < end:
+            self.wait(0.1)
 
     def now_s(self):
         return self.get_clock().now().nanoseconds / 1e9

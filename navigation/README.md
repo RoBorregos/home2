@@ -465,7 +465,7 @@ People who leave are forgotten after 1.5 s if the camera sees their place, or 20
 empty while the robot follows a person.
 
 `approach_point` uses the same people. It stops diagonally in front of the person at the point, away from the
-others and out of any group. If the way crosses a group it waits before it and answers `blocked_by: people`;
+others and out of any group. If a group shows up in the way while driving, it stops and plans again. If the way crosses a group it waits before it and answers `blocked_by: people`;
 `composite_tasks.approach_person` then asks to pass, waits 3 s and, if they stay, calls it with
 `allow_crossing`.
 

@@ -322,9 +322,11 @@ class Nav_Central(Node):
             lambda msg: setattr(self, "_static_grid", msg), 1,
             callback_group=self.service_group)
 
+        # Not in service_group: people also have to arrive while a service is driving
         self._people, self._people_time = [], 0.0
+        self._plan, self._avoiding, self._group_ahead, self._goal_handle = [], False, False, None
         self.create_subscription(
-            PeopleState, NAV_PEOPLE_TOPIC, self._people_cb, 1, callback_group=self.service_group)
+            PeopleState, NAV_PEOPLE_TOPIC, self._people_cb, 1, callback_group=self.lidar_group)
 
         # Base placement (approach_point + legacy dock offsets): same footprint as
         # nav2's costmaps and the reach bands in approach_profiles.yaml.
@@ -347,7 +349,7 @@ class Nav_Central(Node):
         self.create_subscription(
             Odometry, odom_topic, self._odom_cb, qos_profile_sensor_data, callback_group=self.lidar_group)
         self.create_subscription(
-            Path, '/plan', lambda _: self.timer.path_received(), 10, callback_group=self.lidar_group)
+            Path, '/plan', self._plan_cb, 10, callback_group=self.lidar_group)
 
         # Nav2 stays active between goals and pauses after nav2_idle_pause seconds unused
         idle_pause = self.declare_parameter('nav2_idle_pause', NAV2_IDLE_PAUSE).value
@@ -908,9 +910,11 @@ class Nav_Central(Node):
                 continue
 
             self.handover.driving(goal_handle.cancel_goal_async)
+            self._goal_handle = goal_handle
             result_future = goal_handle.get_result_async()
             self._wait(result_future)
             self.timer.goal_ended()
+            self._goal_handle = None
             result = result_future.result()
 
             if self.handover.goal_ended(
@@ -921,6 +925,9 @@ class Nav_Central(Node):
             if result.status == GoalStatus.STATUS_SUCCEEDED:
                 self.nav_logger("info", "Goal_Handler -> Goal Reached")
                 return (True, "Goal Finished")
+
+            if self._group_ahead:
+                return (False, "a group of people is ahead")
 
             self._costmaps_stale = True
             self.nav_logger("warn", f"Goal_Handler -> Goal did not succeed (status={result.status}, attempt {attempt}), retrying ...")
@@ -1158,7 +1165,7 @@ class Nav_Central(Node):
                 # Fallbacks get 2 attempts each; the last one keeps retrying
                 last = i == len(goals) - 1
                 ok, msg = self.send_nav_goal(goal, behavior_tree, None if last else 2)
-                if ok or last:
+                if ok or last or self._group_ahead:
                     break
                 self.nav_logger("warn", f"{tag} -> candidate {i} failed ({msg}), trying next")
             if ok and after:
@@ -1221,8 +1228,19 @@ class Nav_Central(Node):
         return response
 
     def approach_point_callback(self, request, response):
-        """Approach a person/object seen by vision, trying the next-best poses if nav2
-        cannot reach the first one."""
+        """Approach a person/object seen by vision. If a group shows up in the way while
+        driving, stop and plan again, as other poses may have a free way."""
+        for _ in range(3):
+            self._group_ahead = False
+            response = self._approach_point(request, response)
+            if not self._group_ahead:
+                return response
+        response.blocked_by = BLOCKED_BY_PEOPLE
+        self._group_ahead = False
+        return response
+
+    def _approach_point(self, request, response):
+        """One approach, trying the next-best poses if nav2 cannot reach the first one."""
         prof = self._point_profiles.get('default') or ap.ReachProfile(0.65, 0.50, 0.95)
         if request.standoff > 0.0:
             # Caller's standoff is the preferred distance; same band width as before
@@ -1325,7 +1343,11 @@ class Nav_Central(Node):
                 # yaw — make sure the base front actually points at the person.
                 self._face_target(tx, ty)
 
-        ok, msg, i = self._navigate_any(goals, "Approach_Point", after=_after)
+        self._plan, self._avoiding = [], not request.allow_crossing
+        try:
+            ok, msg, i = self._navigate_any(goals, "Approach_Point", after=_after)
+        finally:
+            self._avoiding = False
         response.goal = goals[i]
         if ok and not align_ok:
             ok, msg = False, "parallel alignment failed"
@@ -1469,6 +1491,23 @@ class Nav_Central(Node):
                           p.seated)
             for p in msg.people]
         self._people_time = t.monotonic()
+        self._stop_before_group()
+
+    def _plan_cb(self, msg):
+        self.timer.path_received()
+        self._plan = [(p.pose.position.x, p.pose.position.y) for p in msg.poses]
+        self._stop_before_group()
+
+    def _stop_before_group(self):
+        """Cancel the goal of approach_point when the way it follows now crosses a group."""
+        goal_handle = self._goal_handle
+        if not self._avoiding or self._group_ahead or goal_handle is None or not self._plan:
+            return
+        if social.crossed_group(self._plan, social.find_groups(self._people_now()))[0] is None:
+            return
+        self._group_ahead = True
+        self.nav_logger("warn", "Approach_Point -> a group of people is ahead, planning again")
+        goal_handle.cancel_goal_async()
 
     def _people_now(self):
         return self._people if t.monotonic() - self._people_time < PEOPLE_MAX_AGE else []

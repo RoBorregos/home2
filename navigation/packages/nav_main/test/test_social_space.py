@@ -139,9 +139,12 @@ def test_path_through_a_group_and_where_to_wait():
     assert social.crossed_group(around, groups) == (None, None)
 
 
-def test_robot_inside_a_group_can_leave():
+def test_robot_at_the_edge_of_a_group_can_leave_but_not_pass_between():
     groups = social.find_groups([A, B])
-    assert social.crossed_group([(0.8, 0.0), (0.8, 1.0)], groups) == (None, None)
+    assert social.crossed_group([(0.8, -0.3), (0.8, -1.0)], groups) == (None, None)
+    group, i = social.crossed_group([(0.8, -0.3), (0.8, -0.1), (0.8, 0.1)], groups)
+    assert group is groups[0]
+    assert i == 2
 
 
 def test_speed_near_people():

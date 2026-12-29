@@ -300,7 +300,8 @@ ros2 launch frida_gz_sim sim_nav.launch.py use_social:=true
 ros2 run frida_gz_sim sim_social_test.py --ros-args -p use_sim_time:=true -p repeat:=10 -p tag:=layer
 ```
 
-Scenarios: `bystander`, `group` (two people talking across the way), `seated`, `blocked` (a group in the only
+Scenarios: `bystander`, `group` (two people talking across the way), `group_late` (the
+same, seen 1 s after the robot starts driving), `seated`, `blocked` (a group in the only
 short way that stays) and `blocked_leave` (one that makes way). People move ±12 cm between runs. A run passes if
 the robot arrives, stays at least 0.5 m from the others, does not cross the group unless it is `blocked`, stops
 within 60° of the person's front and looks at them. Results: `logs/social_test_<tag>.json`.
