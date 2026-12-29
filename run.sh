@@ -43,6 +43,7 @@ Available Areas:
   simulation         Spins up the Gazebo simulation (pick and place, or navigation).
   integration        Spins up the complete integration environment.
   zed                Starts the ZED camera in a container (with CycloneDDS SHM).
+  realsense          Starts the fixed RealSense D435 camera in a container.
   frida_interfaces   Builds and configures FRIDA's custom interfaces/messages.
 
 Competition Tasks:
@@ -100,7 +101,7 @@ case $INPUT in
   --hric|--ppc|--gpsr|--dlc|--restaurant|--finals|--safety)
     run_task "$@"
     ;;
-  vision|manipulation|navigation|integration|hri|zed|display|roudi|simulation)
+  vision|manipulation|navigation|integration|hri|zed|realsense|display|roudi|simulation)
     run_area "$@"
     ;;
   --update-map)

@@ -1,0 +1,38 @@
+services:
+  realsense:
+    container_name: home2-realsense
+    build:
+      context: ../..
+      dockerfile: docker/realsense/Dockerfile.l4t
+      args:
+        BASE_IMAGE: roborregos/home2:l4t_base
+    image: roborregos/home2:realsense-l4t
+    volumes:
+      - /dev:/dev
+    network_mode: host
+    ipc: host
+    user: ${LOCAL_USER_ID}:${LOCAL_GROUP_ID}
+    privileged: true
+    # Off navigation's reserved cores
+    cpuset: "${COMPUTE_CPUSET:-4-11}"
+    environment:
+      CYCLONE_INTERFACE: ${CYCLONE_INTERFACE:-}
+      # SHM off because this node also publishes tf_static (the ZED disables SHM for its
+      # TF publisher too); enable it with RouDi if loopback image traffic costs too much CPU
+      CYCLONE_SHM: "0"
+    tty: true
+    stdin_open: true
+    # Publish_tf only covers realsense_link -> its optical frames.
+    command: >
+      bash -c "
+      source /opt/ros/jazzy/setup.bash;
+      source /usr/local/bin/cyclonedds_setup.sh;
+      exec ros2 run realsense2_camera realsense2_camera_node
+      --ros-args
+      -r __ns:=/realsense
+      -r __node:=realsense_node
+      -p camera_name:=realsense
+      -p rgb_camera.color_profile:=640x360x30
+      -p depth_module.depth_profile:=640x360x30
+      -p align_depth.enable:=true
+      -p publish_tf:=true"

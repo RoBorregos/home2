@@ -1,0 +1,9 @@
+ARG BASE_IMAGE=roborregos/home2:l4t_base
+FROM ${BASE_IMAGE}
+
+ARG ROS_DISTRO=jazzy
+
+# Driver + librealsense2 come prebuilt from the ROS apt repo (arm64)
+RUN sudo apt-get update -qq && \
+    sudo apt-get install -y -qq ros-${ROS_DISTRO}-realsense2-camera && \
+    sudo rm -rf /var/lib/apt/lists/*
