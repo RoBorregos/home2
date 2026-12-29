@@ -79,24 +79,7 @@ Only what the pick-and-place path uses.
 git submodule update --init --recursive manipulation/packages/
 ```
 
-**`ufactory_teleop`** (our fork of UFACTORY's Xbox / SpaceMouse / Gello teleop) is plain Python, not a ROS package: colcon
-skips it (its traceback is harmless) and `.bash_aliases` puts it on `PYTHONPATH`. Its pip dependencies are in the
-image, so run `./run.sh manipulation --build-image` once. Pika and UMI are not set up: on the Orin
-there is no Python 3.12 build of `pysurvive`, and UMI's bundled SDK is x86-only.
-
-It drives the xArm directly, so **stop the manipulation launch first**. On connect it **moves the arm to `table_stare`**
-(no collision checking) and **sets collision sensitivity to 0**; clear the area first. In the container:
-
-```bash
-sudo chmod a+rw /dev/input/eventX   # your controller
-cd /workspace/src/manipulation/packages/ufactory_teleop/xbox_teleop
-python3 uf_robot_xbox_teleop.py --config config/frida_xbox_teleop.yaml
-```
-
-Our fork adds FRIDA's gripper: it opens at startup and **LB toggles it**, even before motion is activated. START and
-SELECT are swapped on Linux: hold View + Menu to activate, hold View alone to level the tool, and hold Menu alone to go
-to `table_stare` (joint motion, no collision checking). SpaceMouse and Gello need `robot_ip` set in their config and don't
-control FRIDA's gripper.
+Xbox teleop (stop the manipulation launch first; the arm moves to `table_stare` on start): `./run.sh manipulation --teleop`
 
 ### Shared, outside `manipulation/`
 

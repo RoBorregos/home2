@@ -50,6 +50,10 @@ case $TASK in
     "--restaurant")
         RUN="ros2 launch manipulation_general restaurant.launch.py"
         ;;
+    "--teleop")
+        SETUP="true"  # plain Python: no ROS setup or build
+        RUN="bash /workspace/src/docker/manipulation/teleop.sh"
+        ;;
     *)
         RUN="bash"
         ;;
@@ -62,7 +66,7 @@ if [ "$UPLOAD_IMAGE" == "true" ]; then
   ensure_and_upload_image "roborregos/home2:manipulation-${ENV_TYPE}" "$COMPOSE"
 fi
 
-if [ "$RUN" = "bash" ] && [ -z "$DETACHED" ]; then
+if [ "$TASK" = "--teleop" ] || { [ "$RUN" = "bash" ] && [ -z "$DETACHED" ]; }; then
     ALREADY_RUNNING=$(docker ps -q -f name="manipulation")
     if [ -z "$ALREADY_RUNNING" ] || [ -n "$BUILD_IMAGE" ]; then
         docker compose -f "$COMPOSE" up -d $BUILD_IMAGE
