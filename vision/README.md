@@ -245,6 +245,7 @@ The benchmark behind the defaults: [`benchmarks/embedding_gallery/`](benchmarks/
 | `face_recognition` | Learns and recognizes faces; drives the arm's face following | srvs `SaveName`@`new_name`, `SaveName`@`follow_by_name`; pubs `/vision/follow_face`, `/vision/person_list` | InsightFace `buffalo_sc` |
 | `restaurant_commands` | Maps waving customers onto table positions | srv `CustomerTables` | — (delegates) |
 | `customer_node` | Finds seated / waving customers in the full frame | srv `Customer` | pose via `DetectPose` |
+| `tshirt_keypoints_node` | Draws the 12 T-shirt keypoints seen by the fixed RealSense (points check only, no 3D yet) | pub `/vision/tshirt_keypoints_image` | MaxViT-UNet `tshirt_keypoints_7tb7b4bv.pt` |
 | `image_orienter` | The single camera-rotation point (see Concepts) | pub `/vision/camera/image_oriented` | — |
 | `zed_simulator` | Publishes a plain webcam onto the ZED topics for laptop dev | params `video_id`, `use_zed`, `visualize` | — |
 
