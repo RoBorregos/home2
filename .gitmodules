@@ -26,3 +26,6 @@
 [submodule "navigation/packages/ira_laser_tools"]
 	path = navigation/packages/ira_laser_tools
 	url = https://github.com/ryanpennings/ira_laser_tools
+[submodule "manipulation/packages/ufactory_teleop"]
+	path = manipulation/packages/ufactory_teleop
+	url = https://github.com/xArm-Developer/ufactory_teleop.git

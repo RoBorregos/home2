@@ -12,3 +12,10 @@ ftfy
 regex
 tqdm
 clip @ git+https://github.com/openai/CLIP.git
+# ufactory_teleop submodule (xbox, spacemouse, gello): same gello pin as its pyproject.toml
+xarm-python-sdk
+inputs
+evdev
+hidapi
+dynamixel-sdk
+gello @ https://github.com/xArm-Developer/gello_software/archive/523437fa4615155813124efeae26fdef32e546a0.tar.gz
