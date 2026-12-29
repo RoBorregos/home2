@@ -29,6 +29,7 @@ from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from rclpy.time import Time
 from std_msgs.msg import String
+from tf2_msgs.msg import TFMessage
 
 LATCHED = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
 
@@ -40,6 +41,32 @@ def rotation(q):
         [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
         [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)],
     ])
+
+
+class TfReader:
+    """Reads the queued TF only when a pose is asked for.
+
+    A TransformListener wakes Python for every message, which costs more than the layer itself.
+    """
+
+    def __init__(self):
+        self.buffer = tf2_ros.Buffer()
+        # Never spun; without the launch arguments, which would give it the name of the main node
+        self.node = rclpy.create_node("social_costmap_tf", use_global_arguments=False)
+        static = QoSProfile(depth=100, durability=DurabilityPolicy.TRANSIENT_LOCAL)
+        self.subs = [
+            (self.node.create_subscription(TFMessage, topic, lambda _: None, qos), add)
+            for topic, qos, add in (
+                ("/tf_static", static, self.buffer.set_transform_static),
+                ("/tf", 200, self.buffer.set_transform))]
+
+    def lookup(self, target, source, when):
+        for sub, add in self.subs:
+            with sub.handle:
+                while (taken := sub.handle.take_message(sub.msg_type, sub.raw)) is not None:
+                    for transform in taken[0].transforms:
+                        add(transform, "social_costmap")
+        return self.buffer.lookup_transform(target, source, when).transform
 
 
 class SocialCostmap(Node):
@@ -56,8 +83,7 @@ class SocialCostmap(Node):
         self.boxes = deque(maxlen=3)
         self.limit = None
         self.following = False
-        self.tf = tf2_ros.Buffer()
-        self.tf_listener = tf2_ros.TransformListener(self.tf, self)
+        self.tf = TfReader()
         self.grid_pub = self.create_publisher(OccupancyGrid, SOCIAL_GRID_TOPIC, LATCHED)
         self.patch_pub = self.create_publisher(
             OccupancyGridUpdate, SOCIAL_GRID_TOPIC + "_updates", 10)
@@ -76,7 +102,7 @@ class SocialCostmap(Node):
         """(rotation, translation) of a frame in the map, or None."""
         for when in ([Time.from_msg(stamp)] if stamp else []) + [Time()]:
             try:
-                t = self.tf.lookup_transform("map", frame, when).transform
+                t = self.tf.lookup("map", frame, when)
                 p = t.translation
                 return rotation(t.rotation), np.array([p.x, p.y, p.z])
             except tf2_ros.TransformException:
