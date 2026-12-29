@@ -355,7 +355,8 @@ planner_server:
     GridBased:
       plugin: "nav2_navfn_planner::NavfnPlanner"   # Nav2 1.4.0 dropped the slash-style plugin name
       tolerance: 0.5
-      use_astar: true
+      # A* often fails to trace the path it found (navigation2 #4655)
+      use_astar: false
       allow_unknown: true
 
 smoother_server:
