@@ -28,4 +28,4 @@
 	url = https://github.com/ryanpennings/ira_laser_tools
 [submodule "manipulation/packages/ufactory_teleop"]
 	path = manipulation/packages/ufactory_teleop
-	url = https://github.com/xArm-Developer/ufactory_teleop.git
+	url = https://github.com/RoBorregos/ufactory_teleop.git
