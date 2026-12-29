@@ -14,11 +14,12 @@ from frida_constants.vision_constants import (
     COUNT_BY_GESTURE_TOPIC,
     FOLLOW_BY_TOPIC,
     FOLLOW_TOPIC,
+    PEOPLE_TOPIC,
     PERSON_LIST_TOPIC,
     PERSON_NAME_TOPIC,
     SAVE_NAME_TOPIC,
 )
-from frida_interfaces.msg import Person, PersonList
+from frida_interfaces.msg import PeopleState, Person, PersonList, PersonState
 from frida_interfaces.srv import CountByPose, SaveName
 from geometry_msgs.msg import Point, PointStamped
 from rclpy.callback_groups import ReentrantCallbackGroup
@@ -45,6 +46,8 @@ GESTURE_RANGE, FACE_RANGE = 4.5, 3.0
 # Time the gesture service takes, and the delay of the face node to notice a new speaker (s)
 GESTURE_DELAY, TALKING_DELAY = 0.5, 2.0
 FACE_HZ = 5.0
+# Rate and range (m) of the positions of people that navigation reads
+PEOPLE_HZ, PEOPLE_RANGE = 4.0, 6.0
 # How far away someone can be greeted (m)
 GREETING_RANGE = 3.0
 # Angle from the camera axis of the people a greeting can be for (deg)
@@ -97,6 +100,7 @@ class Director(Node):
         self.face_pub = self.create_publisher(Point, FOLLOW_TOPIC, 10)
         self.name_pub = self.create_publisher(String, PERSON_NAME_TOPIC, 10)
         self.list_pub = self.create_publisher(PersonList, PERSON_LIST_TOPIC, 10)
+        self.people_pub = self.create_publisher(PeopleState, PEOPLE_TOPIC, 10)
         self.create_subscription(Bool, FACE_ACTIVE_TOPIC, self._on_active, 10)
         for srv_type, name, handler in (
             (CountByPose, COUNT_BY_GESTURE_TOPIC, self._count_gesture),
@@ -112,6 +116,7 @@ class Director(Node):
         self.create_timer(0.1, self._watch)
         self.create_timer(MOVE_PERIOD, self._move_guests, callback_group=group)
         self.create_timer(1.0 / FACE_HZ, self._publish_faces, callback_group=group)
+        self.create_timer(1.0 / PEOPLE_HZ, self._publish_people, callback_group=group)
         self.get_logger().info(f"HRIC director ready (llm={llm})")
 
     # ── Notes to the referee ──
@@ -351,6 +356,32 @@ class Director(Node):
         self.face_pub.publish(Point(x=float(right), y=float(up)))
         name = self.names.get(person["id"], "Unknown")
         self.name_pub.publish(String(data=name))
+
+    def _publish_people(self):
+        """Position and facing of everyone in the image, in the camera frame."""
+        camera = self.camera()
+        if camera is None:
+            return
+        msg = PeopleState()
+        msg.header.frame_id = CAMERA_FRAME
+        msg.header.stamp = self.get_clock().now().to_msg()
+        for i, person in enumerate(self.cast.values()):
+            p = self.in_camera(person, people.BODY_Z)
+            # A close person is cut by the image but still seen
+            if (
+                self.in_image(p) is None
+                and self.in_image(self.in_camera(person, people.HEAD_Z)) is None
+            ):
+                continue
+            if p[2] > PEOPLE_RANGE:
+                continue
+            yaw = person["pose"][2]
+            facing = camera[1].inv().apply([math.cos(yaw), math.sin(yaw), 0.0])
+            state = PersonState(id=i)
+            state.position.x, state.position.y, state.position.z = map(float, p)
+            state.facing.x, state.facing.y, state.facing.z = map(float, facing)
+            msg.people.append(state)
+        self.people_pub.publish(msg)
 
     def _count_gesture(self, request, response):
         self.speech.sleep(GESTURE_DELAY)
