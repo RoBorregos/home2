@@ -1562,6 +1562,11 @@ class HRITasks:
         )
         return [Location(**json.loads(r)) for r in raw]
 
+    def is_location_unknown(self, name: str) -> bool:
+        """True if no place is close to the name (needs HRI_ASR_MATCHING). start_location is in
+        every map, so no match for it means that the service or its table is down."""
+        return not self.query_location(name) and bool(self.query_location("start_location"))
+
     @mockable(
         return_value=(
             Status.EXECUTION_SUCCESS,

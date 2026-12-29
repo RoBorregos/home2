@@ -26,6 +26,7 @@ from task_manager.gpsr.bt_builder import build_tree, render_tree_ascii
 from task_manager.gpsr.merger import merge
 from task_manager.gpsr.plan_checklist import PlanChecklist
 from task_manager.gpsr.timeouts import GLOBAL_BUDGET_S, PARALLEL_INTERPRET_TIMEOUT_S
+from task_manager.gpsr.unknown_locations import resolve_unknown_locations
 from task_manager.subtask_managers.gpsr_single_tasks import GPSRSingleTask
 from task_manager.subtask_managers.gpsr_tasks import GPSRTask
 
@@ -589,6 +590,8 @@ class GPSRTM(Node):
                 self.get_logger().info(
                     f"Interpreted command: {user_command} -> {str(self.commands)}"
                 )
+                if not self.test_mode:
+                    resolve_unknown_locations(self.commands, self.subtask_manager.hri)
 
                 if self.interleave_enabled:
                     self.batched_commands.append(CommandListLLM(commands=self.commands))

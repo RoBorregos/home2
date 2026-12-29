@@ -10,6 +10,7 @@ import json
 
 import numpy as np
 import rclpy
+from embeddings.asr_match import MIN_LOCATION_SCORE, asr_score
 from embeddings.postgres_adapter import PostgresAdapter
 from frida_constants.hri_constants import (
     ADD_ENTRY_SERVICE,
@@ -24,6 +25,12 @@ class PostgresService(Node):
     def __init__(self):
         super().__init__("postgres_service")
         self.get_logger().info("Initializing PostgresService node...")
+
+        self.asr_matching = (
+            self.declare_parameter("asr_matching", False)
+            .get_parameter_value()
+            .bool_value
+        )
 
         self.pg = PostgresAdapter()
 
@@ -81,9 +88,12 @@ class PostgresService(Node):
 
             if collection == "locations":
                 use_context = metadata.get("use_context", False)
-                results = self.pg.query_location(
-                    query, top_k=top_k, use_context=use_context
-                )
+                if self.asr_matching and not use_context:
+                    results = self.query_misheard_location(query, top_k)
+                else:
+                    results = self.pg.query_location(
+                        query, top_k=top_k, use_context=use_context
+                    )
                 response.results = [
                     json.dumps(
                         {
@@ -140,6 +150,25 @@ class PostgresService(Node):
 
         return response
 
+    def query_misheard_location(self, query, top_k):
+        """Locations by ASR score; empty when none is close enough to the query."""
+        locations = self.pg.query_location(query, threshold=-1.0, top_k=1000)
+        for location in locations:
+            location.similarity = asr_score(
+                query, location.subarea or location.area, location.similarity
+            )
+        locations.sort(key=lambda location: location.similarity, reverse=True)
+        if locations and locations[0].similarity < MIN_LOCATION_SCORE:
+            self.get_logger().warn(
+                f"No location matches '{query}' (closest: {locations[0].area} "
+                f"{locations[0].subarea}, {locations[0].similarity:.2f})"
+            )
+        return [
+            location
+            for location in locations[:top_k]
+            if location.similarity >= MIN_LOCATION_SCORE
+        ]
+
     def find_closest_callback(self, request, response):
         try:
             documents = list(request.documents)
@@ -168,6 +197,8 @@ class PostgresService(Node):
                 (doc, cos_sim(emb, query_embedding))
                 for doc, emb in zip(documents, doc_embeddings)
             ]
+            if self.asr_matching:
+                scored = [(doc, asr_score(query, doc, sim)) for doc, sim in scored]
             scored = [(doc, sim) for doc, sim in scored if sim >= threshold]
             scored = sorted(scored, key=lambda x: x[1], reverse=True)[:top_k]
 
