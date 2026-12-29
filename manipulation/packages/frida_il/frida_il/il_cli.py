@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Keyboard client of demo_recorder: s start, e stop, d discard, g gripper, r replay last, i instruction, q quit."""
+"""Keyboard client of demo_recorder: s start, e stop, d discard, m fold done, g gripper, h start pose, r replay last, i instruction, q quit."""
 
 import select
 import sys
@@ -13,7 +13,7 @@ from rclpy.parameter import Parameter
 from std_srvs.srv import Trigger
 from xarm_msgs.srv import SetInt16
 
-HELP = "[s] start  [e] stop+save  [d] discard  [g] gripper  [r] replay last  [i] instruction  [q] quit"
+HELP = "[s] start  [e] stop+save  [d] discard  [m] fold done  [g] gripper  [h] start pose  [r] replay last  [i] instruction  [q] quit"
 
 
 class Cli(Node):
@@ -25,7 +25,9 @@ class Cli(Node):
                 ("s", "/il/start"),
                 ("e", "/il/stop"),
                 ("d", "/il/discard"),
+                ("m", "/il/mark"),
                 ("g", "/il/gripper"),
+                ("h", "/il/home"),
             )
         }
         self.replay = self.create_client(SetInt16, "/il/replay")

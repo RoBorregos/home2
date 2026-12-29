@@ -42,7 +42,15 @@ class Panel(Node):
         self.create_subscription(String, "/il/status", self._on_status, 1)
         self.triggers = {
             name: self.create_client(Trigger, f"/il/{name}")
-            for name in ("start", "stop", "discard", "gripper", "cancel")
+            for name in (
+                "start",
+                "stop",
+                "discard",
+                "gripper",
+                "cancel",
+                "mark",
+                "home",
+            )
         }
         self.manual = self.create_client(SetBool, "/il/manual")
         self.replay = self.create_client(SetInt16, "/il/replay")
@@ -101,6 +109,14 @@ class Panel(Node):
             return self.call(self.manual, SetBool.Request(data=bool(body["free"])))
         if name == "instruction":
             return self.set_param("instruction", str(body["text"]).strip())
+        if name == "quality":
+            try:
+                episode_io.set_quality(
+                    self.root, int(body["index"]), str(body["quality"])
+                )
+            except OSError as error:
+                return {"ok": False, "message": str(error)}
+            return {"ok": True, "message": ""}
         if name == "replay":
             speed = self.set_param("replay_speed", float(body["speed"]))
             if not speed["ok"]:

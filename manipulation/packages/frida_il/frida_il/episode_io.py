@@ -61,6 +61,19 @@ def load(root: str, index: int):
     return data["t"], data["state"], meta
 
 
+def set_quality(root: str, index: int, quality: str) -> None:
+    """Marks one episode "good" or "failed", or clears it with ""."""
+    if quality not in ("good", "failed", ""):
+        raise ValueError(f"unknown quality {quality!r}")
+    path = os.path.join(episode_dir(root, index), "meta.json")
+    with open(path) as f:
+        meta = json.load(f)
+    # Swapped in one step: a crash must not leave a half written meta.json
+    with open(path + ".tmp", "w") as f:
+        json.dump({**meta, "quality": quality}, f, indent=2)
+    os.replace(path + ".tmp", path)
+
+
 def list_episodes(root: str) -> list[dict]:
     """Saved episodes, newest first: the meta.json plus the index and how far each joint moved (rad)."""
     episodes = []
