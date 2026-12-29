@@ -23,10 +23,16 @@ services:
     tty: true
     stdin_open: true
     # Publish_tf only covers realsense_link -> its optical frames.
+    # convert_metric turns the driver's millimeter depth into meters (32FC1, no reading = NaN) like the ZED.
     command: >
       bash -c "
       source /opt/ros/jazzy/setup.bash;
       source /usr/local/bin/cyclonedds_setup.sh;
+      ros2 run depth_image_proc convert_metric_node
+      --ros-args
+      -r __ns:=/realsense
+      -r image_raw:=/realsense/realsense_node/aligned_depth_to_color/image_raw
+      -r image:=/realsense/realsense_node/depth/depth_registered &
       exec ros2 run realsense2_camera realsense2_camera_node
       --ros-args
       -r __ns:=/realsense
