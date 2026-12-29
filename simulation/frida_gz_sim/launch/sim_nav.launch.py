@@ -8,7 +8,11 @@ sim.launch.py must be running with mobile_base:=true and the arena world, so tha
 import os
 
 from ament_index_python.packages import get_package_share_directory
-from frida_constants.navigation_constants import RETREAT_DISTANCE
+from frida_constants.navigation_constants import (
+    NAV2_IDLE_PAUSE,
+    RETREAT_DISTANCE,
+    RETREAT_SPEED,
+)
 from frida_gz_sim.nav import SPAWN_POSE
 from launch import LaunchDescription
 from launch.actions import (
@@ -17,9 +21,11 @@ from launch.actions import (
     OpaqueFunction,
     TimerAction,
 )
+from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node, SetParameter
+from launch_ros.parameter_descriptions import ParameterValue
 
 
 def launch_setup(context, *args, **kwargs):
@@ -80,6 +86,8 @@ def launch_setup(context, *args, **kwargs):
         "use_keepout": "false",
         "use_static_map_server": "true",
         "map_yaml": map_path + ".yaml",
+        "use_social": LaunchConfiguration("use_social"),
+        "social_local": LaunchConfiguration("social_local"),
     }
     if nav2_config_file:
         nav2_launch_arguments["nav2_config_file"] = nav2_config_file
@@ -115,8 +123,21 @@ def launch_setup(context, *args, **kwargs):
                 "areas_map_name": map_name,
                 "default_base": "omnibase",
                 "nav_type": "2d",
+                "odom_topic": "/odom",
+                "nav2_idle_pause": ParameterValue(
+                    LaunchConfiguration("nav2_idle_pause"), value_type=float
+                ),
             }
         ],
+    )
+
+    social_costmap = Node(
+        condition=IfCondition(LaunchConfiguration("use_social")),
+        package="nav_main",
+        executable="social_costmap.py",
+        name="social_costmap",
+        output="screen",
+        parameters=[{"camera_frame": LaunchConfiguration("people_camera")}],
     )
 
     # Semantic navigation: patrol routes over the tagged furniture poses of the
@@ -144,6 +165,7 @@ def launch_setup(context, *args, **kwargs):
         parameters=[
             {
                 "retreat_distance": RETREAT_DISTANCE,
+                "retreat_speed": RETREAT_SPEED,
                 "odom_topic": "/odom",
                 "detect_source": "scan",
             }
@@ -188,6 +210,7 @@ def launch_setup(context, *args, **kwargs):
         localization,
         nav2,
         nav2_sim_time,
+        social_costmap,
         table_docker,
         person_goal_smoother,
         # nav_central sends the nav2 STARTUP; give the lifecycle manager time first
@@ -208,6 +231,15 @@ def generate_launch_description():
             DeclareLaunchArgument("spawn_y", default_value=str(SPAWN_POSE[1])),
             DeclareLaunchArgument("spawn_yaw", default_value=str(SPAWN_POSE[2])),
             DeclareLaunchArgument("mapper_params_file", default_value=""),
+            # Keep away from people (tested by sim_social_test.py); social_local also tells MPPI
+            DeclareLaunchArgument("use_social", default_value="false"),
+            DeclareLaunchArgument("social_local", default_value="false"),
+            # Frame that sees the people; the arm is still in most nav tests, so the base does
+            DeclareLaunchArgument("people_camera", default_value="base_link"),
+            # Seconds without goals before Nav2 pauses; 0 pauses after every goal
+            DeclareLaunchArgument(
+                "nav2_idle_pause", default_value=str(NAV2_IDLE_PAUSE)
+            ),
             DeclareLaunchArgument(
                 "nav2_config_file",
                 default_value="",

@@ -13,6 +13,7 @@ ROOT = Path(__file__).parents[1]
 MOCKED = (
     "rclpy rclpy.node rclpy.duration geometry_msgs geometry_msgs.msg tf2_ros tf2_geometry_msgs "
     "frida_constants frida_constants.manipulation_constants frida_constants.vision_constants "
+    "frida_constants.navigation_constants "
     "frida_interfaces frida_interfaces.msg ament_index_python ament_index_python.packages "
     "task_manager.utils.colored_logger "
     "task_manager.utils.subtask_manager"
@@ -78,12 +79,16 @@ class World:
         self.sm.hri.answer_with_context.side_effect = self.answer
         node = MagicMock()
         node.get_clock().now = lambda: SimpleNamespace(nanoseconds=self.now * 1e9)
+        sys.modules["rclpy"].spin_once.side_effect = self.spin
         self.sm.composite = tm.CompositeTasks(
             node, self.sm.vision, self.sm.nav, self.sm.manipulation, self.sm.hri
         )
         rules = json.loads((ROOT / "config/tasks/hric_2027.json").read_text())
         rules.update(rooms=list(rooms), **spec)
         self.hric = tm.HRIC(self.sm, rules, tm.HRICState(), None, clock=lambda: self.now)
+
+    def spin(self, _node, timeout_sec):
+        self.now += timeout_sec
 
     def gesture(self, _gesture):
         self.now += 2
@@ -255,6 +260,27 @@ def test_never_greets_without_reaching_the_guest(tm, tmp_path, failures, status)
     assert any("I'm Frida" in s for s in w.said) == (status == "done")
     # Two tries per visit; the second visit is the retry phase
     assert w.sm.nav.move_to_location.call_count == (1 if failures == 1 else 2)
+
+
+@pytest.mark.parametrize(
+    "answers, crossings, status",
+    [
+        (["blocked", "ok"], [False, False], "done"),  # they moved
+        (["blocked", "blocked", "ok"], [False, False, True], "done"),  # they stayed
+    ],
+)
+def test_asks_a_group_to_pass_before_going_through(tm, tmp_path, answers, crossings, status):
+    w = World(tm, [], [])
+    blocked = sys.modules["composite_tasks"].BLOCKED_BY_PEOPLE
+    results = iter(answers)
+    w.sm.nav.approach_point.side_effect = lambda *_, **__: (
+        (tm.OK, "") if next(results, "ok") == "ok" else (tm.NOT_FOUND, blocked)
+    )
+    w.run(tmp_path)
+    calls = w.sm.nav.approach_point.call_args_list[: len(answers)]
+    assert [c.kwargs.get("allow_crossing", False) for c in calls] == crossings
+    assert sum("may I pass" in s for s in w.said) == 1
+    assert w.hric.state.rooms[0].status == status
 
 
 def test_rooms_missing_in_the_map_are_reported_and_skipped(tm, tmp_path):

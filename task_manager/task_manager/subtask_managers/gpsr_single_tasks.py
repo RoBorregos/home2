@@ -23,6 +23,9 @@ RETRIES = 1
 
 # A pick/place location whose name contains one of these is treated as a shelf:
 SHELF_FURNITURE_HINTS = ("shelf", "cabinet", "rack", "pantry", "bookcase")
+# Flat-topped furniture GPSR docks at with the 'table' profile (dinner_table,
+# side_table, bedside_table, coffee_table, cooking_table, desk, bar, sink, tv_stand).
+TABLE_FURNITURE_HINTS = ("table", "desk", "bar", "sink", "tv_stand")
 
 
 def search_command(command, objects: list[object]):
@@ -125,6 +128,34 @@ class GPSRSingleTask(GenericTask):
         loc = (self.last_location or "").lower()
         return any(hint in loc for hint in SHELF_FURNITURE_HINTS)
 
+    def _surface_type(self) -> str | None:
+        """Surface type of the furniture the robot is at, or None if it cannot dock there."""
+        if self._at_shelf_furniture():
+            return "shelf"
+        loc = (self.last_location or "").lower()
+        if "dishwasher" in loc or "cooking_table" in loc:
+            return "dishwasher"  # close front: PPC docks its cooking table the same way
+        if "counter" in loc:
+            return "counter"
+        if any(hint in loc for hint in TABLE_FURNITURE_HINTS):
+            return "table"
+        return None
+
+    def _dock_here(self, fallback: str | None = None) -> None:
+        """Planned dock at the furniture in front, reused until the base moves. `fallback` is
+        the surface for other furniture (None: no dock). The arm must be tucked while docking."""
+        if self.subtask_manager.nav.docked:
+            return
+        surface = self._surface_type() or fallback
+        if surface is None:
+            self.subtask_manager.nav.node.get_logger().info(
+                f"No dock at '{self.last_location}': not a dockable surface"
+            )
+            return
+        self.subtask_manager.manipulation.move_to_position("nav_pose")
+        self.subtask_manager.nav.dock_table(surface_type=surface)
+        self._shelf_measured = False  # the base moved: rescan the shelf
+
     def _measure_shelf(self) -> None:
         """Scan the shelf in front of the robot, once per stop."""
         if self._shelf_measured:
@@ -198,7 +229,8 @@ class GPSRSingleTask(GenericTask):
         """
         if isinstance(command, dict):
             command = PickObject(**command)
-        self.subtask_manager.nav.dock_table()
+        # Shelves need room for the arm to reach in; tables are docked close.
+        self._dock_here(fallback="default")
         self.subtask_manager.hri.publish_display_topic(DETECTIONS_IMAGE_TOPIC)
 
         if self._at_shelf_furniture():
@@ -321,6 +353,7 @@ class GPSRSingleTask(GenericTask):
 
         place_retries = 0
         self.subtask_manager.hri.say("I will place the object.", wait=False)
+        self._dock_here()
 
         if self._at_shelf_furniture():
             self._measure_shelf()

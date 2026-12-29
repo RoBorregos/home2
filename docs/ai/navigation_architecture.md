@@ -113,7 +113,7 @@ service clients**, whose names come from `frida_constants.navigation_constants`:
 |---|---|---|---|
 | `move_to_location(location, sublocation="")` | `MOVE_LOCATION_SERVICE` | `MoveLocation` | **Drive to a named area/sublocation** from `areas.json`. Empty sublocation → `"safe_place"`. Returns `(Status, error_str)`. |
 | `get_path_info(location_b, sublocation_b, location_a="", sublocation_a="")` | `NAV_QUERY_SERVICE` | `NavQuery` | **Plan-only**: real path distance (m) between two areas (or from current pose) **without moving**. Returns `(Status, {"distance": float})`. Used to pick the nearest of several goals. |
-| `dock_table(offset=0.0)` | `DOCK_TABLE_SERVICE` | `DockTable` | **Perpendicular-approach** the table/shelf in front of the robot for manipulation. `offset` = desired front gap (m). |
+| `dock_table(offset=0.0, surface_type="", target=None, check_reach=False)` | `DOCK_TABLE_SERVICE` | `DockTable` | **Perpendicular-approach** the table/shelf in front of the robot for manipulation, in front of `target` when given. `surface_type` picks the distance (`approach_profiles.yaml`); `offset` is the deprecated way. |
 | `check_door()` | `CHECK_DOOR_SERVICE` | `CheckDoor` | Blocks until the door in front opens (lidar-based). Returns when open. |
 | `retrieve_areas()` | `AREAS_SERVICE` | `MapAreas` | Dump the live `areas.json` (named locations + sublocations) as a dict. Falls back to the on-disk backup if the service is down. |
 
@@ -147,6 +147,7 @@ auto-restarts failed components, and chooses base/backend from launch params.
 | `MOVE_LOCATION_SERVICE` | `MoveLocation` | Resolve name→pose, retreat-if-docked, send Nav2 goal, report success. |
 | `NAV_QUERY_SERVICE` | `NavQuery` | Plan a path (no motion) and return distance/time. Uses `ComputePathToPose`. |
 | `DOCK_TABLE_SERVICE` | `DockTable` | Forward to the `table_docker` dock service with a per-call front offset. |
+| `GO_TO_AND_DOCK_SERVICE` | `GoToAndDock` | Resolve name→pose, drive and dock; `table_docker` takes the base over on the way in when it is free (`nav_main/handover.py`). |
 | `CHECK_DOOR_SERVICE` | `CheckDoor` | Watch `/scan` for the door in front to open. |
 | `AREAS_SERVICE` | `MapAreas` | Serve `areas.json`. |
 | `RESUME_NAV_SERVICE` | `std_srvs/Empty` | Manually resume Nav2 (+ rtabmap) after a pause. |
@@ -170,7 +171,8 @@ auto-restarts failed components, and chooses base/backend from launch params.
   `table_docker` node, plus `/table_docker/set_parameters` to set the per-location offset.
   `nav_central` **auto-undocks before any new goal** (`_retreat_if_docked`).
 - **Costmap clearing:** `/global_costmap/clear_entirely_global_costmap` and
-  `/local_costmap/clear_entirely_local_costmap` (recovery).
+  `/local_costmap/clear_entirely_local_costmap` (after a pause, an undock or a failed goal).
+- **Phase times:** `PHASE_TIMES_TOPIC` (JSON `String`) after each goal and dock.
 
 ### 3.3 Self-healing / monitoring
 
@@ -252,6 +254,8 @@ All under `navigation/packages/`. Ignore `build/ install/ log/ __pycache__/`.
   `rgbd_obstacle_layer` from ZED cloud; odom `/odrive/odom`).
 - `omni_config/nav2_omni_keepout.yaml` — keepout/virtual-obstacle filter overlay
   (editable from `nav_ui`).
+- `omni_config/nav2_omni_social.yaml` — personal space of people, fed by `social_costmap.py`
+  (`use_social:=true`, on in HRIC); see "Keeping away from people" in `navigation/README.md`.
 - `omni_config/mapper_params_online_async.yaml` / `mapper_params_localization.yaml` —
   slam_toolbox mapping vs localization.
 - `nav2_standard.yaml` — dashgo Nav2 (MPPI-DiffDrive).
@@ -386,7 +390,8 @@ Beyond the original 5-service contract, `nav_central` also serves (constants in
 `navigation_constants.py`, srvs in `frida_interfaces/navigation/srv/`):
 
 - `GO_TO_POSE_SERVICE` (`GoToPose`) — arbitrary map-frame PoseStamped through the full
-  goal pipeline (retreat-if-docked, resume slam/nav2, clear costmaps, send goal, pause).
+  goal pipeline (retreat-if-docked, resume slam/nav2 if paused, clear costmaps if stale,
+  send goal). Nav2 pauses after `nav2_idle_pause` seconds without goals.
 - `GET_ROBOT_POSE_SERVICE` (`GetRobotPose`) — robot pose from TF map->base_link.
 - `APPROACH_POINT_SERVICE` (`ApproachPoint`) — **approach a person/object seen by
   vision**: target PointStamped in ANY TF frame (base_link/camera/map) + standoff.

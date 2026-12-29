@@ -23,7 +23,11 @@ from frida_constants.navigation_constants import (
     FOLLOW_STATUS_FOLLOWING,
     FOLLOW_STATUS_IDLE,
     NAV_QUERY_SERVICE,
+    RESUME_NAV_SERVICE,
     DOCK_TABLE_SERVICE,
+    DOCK_TABLE_TIMEOUT,
+    GO_TO_AND_DOCK_SERVICE,
+    DOCKED_TOPIC,
     GO_TO_POSE_SERVICE,
     GET_ROBOT_POSE_SERVICE,
     APPROACH_POINT_SERVICE,
@@ -37,6 +41,7 @@ from frida_interfaces.srv import (
     MoveLocation,
     NavQuery,
     DockTable,
+    GoToAndDock,
     GoToPose,
     GetRobotPose,
     ApproachPoint,
@@ -44,8 +49,8 @@ from frida_interfaces.srv import (
     PlanPatrol,
 )
 from rclpy.qos import DurabilityPolicy, QoSProfile
-from std_msgs.msg import String
-from std_srvs.srv import SetBool
+from std_msgs.msg import Bool, String
+from std_srvs.srv import Empty, SetBool
 
 from task_manager.utils.decorators import mockable, service_check
 from task_manager.utils.colored_logger import CLog
@@ -53,6 +58,8 @@ from task_manager.utils.status import Status
 from task_manager.utils.task import Task
 
 NAV_GOAL_TIMEOUT = 90.0
+# table_docker answers within DOCK_BUDGET; this adds nav_central's overhead.
+DOCK_TIMEOUT = DOCK_TABLE_TIMEOUT
 
 
 def _mock_pose():
@@ -86,6 +93,10 @@ class NavigationTasks:
         self.node = task_manager
         self.mock_data = mock_data
         self.task = task
+        # Diagnostics of the last dock_table call (see dock_table).
+        self.last_dock_result = {}
+        # Whether the base is still where it docked; any later motion clears it.
+        self.docked = False
 
         # Action clients and services
         self.door_checking_srv = self.node.create_client(CheckDoor, CHECK_DOOR_SERVICE)
@@ -94,9 +105,11 @@ class NavigationTasks:
         self.follow_person_srv = self.node.create_client(SetBool, FOLLOW_PERSON_NAV_SERVICE)
         self.nav_query_srv = self.node.create_client(NavQuery, NAV_QUERY_SERVICE)
         self.dock_table_srv = self.node.create_client(DockTable, DOCK_TABLE_SERVICE)
+        self.go_to_and_dock_srv = self.node.create_client(GoToAndDock, GO_TO_AND_DOCK_SERVICE)
         self.go_to_pose_srv = self.node.create_client(GoToPose, GO_TO_POSE_SERVICE)
         self.get_robot_pose_srv = self.node.create_client(GetRobotPose, GET_ROBOT_POSE_SERVICE)
         self.approach_point_srv = self.node.create_client(ApproachPoint, APPROACH_POINT_SERVICE)
+        self.resume_nav_srv = self.node.create_client(Empty, RESUME_NAV_SERVICE)
         # Semantic navigation (issue #1268): point -> area/furniture, and the
         # patrol route over the tagged sublocation poses.
         self.get_area_for_point_srv = self.node.create_client(
@@ -118,6 +131,12 @@ class NavigationTasks:
             self._follow_status_cb,
             QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL),
         )
+        self.node.create_subscription(
+            Bool,
+            DOCKED_TOPIC,
+            self._docked_cb,
+            QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL),
+        )
 
         # Task Actions and Services check
         self.services = {
@@ -128,6 +147,7 @@ class NavigationTasks:
                 "follow_person_srv": {"client": self.follow_person_srv, "type": "service"},
                 "nav_query_srv": {"client": self.nav_query_srv, "type": "service"},
                 "dock_table_srv": {"client": self.dock_table_srv, "type": "service"},
+                "go_to_and_dock_srv": {"client": self.go_to_and_dock_srv, "type": "service"},
                 "get_area_for_point_srv": {
                     "client": self.get_area_for_point_srv,
                     "type": "service",
@@ -360,6 +380,12 @@ class NavigationTasks:
             CLog.nav(self.node, "ERROR", "Error with request")
             return (Status.EXECUTION_ERROR, "Request error")
 
+    @mockable(return_value=None)
+    def prepare_nav(self):
+        """Wake Nav2 up ahead of the next goal, without waiting for it."""
+        if self.resume_nav_srv.service_is_ready():
+            self.resume_nav_srv.call_async(Empty.Request())
+
     @mockable(return_value=(Status.EXECUTION_SUCCESS, ""), delay=5)
     @service_check(
         "move_to_location_srv",
@@ -403,6 +429,7 @@ class NavigationTasks:
         When False: the active goal is cancelled and nav params are restored.
         """
         CLog.nav(self.node, "MOVE", f"Follow person: {follow}")
+        self.docked = False  # following moves the base without an undock
         request = SetBool.Request()
         request.data = follow
         future = self.follow_person_srv.call_async(request)
@@ -413,6 +440,11 @@ class NavigationTasks:
             return (Status.EXECUTION_SUCCESS, result.message)
         CLog.nav(self.node, "ERROR", "Follow person service failed")
         return (Status.EXECUTION_ERROR, "Follow person failed")
+
+    def _docked_cb(self, msg: Bool):
+        # Only dock_table sets it: a late "docked" must not undo a motion that came after.
+        if not msg.data:
+            self.docked = False
 
     def _follow_status_cb(self, msg: String):
         self._follow_status = msg.data
@@ -482,24 +514,100 @@ class NavigationTasks:
         )
         return (Status.EXECUTION_SUCCESS, {"distance": result.distance_meters})
 
+    def dock_table(
+        self, offset=0.0, surface_type: str = "", target=None, check_reach: bool = False
+    ):
+        """Dock at the surface in front, facing `target` (PointStamped) when given.
+        Diagnostics land in `last_dock_result`; `offset` is only for old callers."""
+        self.last_dock_result = {}
+        self.docked = False
+        status, error = self._dock_table(offset, surface_type, target, check_reach)
+        self.docked = status == Status.EXECUTION_SUCCESS
+        return status, error
+
     @mockable(return_value=(Status.EXECUTION_SUCCESS, ""), delay=3)
     @service_check(
         "dock_table_srv",
         (Status.EXECUTION_ERROR, "Service not started"),
         timeout=SUBTASK_MANAGER.SERVICE_TIMEOUT.value,
     )
-    def dock_table(self, offset=0.0):
-        """Perpendicular-approach (dock to) the table/shelf in front of the robot.
-
-        offset: desired front offset in meters; 0.0 uses the docker default.
-        """
-        CLog.nav(self.node, "MOVE", f"Requesting table docking (offset={offset})")
+    def _dock_table(self, offset, surface_type, target, check_reach):
+        CLog.nav(
+            self.node,
+            "MOVE",
+            f"Requesting table docking (surface={surface_type or 'legacy'}, offset={offset})",
+        )
         request = DockTable.Request()
+        request.surface_type = surface_type
         request.offset = float(offset)
+        if target is not None:
+            request.target = target
+        request.check_reach = bool(check_reach and target is not None)
         future = self.dock_table_srv.call_async(request)
-        rclpy.spin_until_future_complete(self.node, future, timeout_sec=NAV_GOAL_TIMEOUT)
+        rclpy.spin_until_future_complete(self.node, future, timeout_sec=DOCK_TIMEOUT)
+        return self._dock_status(future.result())
+
+    def go_to_and_dock(
+        self, location, sublocation, surface_type="", target=None, check_reach: bool = False
+    ):
+        """Move to an areas json location and dock there, without stopping in between when
+        the way in is free. An error means it was not reached; see `docked` for the dock."""
+        self.last_dock_result = {}
+        self.docked = False
+        status, error, self.docked = self._go_to_and_dock(
+            location, sublocation, surface_type, target, check_reach
+        )
+        return status, error
+
+    @mockable(return_value=(Status.EXECUTION_SUCCESS, "", True), delay=5)
+    @service_check(
+        "go_to_and_dock_srv",
+        (Status.EXECUTION_ERROR, "Service not started", False),
+        timeout=SUBTASK_MANAGER.SERVICE_TIMEOUT.value,
+    )
+    def _go_to_and_dock(self, location, sublocation, surface_type, target, check_reach):
+        CLog.nav(self.node, "MOVE", f"Requesting {location} - {sublocation} and dock")
+        request = GoToAndDock.Request()
+        request.location = location
+        request.sublocation = sublocation or "safe_place"
+        request.surface_type = surface_type
+        if target is not None:
+            request.target = target
+        request.check_reach = bool(check_reach and target is not None)
+        future = self.go_to_and_dock_srv.call_async(request)
+        rclpy.spin_until_future_complete(
+            self.node, future, timeout_sec=NAV_GOAL_TIMEOUT + DOCK_TIMEOUT
+        )
         result = future.result()
+        if result is None or not result.reached:
+            error = result.error if result is not None else "Error with request"
+            CLog.nav(self.node, "ERROR", f"Goal failed: {error}")
+            return (Status.EXECUTION_ERROR, error, False)
+        docked = self._dock_status(result)[0] == Status.EXECUTION_SUCCESS
+        return (Status.EXECUTION_SUCCESS, "", docked)
+
+    def _dock_status(self, result):
+        """Log a dock result and keep its diagnostics in `last_dock_result`."""
         if result is not None:
+            self.last_dock_result = {
+                "lateral_error": result.lateral_error,
+                "reach": result.reach,
+                "target_blocked": result.target_blocked,
+                "blocker": result.blocker if result.target_blocked else None,
+                "blocker_side": result.blocker_side,
+            }
+            if result.target_blocked:
+                CLog.nav(
+                    self.node,
+                    "DOCK",
+                    "Spot in front of the target blocked "
+                    + (
+                        "on both sides"
+                        if result.blocker_side == "both"
+                        else f"on the {result.blocker_side}"
+                    ),
+                    level="warn",
+                )
             if result.success:
                 CLog.nav(self.node, "SUCCESS", "Docked to table")
                 return (Status.EXECUTION_SUCCESS, "")
@@ -599,7 +707,12 @@ class NavigationTasks:
         timeout=SUBTASK_MANAGER.SERVICE_TIMEOUT.value,
     )
     def approach_point(
-        self, point, standoff: float = 0.65, align: str = "", final_distance: float = 0.0
+        self,
+        point,
+        standoff: float = 0.65,
+        align: str = "",
+        final_distance: float = 0.0,
+        allow_crossing: bool = False,
     ):
         """Approach a person or free-standing object seen by vision (e.g. GPSR
         "go to the person", approaching a bag on the floor).
@@ -609,7 +722,10 @@ class NavigationTasks:
         onto the map, picks the nearest COSTMAP-FREE pose `standoff` meters
         from the target (robot side first, facing it) and navigates there; if
         the robot is already within `standoff`, it just turns to face the
-        target."""
+        target.
+
+        The error is BLOCKED_BY_PEOPLE if a group is in the only way: the robot
+        waits before it, and goes through only with `allow_crossing`."""
         request = ApproachPoint.Request()
         if isinstance(point, PointStamped):
             request.target = point
@@ -622,6 +738,7 @@ class NavigationTasks:
         request.standoff = float(standoff)
         request.align = str(align)
         request.final_distance = float(final_distance)
+        request.allow_crossing = allow_crossing
         CLog.nav(self.node, "MOVE", "Requesting approach to point")
         future = self.approach_point_srv.call_async(request)
         rclpy.spin_until_future_complete(self.node, future, timeout_sec=NAV_GOAL_TIMEOUT)
@@ -631,6 +748,8 @@ class NavigationTasks:
             return (Status.EXECUTION_SUCCESS, "")
         err = result.error if result is not None else "Error with request"
         CLog.nav(self.node, "ERROR", f"approach_point failed: {err}")
+        if result is not None and result.blocked_by:
+            err = result.blocked_by
         return (Status.EXECUTION_ERROR, err)
 
     @mockable(return_value=(Status.EXECUTION_SUCCESS, ""), delay=3)

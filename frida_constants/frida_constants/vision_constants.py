@@ -116,6 +116,8 @@ MOONDREAM_DETECTION_TOPIC = "/vision/moondream_detection"
 SAVE_NAME_TOPIC = "/vision/new_name"
 FOLLOW_TOPIC = "/vision/follow_face"
 PERSON_LIST_TOPIC = "/vision/person_list"
+# PeopleState: where everyone in view is; read by navigation (social_costmap.py)
+PEOPLE_TOPIC = "/vision/people"
 PERSON_NAME_TOPIC = "/vision/person_detected_name"
 FACE_RECOGNITION_IMAGE = "/vision/face_recognition_image"
 FOLLOW_BY_TOPIC = "/vision/follow_by_name"

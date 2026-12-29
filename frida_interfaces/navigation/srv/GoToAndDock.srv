@@ -1,0 +1,21 @@
+# Request
+# Drive to a map sublocation and dock to the surface in front of it, without stopping in
+# between when the way in is free. Dock fields as in DockTable.
+string location
+string sublocation
+string surface_type
+geometry_msgs/PointStamped target
+bool check_reach
+---
+#Response
+# The base got to the sublocation (or docked from the way there)
+bool reached
+# Docked
+bool success
+string error
+# Diagnostics as in DockTable
+float32 lateral_error
+string reach
+bool target_blocked
+geometry_msgs/PointStamped blocker
+string blocker_side

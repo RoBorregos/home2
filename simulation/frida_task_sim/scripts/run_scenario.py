@@ -21,6 +21,7 @@ import rclpy
 import yaml
 from ament_index_python.packages import get_package_share_directory
 from frida_constants.hri_constants import START_BUTTON_CLIENT
+from frida_constants.vision_constants import CAMERA_FRAME
 from rclpy.node import Node
 from rclpy.parameter import Parameter
 from std_msgs.msg import Empty, String
@@ -233,6 +234,8 @@ def start_stack(stack: Stack, scenario: dict, run_dir: str, args):
             "frida_gz_sim",
             "sim_nav.launch.py",
             f"map_name:={venue['map_name']}",
+            f"use_social:={str(scenario['task'] == 'hric').lower()}",
+            f"people_camera:={CAMERA_FRAME}",
             f"mapper_params_file:={run_dir}/mapper_params.yaml",
             f"spawn_x:={x}",
             f"spawn_y:={y}",

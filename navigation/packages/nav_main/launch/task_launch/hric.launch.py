@@ -14,6 +14,7 @@ from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch_ros.actions import Node
 from launch.actions import IncludeLaunchDescription, OpaqueFunction
+from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch_ros.substitutions import FindPackageShare
@@ -57,6 +58,16 @@ def launch_function(context, *args, **kwargs):
     use_keepout = LaunchConfiguration('use_keepout', default=use_keepout_default)
     print(f"[hric] keepout mask '{keepout_mask_value}' "
           f"exists={os.path.exists(keepout_mask_value)} -> use_keepout={use_keepout_default}")
+
+    # Keeps away from people and groups; does nothing until vision publishes PEOPLE_TOPIC
+    use_social = LaunchConfiguration('use_social', default='true')
+    social_costmap_node = Node(
+        condition=IfCondition(use_social),
+        package='nav_main',
+        executable='social_costmap.py',
+        name='social_costmap',
+        output='screen',
+    )
 
     nav_central_node = Node(
         package='nav_main',
@@ -131,6 +142,7 @@ def launch_function(context, *args, **kwargs):
             'nav2_config_file': nav2_omni_file,
             'use_keepout': use_keepout,
             'keepout_mask': keepout_mask,
+            'use_social': use_social,
         }.items(),
     )
 
@@ -138,6 +150,7 @@ def launch_function(context, *args, **kwargs):
         nav_central_node,
         nav_ui_node,
         person_goal_smoother_node,
+        social_costmap_node,
         omni_basics,
     ]
 
