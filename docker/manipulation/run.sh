@@ -51,7 +51,6 @@ case $TASK in
         RUN="ros2 launch manipulation_general restaurant.launch.py"
         ;;
     "--teleop")
-        SETUP="true"  # plain Python: no ROS setup or build
         RUN="bash /workspace/src/docker/manipulation/teleop.sh"
         ;;
     *)

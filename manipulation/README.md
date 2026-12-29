@@ -79,7 +79,7 @@ Only what the pick-and-place path uses.
 git submodule update --init --recursive manipulation/packages/
 ```
 
-Xbox teleop (stop the manipulation launch first; the arm moves to `table_stare` on start): `./run.sh manipulation --teleop`
+Xbox teleop: `./run.sh manipulation --teleop` (View + Menu: on/off, Menu: `table_stare`, LB: gripper). Set `min_height` on `/xbox_teleop` to your table height; run the IL recorder with `teach_mode:=false`.
 
 ### Shared, outside `manipulation/`
 
