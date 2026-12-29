@@ -57,6 +57,11 @@ cuDNN 9 / TensorRT 10.16, Ampere GPU `sm_87`.
   navigation, display, ...). Fixed with `sudo loginctl enable-linger orin` on the
   main Orin (the user never logs out, so its IPC is kept); undo with
   `loginctl disable-linger orin`. Check with `loginctl show-user orin -p Linger`.
+- NVIDIA's bluetoothd override disables audio (`--noplugin=audio,a2dp,avrcp,sap`),
+  so no Bluetooth speaker shows up as a sink. Re-enabled on the main Orin with
+  `/etc/systemd/system/bluetooth.service.d/zz-a2dp.conf` (`ExecStart=` reset, then
+  `/usr/libexec/bluetooth/bluetoothd --noplugin=sap`); undo by deleting it, then
+  `sudo systemctl daemon-reload && sudo systemctl restart bluetooth`.
 
 ## By area
 

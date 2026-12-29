@@ -29,12 +29,18 @@ def main():
     args = parser.parse_args()
 
     name = args.world_name or os.path.splitext(os.path.basename(args.output))[0]
-    world = build_world(args.map_yaml, name, args.wall_height, args.collisions)
-    with open(args.output, "w") as f:
-        f.write(world)
-    print(
-        f"Wrote {args.output} ({world.count('_visual"')} wall boxes)", file=sys.stderr
+    walls_path = os.path.splitext(args.output)[0] + "_walls.obj"
+    world, walls = build_world(
+        args.map_yaml,
+        name,
+        args.wall_height,
+        args.collisions,
+        walls_file=os.path.basename(walls_path),
     )
+    for path, text in ((args.output, world), (walls_path, walls)):
+        with open(path, "w") as f:
+            f.write(text)
+        print(f"Wrote {path}", file=sys.stderr)
 
 
 if __name__ == "__main__":

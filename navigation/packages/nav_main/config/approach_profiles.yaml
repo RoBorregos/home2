@@ -1,0 +1,48 @@
+# Docking distances per surface (m, robot front to surface), explained in navigation/README.md.
+# Widen a band only after manipulation confirms the arm still reaches.
+
+surfaces:
+  # auto: fit line AND circle, keep the better one (dining tables may be round)
+  table:        {gap: 0.025, gap_min: 0.02, gap_max: 0.045, shape: auto}
+  round_table:  {gap: 0.025, gap_min: 0.02, gap_max: 0.045, shape: circle}
+  counter:      {gap: 0.025, gap_min: 0.02, gap_max: 0.045, shape: line}
+  # Front sits close / overhangs above the lidar plane: stand further back.
+  dishwasher:   {gap: 0.185, gap_min: 0.165, gap_max: 0.205, shape: line}
+  # PPC cabinet: room for the arm to reach into the shelves.
+  cabinet:      {gap: 0.165, gap_min: 0.145, gap_max: 0.185, shape: line, grasp: front}
+  # Any shelf-like furniture (GPSR): same stand-off as the PPC cabinet.
+  shelf:        {gap: 0.165, gap_min: 0.145, gap_max: 0.185, shape: line, grasp: front}
+  # Restaurant: serving at a customer table / bar with the arm tucked in nav_pose.
+  serving_table: {gap: 0.185, gap_min: 0.165, gap_max: 0.205, shape: auto}
+  # Unknown surface: table band, let table_docker pick line/circle.
+  default:      {gap: 0.025, gap_min: 0.02, gap_max: 0.045, shape: auto}
+
+# approach_point (person / object seen by vision): here the band is the distance
+# from the base CENTRE to the target point.
+points:
+  default:      {gap: 0.65, gap_min: 0.50, gap_max: 0.95}
+  person:       {gap: 0.80, gap_min: 0.60, gap_max: 1.10}
+  object:       {gap: 0.65, gap_min: 0.50, gap_max: 0.95}
+
+# Candidate scoring (lower wins): footprint cost, distance from the preferred gap,
+# lateral offset from the target and travel.
+weights:
+  dock:  {cost: 0.2, reach: 1.0, lateral: 3.0, travel: 0.3}
+  point: {cost: 1.0, reach: 1.0, lateral: 0.0, travel: 0.3}
+
+# Candidate poses keep this margin (m) from every obstacle except the surface
+# being docked at (the footprint is grown by it for the collision check).
+footprint_padding: 0.03
+
+# Reach check (DockTable.check_reach): MoveIt IK for the grasp and pre-grasp at each candidate.
+reach_check:
+  enabled: true
+  service: /compute_ik
+  group: xarm6                  # frida_pymoveit2.robots.xarm6.MOVE_GROUP_ARM
+  ik_link: gripper_grasp_frame  # manipulation_constants.GRASP_LINK_FRAME
+  timeout: 0.1                  # s per IK request
+  max_candidates: 3             # best-ranked candidates checked per plan
+  grasps:
+    # xyzw quaternions in base_link, as manipulation's place pipeline uses them
+    top:   {quat: [0.0, 1.0, 0.0, 0.0], pregrasp: 0.10}
+    front: {quat: [0.650, -0.290, 0.636, -0.299], pregrasp: 0.25}

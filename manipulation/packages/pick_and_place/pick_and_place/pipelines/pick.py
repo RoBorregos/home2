@@ -7,7 +7,6 @@ Read this file top to bottom and you have the whole pick.
 """
 
 import copy
-import time
 from dataclasses import dataclass, field, replace
 from typing import Iterator, List, Optional, Tuple
 
@@ -119,6 +118,7 @@ class GraspSet:
     poses: List = field(default_factory=list)
     scores: List[float] = field(default_factory=list)
     source: str = ""
+    surface_z: Optional[float] = None
 
 
 @dataclass
@@ -182,7 +182,7 @@ def _pick(
         outcome = _run_strategy(arm, strategy, grasp_set)
         if outcome is not None:
             break
-        time.sleep(0.2)
+        arm.clock.sleep(0.2)
 
     if outcome is None:
         log.error(f"[{strategy_key}] pick failed: no candidate succeeded")
@@ -205,7 +205,7 @@ def _pick(
     if request.is_shelf:
         _shelf_exit(arm, strategies[PICK_STRATEGY_SHELF].profile.shelf)
     if request.return_to_carry:
-        _return_to_carry_pose(arm, strategy_key)
+        _return_to_carry_pose(arm, strategy_key, strategy.profile.return_velocity)
     log.info(f"[{strategy_key}] pick complete")
     return True, outcome
 
@@ -458,7 +458,12 @@ def _grasp_sets(
             # and collide with it, so the only alternative is the symmetric flip.
             poses = [response.pose, _rotate_about_approach(response.pose, 180)]
             scores = [1.0, 0.9]
-        yield GraspSet(poses=poses, scores=scores, source="grasp_generator")
+        surface_z = None
+        if strategy.profile.place_height:
+            surface_z = perception.surface_z(_point_of(response.pose))
+        yield GraspSet(
+            poses=poses, scores=scores, source="grasp_generator", surface_z=surface_z
+        )
         return
 
     # Shelf: retry the same config a few times. GPD samples randomly, so
@@ -639,7 +644,17 @@ def _candidates(arm, profile, grasp_set: GraspSet) -> Iterator[GraspCandidate]:
                 score=score,
                 pose_index=pose_index,
                 alternative_index=alternative,
+                surface_z=grasp_set.surface_z,
             )
+
+
+def _point_of(pose: PoseStamped) -> PointStamped:
+    point = PointStamped()
+    point.header = pose.header
+    point.point.x = pose.pose.position.x
+    point.point.y = pose.pose.position.y
+    point.point.z = pose.pose.position.z
+    return point
 
 
 def _fitted_heights(fitted, grasp_pose) -> Tuple[float, float]:
@@ -689,7 +704,7 @@ def _shelf_exit(arm, shelf) -> bool:
     return True
 
 
-def _return_to_carry_pose(arm, strategy_key: str) -> None:
+def _return_to_carry_pose(arm, strategy_key: str, velocity: float = 0.0) -> None:
     """Where the arm goes once it is holding the object."""
     log = arm.logger
     if strategy_key == PICK_STRATEGY_RIM:
@@ -702,7 +717,7 @@ def _return_to_carry_pose(arm, strategy_key: str) -> None:
     with arm.phase(f"return/{named}"):
         for _ in range(5):
             arm.clear_octomap()
-            if arm.move_to_named_position(named, velocity=FAST_VELOCITY):
+            if arm.move_to_named_position(named, velocity=velocity or FAST_VELOCITY):
                 return
         log.warn(f"Could not return to {named} after 5 attempts")
 

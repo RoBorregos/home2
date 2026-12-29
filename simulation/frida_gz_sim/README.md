@@ -121,6 +121,12 @@ ros2 service call /navigation/go_to_map_area frida_interfaces/srv/MoveLocation \
 ros2 topic pub -r 10 /sim/cmd_vel geometry_msgs/msg/Twist '{linear: {x: 0.2}}'
 ```
 
+### Speed
+
+Worlds have no real-time cap, so the sim runs as fast as the machine allows. Nodes that
+time robot motion must use `frida_constants.task_clock.TaskClock`: the wall clock on the
+robot, `/clock` in sim. Set `real_time_factor` to 1 in the world to run at real time.
+
 ### Looking at the sim
 
 ```bash
@@ -155,8 +161,7 @@ Sim-only pieces:
 - `xarm_velocity_sim.py` serves the xArm driver API the pick pipeline calls directly
   for its final approach (`/xarm/set_mode`, `/xarm/set_state`,
   `/xarm/vc_set_cartesian_velocity`) and publishes `/xarm/robot_states`. A cartesian
-  velocity becomes a straight MoveIt path timed at the commanded speed, scaled by the
-  real-time factor because the pipeline times its moves on the wall clock.
+  velocity becomes a straight MoveIt path timed at the commanded speed in sim time.
 - The sim arm exposes joint effort, which the force-guarded descent of flat objects
   uses to detect contact with the table.
 - `cloud_frame_fix.py` republishes the Gazebo cloud on the ZED topic in the
@@ -187,7 +192,7 @@ Sim-only pieces:
 Navigation-only pieces:
 
 - `scripts/world_from_map.py` turns `robocup2026_1.pgm` + `.yaml` into
-  `worlds/arena_robocup2026_1.sdf`: the occupied cells are merged into wall boxes
+  `worlds/arena_robocup2026_1.sdf` and its `_walls.obj`: the occupied cells are merged into one wall mesh
   **in map coordinates**, so the Gazebo world frame and the navigation map frame
   are the same and `areas_robocup2026_1.json` applies unchanged. Regenerate with
   `ros2 run frida_gz_sim world_from_map.py <map>.yaml worlds/<world>.sdf`.
@@ -221,6 +226,39 @@ Navigation-only pieces:
   time and `map_start_pose` set to the spawn pose. Keep the two in sync.
 - `sim_nav_task_manager.py` uses the real `NavigationTasks.move_to_location()`
   and grades each goal against the robot's ground-truth Gazebo pose.
+
+### Follow person
+
+`./run.sh simulation --follow-test` runs the person-following scenarios on a
+running `--nav` sim. It starts two stand-ins and the scenario runner:
+
+- `sim_person.py` spawns a visual-only cylinder (`sim_person`) and walks it along
+  routes received on `/sim/person/route` (JSON waypoints `[x, y, speed, dwell]`,
+  speed 0 teleports). The lidars see it like a person's legs, so it is a live
+  obstacle in the costmaps. Ground truth on `/sim/person/pose`.
+- `sim_person_tracker.py` replaces vision's `tracker_node` with the same services
+  and topics (`/vision/set_tracking_target`, `/vision/is_tracking`,
+  `/vision/tracking_results` in the ZED optical frame, `/vision/tracker_centroid`).
+  It sees the person only inside ±100° of the base heading (the real camera pans
+  on the arm), within 0.4–7 m and with no wall in between (ray cast on the map),
+  and goes silent otherwise, exactly like the real tracker. Re-acquisition takes
+  `reacquire_delay_s` (1 s).
+- `sim_follow_test.py` drives the real `NavigationTasks.follow_person()` (so
+  `nav_central`, `person_goal_smoother`, the follow BT and the follow-mode Nav2
+  params are the ones under test) through: `straight_walk`, `fast_walk`,
+  `stop_and_go`, `corner_turn` (the person turns into the laundry doorway behind
+  the wall at x≈1.3, y≈-8.5 and the robot must find them again), `walk_back`,
+  `lost_then_return` (the person vanishes for 9 s) and `stop_service`. Each one is
+  graded on ground truth: robot–person gap, time out of `following` on
+  `/navigation/follow_status`, recovery time, footprint vs the walls, and that
+  stopping restores the standard controller limits.
+
+Results: `docker/simulation/logs/follow_test_results.json` plus a
+`follow_<scenario>_poses.csv` per scenario (robot pose, person pose, gap, status
+at 10 Hz). `-p scenarios:=corner_turn,fast_walk` selects scenarios,
+`-p tag:=baseline` suffixes the output files, `-p repeat:=3` loops the suite.
+Watch it on `/sim/overview_camera/image` or RViz (`--rviz`, the person shows up in
+the laser scan).
 
 ## Debugging headless
 

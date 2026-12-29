@@ -4,6 +4,7 @@ import html
 import json
 import os
 
+from frida_task_sim.scoring import conversations
 from frida_task_sim.timeline import clock, describe
 
 STYLE = """body{font-family:system-ui,sans-serif;margin:24px auto;max-width:1100px;padding:0 16px;background:#fafafa;color:#222}
@@ -18,14 +19,44 @@ def _event_class(event: dict) -> str:
     kind = event["type"]
     if kind == "speech":
         return "speech" if event["who"] == "robot" else "operator"
-    if kind == "step":
+    if kind in ("step", "llm"):
         return "step"
     bad = (
         kind == "knocked"
         or event.get("correct") is False
+        or event.get("good") is False
         or event.get("location") in ("floor", "air")
     )
     return "bad" if bad else "good"
+
+
+ROOM_HEADER = "| Room | Scenario | Cue | Conversation | LLM calls | Slowest LLM |"
+
+
+def _rooms(scenario: dict, events: list) -> list[list[str]]:
+    """Table cells per room: what it had and how long the conversation took."""
+    cues = {p["room"]: p["cue"] for p in scenario["people"] if p["cue"]}
+    found = {}
+    for talk in conversations(events):
+        found[talk["room"]] = talk
+    rows = []
+    for room in scenario["rooms"]:
+        talk = found.get(room["room"])
+        spent, calls = "not started", []
+        if talk:
+            end = events[-1]["t"] if talk["ended"] is None else talk["ended"]
+            spent = f"{clock(talk['started'])} - {clock(end)}"
+            calls = [
+                e["latency"]
+                for e in events
+                if e["type"] == "llm" and talk["started"] <= e["t"] <= end
+            ]
+        slowest = f"{max(calls):.1f} s" if calls else "-"
+        name, kind = room["room"], room["scenario"]
+        rows.append(
+            [name, kind, cues.get(name, "none"), spent, str(len(calls)), slowest]
+        )
+    return rows
 
 
 def write(run_dir: str, scenario: dict, score: dict, events: list, status: str):
@@ -60,6 +91,14 @@ def write(run_dir: str, scenario: dict, score: dict, events: list, status: str):
             f"<tr class='{cls}'><td>{html.escape(row['label'])}</td><td class='num'>{row['points']}</td>"
             f"<td class='num'>{scored}</td><td class='num'>{row['total']}</td><td>{html.escape(details)}</td></tr>"
         )
+    rooms_html = ""
+    if scenario.get("rooms"):
+        md += ["", "## Rooms", "", ROOM_HEADER, "|---|---|---|---:|---:|---:|"]
+        for cells in _rooms(scenario, events):
+            md.append("| " + " | ".join(cells) + " |")
+            rooms_html += "<tr>" + "".join(f"<td>{c}</td>" for c in cells) + "</tr>"
+        titles = "".join(f"<th>{t.strip()}</th>" for t in ROOM_HEADER.split("|")[1:-1])
+        rooms_html = f"<h2>Rooms</h2><table><tr>{titles}</tr>{rooms_html}</table>"
     md += ["", "## Timeline", ""]
     timeline_html = ""
     for event in events:
@@ -82,6 +121,7 @@ def write(run_dir: str, scenario: dict, score: dict, events: list, status: str):
 <h1>{title} <small>{html.escape(status)}</small></h1><h2>Score: {summary}</h2>
 <video controls src="overview.mp4"></video>
 <h2>Scoresheet</h2><table><tr><th>Action</th><th class='num'>Points</th><th class='num'>Scored</th><th class='num'>Total</th><th>Details</th></tr>{rows_html}</table>
+{rooms_html}
 <h2>Timeline</h2><table>{timeline_html}</table>
 <h2>Scenario</h2><pre>{html.escape(json.dumps(scenario, indent=1))}</pre></body></html>"""
     with open(os.path.join(run_dir, "report.html"), "w") as f:

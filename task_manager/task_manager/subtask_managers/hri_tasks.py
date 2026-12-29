@@ -10,7 +10,7 @@ import re
 import time
 
 # from datetime import datetime
-from typing import List, Union
+from typing import Callable, List, Optional, Union
 
 import rclpy
 from ament_index_python.packages import get_package_share_directory
@@ -36,6 +36,7 @@ from frida_constants.hri_constants import (
     SKIP_CONFIRMATION_SIMILARITY_THRESHOLD,
     SPEAK_SERVICE,
     START_BUTTON_CLIENT,
+    STOP_SPEAKING_SERVICE,
     STT_ACTION_SERVER_NAME,
     TASK_STATUS_TOPIC,
     TASK_STEP_TOPIC,
@@ -66,6 +67,7 @@ from rclpy.action import ActionClient
 from rclpy.node import Node
 from rclpy.task import Future
 from std_msgs.msg import Bool, Empty, String
+from std_srvs.srv import Trigger
 
 from task_manager.subtask_managers.hri_dataclasses import (
     AudioStates,
@@ -94,6 +96,7 @@ from task_manager.utils.decorators import mockable, service_check
 from task_manager.utils.logger import Logger
 from task_manager.utils.status import Status
 from task_manager.utils.task import Task
+from task_manager.utils.time_budget import Priority
 
 InterpreterAvailableCommands = Union[
     CommandListLLM,
@@ -111,6 +114,10 @@ InterpreterAvailableCommands = Union[
     PlaceObject,
     SayWithContext,
 ]
+
+
+def split_sentences(text: str) -> List[str]:
+    return [s for s in re.split(r"(?<=[.!?])\s+", text.strip()) if s]
 
 
 def confirm_query(interpreted_text, target_info):
@@ -206,7 +213,14 @@ class HRITasks:
         self.door_event_detected = False
         self.last_door_event = ""
         self.keyword = ""
+        # Every keyword since the caller last cleared it; self.keyword only keeps the latest
+        self.keywords_heard = set()
+        # Keywords that cut the current speech, set by say_interruptible
+        self._stop_keywords = ()
+        # TimeBudget set by the task manager; None = no deadline, nothing is ever skipped
+        self.budget = None
         self.speak_service = self.node.create_client(Speak, SPEAK_SERVICE)
+        self.stop_speaking_service = self.node.create_client(Trigger, STOP_SPEAKING_SERVICE)
         self.extract_data_service = self.node.create_client(ExtractInfo, EXTRACT_DATA_SERVICE)
         self.task = task
         self.initial_prompt = ""
@@ -344,8 +358,14 @@ class HRITasks:
 
     @mockable(return_value=Status.EXECUTION_SUCCESS)
     @service_check("speak_service", Status.SERVICE_CHECK, TIMEOUT)
-    def say(self, text: str, wait: bool = True, speed: float = 1.15) -> Status:
-        """Method to publish directly text to the speech node"""
+    def say(
+        self, text: str, wait: bool = True, speed: float = 1.15, priority: Priority = Priority.MUST
+    ) -> Status:
+        """Method to publish directly text to the speech node. Non-MUST messages are dropped
+        when the time budget can no longer afford them (~15 chars per second of speech)."""
+        if self.budget and not self.budget.allows(priority, len(text) / 15):
+            Logger.warn(self.node, f"Out of time, skipping {priority.name} message: {text}")
+            return Status.EXECUTION_SUCCESS
         Logger.info(self.node, f"Sending to saying service: {text}")
         self.set_light_state(AudioStates.SAYING)
 
@@ -359,13 +379,45 @@ class HRITasks:
         Logger.info(self.node, "Saying service finished executing")
         return Status.EXECUTION_SUCCESS
 
+    @mockable(return_value=(Status.EXECUTION_SUCCESS, ""))
+    def say_interruptible(
+        self, text: str, keywords: tuple = ("stop",), speed: float = 1.15
+    ) -> tuple[Status, str]:
+        """Speak until the guest says one of keywords. Returns (status, unsaid): on an
+        interruption the status is TARGET_NOT_FOUND and unsaid starts at the sentence that was cut."""
+        sentences = split_sentences(text)
+        try:
+            for i, sentence in enumerate(sentences):
+                # The robot's own voice must not cut itself
+                own = format_transcription(sentence)
+                self._stop_keywords = tuple(k for k in keywords if k not in own)
+                self.keywords_heard.difference_update(keywords)
+                self.say(sentence, speed=speed)
+                if self.keywords_heard.intersection(self._stop_keywords):
+                    return Status.TARGET_NOT_FOUND, " ".join(sentences[i:])
+        finally:
+            self._stop_keywords = ()
+            self.set_light_state(AudioStates.IDLE)
+        return Status.EXECUTION_SUCCESS, ""
+
     @mockable(return_value=True)
     @service_check("is_coherent_service", (Status.SERVICE_CHECK, False), TIMEOUT)
-    def check_coherence(self, text: str) -> bool:
-        """Check if the command is coherent and possible for the robot."""
+    def check_coherence(self, text: str, is_async: bool = False) -> bool | Future:
+        """Check if the command is coherent and possible for the robot.
+
+        If is_async is True, returns a Future that resolves to the bool instead of waiting.
+        """
         Logger.info(self.node, f"Checking coherence: {text}")
         request = IsCoherent.Request(text=text)
         future = self.is_coherent_service.call_async(request)
+        if is_async:
+            result = Future()
+            future.add_done_callback(
+                lambda f: result.set_result(
+                    f.result().is_coherent if f.result() is not None else False
+                )
+            )
+            return result
         rclpy.spin_until_future_complete(self.node, future)
         if future.result() is not None:
             return future.result().is_coherent
@@ -469,6 +521,9 @@ class HRITasks:
         try:
             data = json.loads(msg.data)
             self.keyword = data.get("keyword", "")
+            self.keywords_heard.add(self.keyword)
+            if self.keyword in self._stop_keywords:
+                self.stop_speaking_service.call_async(Trigger.Request())
         except Exception as e:
             self.node.get_logger().error(f"Error parsing KWS JSON: {e}")
             self.keyword = ""
@@ -922,6 +977,8 @@ class HRITasks:
         initial_prompt: str = "",
         silence_time: float = 1.0,
         max_audio_length: float = 13.0,
+        priority: Priority = Priority.MUST,
+        on_answer: Optional[Callable[[str], None]] = None,
     ):
         """
         Method to confirm a specific question. It includes auto-retry.
@@ -937,6 +994,11 @@ class HRITasks:
             initial_prompt: prompt sent to the STT model to prime transcription accuracy with expected context
             silence_time: the time to wait for silence before considering the speech complete
             max_audio_length: the maximum length of seconds to listen to the user
+            priority: with a time budget, non-MUST dialogs stop retrying (and skip the
+                confirmation when behind schedule) to save time for more important steps
+            on_answer: called with each answer right before it is confirmed (and again after a
+                correction), so work that depends on it can start while the robot asks for
+                confirmation
         Returns:
             Status: the status of the execution
             str: answer to the question
@@ -947,7 +1009,19 @@ class HRITasks:
             # Whisper can echo a single injected place on silence with high confidence
             always_confirm = always_confirm or bool(hotwords)
         current_attempt = 0
+        attempt_cost = 0.0  # duration of the last attempt, the estimate for the next one
+        start_time = self.node.get_clock().now()
         while current_attempt < retries:
+            if current_attempt:
+                attempt_cost = (self.node.get_clock().now() - start_time).nanoseconds / 1e9
+            # the first ask is the step itself, retries are extra work
+            if self.budget and not self.budget.allows(
+                priority, attempt_cost, extra=current_attempt > 0
+            ):
+                Logger.warn(self.node, f"Out of time, skipping {priority.name} dialog: {question}")
+                break
+            if self.budget and priority != Priority.MUST and self.budget.behind():
+                skip_confirmation = True
             current_attempt += 1
 
             start_time = self.node.get_clock().now()
@@ -1026,6 +1100,9 @@ class HRITasks:
                 if not always_confirm and skip_confirmation:
                     return Status.EXECUTION_SUCCESS, target_info
 
+                if on_answer is not None and target_info and target_found:
+                    on_answer(target_info)
+
                 # Determine the confirmation question
                 if callable(confirm_question):
                     confirmation_text = confirm_question(interpreted_text, target_info)
@@ -1059,6 +1136,8 @@ class HRITasks:
                     except Exception as e:
                         print("Failed matching result:", e)
                         break
+                    if on_answer is not None and target_info and target_found:
+                        on_answer(target_info)
                     if callable(confirm_question):
                         confirmation_text = confirm_question(confirmation, target_info)
 
@@ -1166,7 +1245,13 @@ class HRITasks:
             command_interpreter_future = self.command_interpreter_service.call_async(request)
 
             def callback(f):
-                parsed = b.parse.GenerateCommandList(f.result().unparsed_response)
+                # A raise here would leave `future` pending forever
+                try:
+                    parsed = b.parse.GenerateCommandList(f.result().unparsed_response)
+                except Exception as e:
+                    Logger.warn(self.node, f"command_interpreter async failed: {e}")
+                    future.set_result((Status.EXECUTION_ERROR, []))
+                    return
 
                 future.set_result(
                     (

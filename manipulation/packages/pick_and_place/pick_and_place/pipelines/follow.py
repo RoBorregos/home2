@@ -1,5 +1,4 @@
-import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Optional
 
 from frida_constants.manipulation_constants import (
@@ -58,7 +57,7 @@ class FaceState:
     # Previous velocities for stop detection
     prev_x: float = 0.0
     prev_y: float = 0.0
-    last_move_time: float = field(default_factory=time.time)
+    last_move_time: float = 0.0
 
 
 def face_on(arm, state: FaceState):
@@ -68,7 +67,7 @@ def face_on(arm, state: FaceState):
     arm.logger.info("Activating face following")
     arm.disable_tgpio_reset()
     arm.enter_joint_velocity_mode()
-    time.sleep(0.5)
+    arm.clock.sleep(0.5)
     state.arm_ready = True
     state.is_following_face_active = True
 
@@ -82,17 +81,17 @@ def face_off(arm, state: FaceState):
     state.arm_ready = False
 
     # Wait for current movement to finish
-    timeout_start = time.time()
-    while arm.joint_velocity_busy and (time.time() - timeout_start) < 3.0:
-        time.sleep(0.1)
+    timeout_start = arm.clock.time()
+    while arm.joint_velocity_busy and (arm.clock.time() - timeout_start) < 3.0:
+        arm.clock.sleep(0.1)
 
     # Stop the arm
     _send_face_velocity(arm, 0.0, 0.0)
-    time.sleep(1)
+    arm.clock.sleep(1)
 
     # Switch back to MoveIt mode
     arm.leave_joint_velocity_mode()
-    time.sleep(1)
+    arm.clock.sleep(1)
 
 
 def face_tick(arm, state: FaceState):
@@ -105,7 +104,7 @@ def face_tick(arm, state: FaceState):
     if x is None or y is None:
         # No fresh face data — stop arm if it was previously moving
         if (state.prev_x != 0.0 or state.prev_y != 0.0) and (
-            time.time() - state.last_move_time
+            arm.clock.time() - state.last_move_time
         ) >= STOP_TIMEOUT:
             _send_face_velocity(arm, 0.0, 0.0)
             state.prev_x = 0.0
@@ -121,7 +120,7 @@ def face_tick(arm, state: FaceState):
 
     state.prev_x = x
     state.prev_y = y
-    state.last_move_time = time.time()
+    state.last_move_time = arm.clock.time()
 
 
 def face_speeds(x_vel: float, y_vel: float):
@@ -138,7 +137,7 @@ def _get_face_position(arm, state: FaceState):
 
     state.has_new_face_data = False
 
-    if time.time() - state.last_face_detection_time > FACE_RECOGNITION_LIFETIME:
+    if arm.clock.time() - state.last_face_detection_time > FACE_RECOGNITION_LIFETIME:
         arm.logger.warn("Face detection data is stale")
         return None, None
 
@@ -174,7 +173,7 @@ class PersonState:
 
 
 def person_centroid(arm, state: PersonState, msg):
-    now = time.time()
+    now = arm.clock.time()
     if state.centroid_time > 0.0:
         dt = now - state.centroid_time
         if 0.005 < dt < 0.5:
@@ -206,7 +205,7 @@ def person_off(arm, state: PersonState):
         return
     state.active = False
     _send_joint_velocity(arm, 0.0)
-    time.sleep(0.3)
+    arm.clock.sleep(0.3)
     state.error_integral = 0.0
     state.error_deriv = 0.0
     arm.leave_joint_velocity_mode()
@@ -233,7 +232,7 @@ def person_tick(arm, state: PersonState) -> float:
     if current_j1 is None:
         return 0.0
 
-    age = time.time() - state.centroid_time
+    age = arm.clock.time() - state.centroid_time
 
     if state.centroid_time == 0.0 or age > PERSON_CENTROID_TIMEOUT:
         state.error_integral = 0.0

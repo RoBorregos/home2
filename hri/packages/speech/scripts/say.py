@@ -2,18 +2,22 @@
 
 import json
 import os
+import threading
+import time
 from collections import OrderedDict
 
 import grpc
 import rclpy
 from gtts import gTTS
 from pygame import mixer
-from rclpy.executors import ExternalShutdownException
+from rclpy.callback_groups import MutuallyExclusiveCallbackGroup
+from rclpy.executors import ExternalShutdownException, MultiThreadedExecutor
 from rclpy.node import Node
 from speech.speech_api_utils import SpeechApiUtils
 from std_msgs.msg import Bool, String
+from std_srvs.srv import Trigger
 
-from frida_constants.hri_constants import SPEAK_SERVICE
+from frida_constants.hri_constants import SPEAK_SERVICE, STOP_SPEAKING_SERVICE
 from frida_interfaces.srv import Speak
 from proto_interfaces import tts_pb2, tts_pb2_grpc
 
@@ -96,7 +100,23 @@ class Say(Node):
         if not self.offline:
             self.connected = SpeechApiUtils.is_connected()
 
-        self.create_service(Speak, speak_service, self.speak_service)
+        self._speaking = False
+        self._stop = threading.Event()
+        self._synthesis = None
+
+        # Separate groups: speech stays one at a time, but a stop runs during playback
+        self.create_service(
+            Speak,
+            speak_service,
+            self.speak_service,
+            callback_group=MutuallyExclusiveCallbackGroup(),
+        )
+        self.create_service(
+            Trigger,
+            STOP_SPEAKING_SERVICE,
+            self.stop_speaking,
+            callback_group=MutuallyExclusiveCallbackGroup(),
+        )
         self.publisher_ = self.create_publisher(Bool, speaking_topic, 10)
         self.text_publisher_ = self.create_publisher(String, text_spoken, 10)
 
@@ -176,6 +196,8 @@ class Say(Node):
         self.get_logger().info("[Service] text received: " + req.text)
         req.text = req.text.replace("*", "").replace("_", " ")
 
+        self._stop.clear()
+        self._speaking = True
         try:
             self.get_logger().info("[Service] I will say: " + req.text)
             if req.text:
@@ -183,14 +205,25 @@ class Say(Node):
                 msg.data = req.text
                 self.text_publisher_.publish(msg)
                 self.say(req.text, req.speed)
-                res.success = True
+                res.success = not self._stop.is_set()
             else:
                 res.success = False
                 self.get_logger().info("[Service] Nothing to say.")
         except Exception as e:
             self.get_logger().error(f"[Service] Error in speak_service: {e}")
         finally:
+            self._speaking = False
             return res
+
+    def stop_speaking(self, _req, res):
+        """Cut the current utterance; its Speak call returns success=False."""
+        res.success = self._speaking
+        if self._speaking:
+            self._stop.set()
+            if self._synthesis is not None:
+                self._synthesis.cancel()
+            self.get_logger().info("[Service] Speech stopped")
+        return res
 
     def say(self, text, speed):
         self.publisher_.publish(Bool(data=True))
@@ -234,6 +267,8 @@ class Say(Node):
                 self.synthesize_voice_offline(
                     f"{hash((chunk, speed))}.wav", chunk, speed
                 )
+                if self._stop.is_set():
+                    return
                 self._add_to_cache(chunk, output_path, speed)
                 mixer.pre_init(frequency=48000, buffer=2048)
                 mixer.init()
@@ -265,7 +300,9 @@ class Say(Node):
         # Wait for audio to finish playing before returning
         try:
             while mixer.music.get_busy():
-                pass
+                if self._stop.is_set():
+                    mixer.music.stop()
+                time.sleep(0.02)
         except Exception as e:
             self.get_logger().error(f"Error while waiting for audio: {e}")
 
@@ -285,7 +322,7 @@ class Say(Node):
         try:
             with grpc.insecure_channel(self.server_ip) as channel:
                 stub = tts_pb2_grpc.TTSServiceStub(channel)
-                response = stub.Synthesize(
+                self._synthesis = stub.Synthesize.future(
                     tts_pb2.SynthesizeRequest(
                         text=text,
                         model=self.model,
@@ -293,18 +330,27 @@ class Say(Node):
                         speed=speed,
                     )
                 )
+                if self._stop.is_set():
+                    self._synthesis.cancel()
+                response = self._synthesis.result()
 
             if not response.success:
                 raise RuntimeError(f"TTS failed: {response.error_message}")
         except Exception as e:
+            if self._stop.is_set():
+                return
             self.get_logger().error(f"[gRPC] Synthesis failed: {e}")
             raise
+        finally:
+            self._synthesis = None
 
 
 def main(args=None):
     rclpy.init(args=args)
     try:
-        rclpy.spin(Say())
+        executor = MultiThreadedExecutor(num_threads=2)
+        executor.add_node(Say())
+        executor.spin()
     except (ExternalShutdownException, KeyboardInterrupt):
         pass
     finally:

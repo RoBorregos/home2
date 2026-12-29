@@ -2,6 +2,7 @@
 tested without a robot or a ROS graph."""
 
 import copy
+import time
 from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
@@ -65,6 +66,16 @@ class FakeTFBuffer:
         return transform
 
 
+class FakeClock:
+    """Real time, with sleeps that return at once."""
+
+    def time(self) -> float:
+        return time.time()
+
+    def sleep(self, seconds: float) -> None:
+        pass
+
+
 class FakeArm:
     """Records every call a pipeline makes, and lets tests script the replies.
 
@@ -92,6 +103,7 @@ class FakeArm:
         link_pose: Optional[PoseStamped] = None,
         tf_fails: bool = False,
     ):
+        self.clock = FakeClock()
         self._tf_fails = tf_fails
         self._estop = estop
         # Whether the planning scene takes the shelf boxes.
@@ -209,12 +221,15 @@ class FakeArm:
             self.close_gripper(settle_s=0.0)
         return reached
 
-    def force_guarded_descent(self, guard):
+    def force_guarded_descent(self, guard, on_contact=None):
         self.calls.append("force_guarded_descent")
         self.guards.append(guard)
         return self._next(
             self._contact_results, ContactResult(contact=True, descended_m=0.12)
         )
+
+    def rise(self, distance_m, speed_mm_s):
+        self.calls.append("rise")
 
     def wait_until_ready(self):
         self.calls.append("wait_until_ready")
@@ -394,6 +409,7 @@ class FakePerception:
         surface_cloud: Optional[Any] = None,
         shelf_result: Optional[Any] = None,
         detections: Optional[List[Any]] = None,
+        surface_z: Optional[float] = None,
     ):
         self.calls: List[str] = []
         self._shelf_result = shelf_result  # the DetectShelf answer to detect=True
@@ -404,6 +420,7 @@ class FakePerception:
         self._cluster = cluster
         self._grasps = list(grasps or [])
         self._generated_grasps = generated_grasps
+        self._surface_z = surface_z
         self.generate_timeouts: List[float] = []
         self.detect_timeouts: List[float] = []
         self.cluster_timeouts: List[float] = []
@@ -423,6 +440,10 @@ class FakePerception:
     @property
     def logger(self):
         return self._logger
+
+    def surface_z(self, near, timeout=2.0):
+        self.calls.append("surface_z")
+        return self._surface_z
 
     def locate_object(self, object_name, timeout=2.0):
         self.calls.append("locate_object")

@@ -31,7 +31,7 @@ CLOSE_BY_MAX_DISTANCE = 0.3
 class HeatmapServer(Node):
     def __init__(self):
         super().__init__("heatmap_service")
-        self.save_image = True
+        self.declare_parameter("save_image", False)  # adds 1 s to every place
         self.srv = self.create_service(
             HeatmapPlace, HEATMAP_PLACE_SERVICE, self.handle_heatmap
         )
@@ -219,7 +219,7 @@ class HeatmapServer(Node):
         self.place_point_debug_point_publisher.publish(response.place_point)
 
         # Save visualization
-        if self.save_image:
+        if self.get_parameter("save_image").value:
             try:
                 plt.figure(figsize=(16, 8))
 

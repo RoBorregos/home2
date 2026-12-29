@@ -22,7 +22,11 @@ from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from transformers import AutoModelForSequenceClassification, AutoTokenizer, pipeline
 
-from frida_constants.hri_constants import CATEGORIZE_IDK_THRESHOLD, MODEL
+from frida_constants.hri_constants import (
+    CATEGORIZE_IDK_THRESHOLD,
+    COMMAND_INTERPRETER_TIMEOUT,
+    MODEL,
+)
 from frida_interfaces.srv import (
     CommandInterpreter,
     Grammar,
@@ -292,24 +296,27 @@ class LLMUtils(Node):
     def command_interpreter(
         self, request: CommandInterpreter.Request, response: CommandInterpreter.Response
     ) -> CommandInterpreter.Response:
-        """Service to interpret a command."""
+        """Service to interpret a command.
+
+        Answers an empty response if the LLM fails: an exception here would kill the node.
+        """
         req = b.request.GenerateCommandList(request=request.text)
-        res = requests.post(req.url, headers=req.headers, json=req.body.json())
-
-        if res.status_code != 200:
-            self.get_logger().error(f"Error in command_interpreter: {res.text}")
-            raise rclpy.exceptions.ServiceException(res.text)
         try:
-            res_text = res.json()["choices"][0]["message"]["content"]
-            response.unparsed_response = res_text
-
-            self.get_logger().info(
-                f"Unparsed Command list: {response.unparsed_response}"
+            res = requests.post(
+                req.url,
+                headers=req.headers,
+                json=req.body.json(),
+                timeout=COMMAND_INTERPRETER_TIMEOUT,
             )
+            res.raise_for_status()
+            response.unparsed_response = res.json()["choices"][0]["message"]["content"]
+        except Exception as e:
+            self.get_logger().error(f"command_interpreter failed: {e}")
+            response.unparsed_response = ""
             return response
-        except json.JSONDecodeError as e:
-            self.get_logger().error(f"Error decoding JSON: {e}")
-            raise rclpy.exceptions.ServiceException(f"Error decoding JSON: {e}")
+
+        self.get_logger().info(f"Unparsed Command list: {response.unparsed_response}")
+        return response
 
 
 def main(args=None):

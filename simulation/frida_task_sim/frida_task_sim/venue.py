@@ -19,6 +19,12 @@ def load(name: str) -> dict:
         return yaml.safe_load(f)
 
 
+def setup(venue: dict, task: str) -> dict:
+    """Start pose and door of a task: its own ones or the venue's."""
+    own = venue.get(task, {})
+    return {key: own.get(key, venue[key]) for key in ("spawn", "door")}
+
+
 def map_yaml(venue: dict) -> str:
     # FRIDA_MAPS_DIR lets the unit tests run without building map_context
     maps = os.environ.get("FRIDA_MAPS_DIR") or os.path.join(
@@ -113,10 +119,10 @@ def furniture_sdf(name: str, f: dict) -> str:
 """
 
 
-def door_sdf(venue: dict) -> str:
+def door_sdf(door: dict) -> str:
     """Visual-only door panel (the lidar raycasts visuals; the base has no collisions)."""
-    x, y = venue["door"]["center"]
-    w, d = venue["door"]["size"]
+    x, y = door["center"]
+    w, d = door["size"]
     return f"""    <model name="{DOOR_MODEL}">
       <static>true</static>
       <pose>{x:.4f} {y:.4f} 0.6 0 0 0</pose>

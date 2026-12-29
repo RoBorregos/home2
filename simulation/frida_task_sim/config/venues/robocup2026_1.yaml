@@ -68,3 +68,19 @@ ppc:
   dishwasher: dishwasher
   trash: trash
   floor_trash: [0.45, -15.35]
+
+# HRIC: the robot starts outside the laundry entrance (the exit area of the map)
+hric:
+  spawn: [3.30, -5.95, 0.02, -1.57]
+  door:
+    center: [3.35, -6.62]
+    size: [1.30, 0.05]
+    opens_after_s: 5.0
+  # Top camera over the whole arena [x, y, z]
+  overview: [1.1, -11.2, 12.0]
+  # Where people can stand, seen from each room's safe place
+  spots:
+    living_room: [[-1.70, -9.70], [-0.30, -10.10], [0.30, -9.40], [-1.20, -10.60]]
+    kitchen: [[0.95, -13.70], [-1.70, -14.10], [1.10, -13.00], [-1.90, -14.80]]
+    bedroom: [[3.70, -13.60], [4.90, -13.90], [3.20, -14.30], [4.30, -14.70]]
+    laundry: [[2.60, -9.70], [3.50, -10.10], [2.80, -8.90], [3.00, -10.40]]

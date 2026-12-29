@@ -2,6 +2,7 @@ import os
 from enum import Enum
 
 SPEAK_SERVICE = "/hri/speech/speak"
+STOP_SPEAKING_SERVICE = "/hri/speech/stop_speaking"
 STT_SERVICE_NAME = "/hri/speech/STT"
 HOTWORD_SERVICE_NAME = "/hri/speech/hotword_service"
 KEYWORD_TOPIC = "/hri/speech/kws"
@@ -38,6 +39,7 @@ SPEAKER_TEST_TOPIC = "/hri/display/speaker_test"
 TASK_STATUS_TOPIC = "/hri/display/task_status"
 GPSR_TASK_STEP_TOPIC = "/gpsr/display/task_step"
 GPSR_COMMAND_INDEX_TOPIC = "/gpsr/display/command_index"
+GPSR_PLAN_TOPIC = "/gpsr/display/plan"
 TASK_STEP_TOPIC = "/hri/display/task_step"
 DISPLAY_CAPTURE_TOPIC = "/hri/display/capture"
 DISPLAY_KEYWORD_TOPIC = "/hri/display/keyword"
@@ -107,4 +109,5 @@ VOWEL_FREQ_HIGH = 255
 SKIP_CONFIRMATION_SIMILARITY_THRESHOLD = 0.7
 SKIP_CONFIRMATION_CONFIDENCE_THRESHOLD = 0.7
 TIMEOUT = 5.0
+COMMAND_INTERPRETER_TIMEOUT = (5.0, 60.0)  # s: (connect, read) to the LLM
 LOCATION_HOTWORDS_RETRY = 30.0  # s before asking nav for areas again after it failed

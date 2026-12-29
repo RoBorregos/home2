@@ -127,7 +127,39 @@ def ppc_counts(scenario: dict, events: list, final: dict) -> dict:
     return counts
 
 
-COUNTERS = {"ppc": ppc_counts}
+def hric_counts(scenario: dict, events: list, final: dict) -> dict:
+    """Row id -> details for the HRI Challenge scoresheet, once per room."""
+    counts, seen = {}, set()
+    limit = scenario["time_limit_s"]
+    for e in events:
+        if e["type"] != "judge" or not e["row"] or (e["row"], e["room"]) in seen:
+            continue
+        # Nothing counts once the time is up
+        if e["t"] > limit:
+            continue
+        if e["good"] or e["row"] in HRIC_PENALTIES:
+            seen.add((e["row"], e["room"]))
+            counts.setdefault(e["row"], []).append(f"{e['room']}: {e['detail']}")
+    if any(e["type"] == "finish" for e in events):
+        for room in conversations(events):
+            if room["ended"] is None and room["started"] <= limit:
+                counts.setdefault("abandoned", []).append(f"{room['room']}: no goodbye")
+    return counts
+
+
+def conversations(events: list) -> list[dict]:
+    """Start and end of every conversation, in order."""
+    found = []
+    for e in events:
+        if e["type"] == "engaged":
+            found.append({"room": e["room"], "started": e["t"], "ended": None})
+        elif e["type"] == "closed" and found:
+            found[-1]["ended"] = e["t"]
+    return found
+
+
+HRIC_PENALTIES = ("non_requester", "wrong_association")
+COUNTERS = {"ppc": ppc_counts, "hric": hric_counts}
 
 
 def score(scenario: dict, events: list, final: dict) -> dict:
@@ -135,15 +167,17 @@ def score(scenario: dict, events: list, final: dict) -> dict:
     sheet = load_sheet(scenario["task"])
     counts = COUNTERS[scenario["task"]](scenario, events, final)
     rows, total, max_sheet, max_sim = [], 0, 0, 0
+    kinds = [r["scenario"] for r in scenario.get("rooms", [])]
     for row in sheet["rows"]:
-        simulated = row.get("simulated", True)
+        simulated = row.get("simulated", True) and row.get("scenario") in [None, *kinds]
         details = counts.get(row["id"], [])
         count = min(len(details), row["count"]) if simulated else 0
         points = count * row["points"]
         total += points
         if row["points"] > 0:
             max_sheet += row["points"] * row["count"]
-            max_sim += row["points"] * row["count"] if simulated else 0
+            reachable = min(row["count"], len(kinds)) if kinds else row["count"]
+            max_sim += row["points"] * reachable if simulated else 0
         rows.append(
             {
                 **row,
@@ -156,7 +190,7 @@ def score(scenario: dict, events: list, final: dict) -> dict:
     return {
         "task": scenario["task"],
         "seed": scenario["seed"],
-        "total": total,
+        "total": max(0, total),
         "max_in_sim": max_sim,
         "max_rulebook": max_sheet,
         "rows": rows,

@@ -1,6 +1,6 @@
 """Pick motion strategies: how the arm actually closes on an object.
 
-Four algorithms cover every object the robot picks. Which one runs is decided
+Five algorithms cover every object the robot picks. Which one runs is decided
 by ``resolve_pick_strategy(object_name)`` and looked up in ``STRATEGIES`` at the
 bottom of this file; the numbers each one uses come from
 ``config/pick_profiles.yaml``.
@@ -9,6 +9,7 @@ bottom of this file; the numbers each one uses come from
 from dataclasses import dataclass
 from typing import Optional
 
+from frida_constants.manipulation_constants import GRASP_LINK_FRAME
 from geometry_msgs.msg import PoseStamped
 
 from pick_and_place.pipelines.classification import (
@@ -20,7 +21,7 @@ from pick_and_place.pipelines.classification import (
     PICK_STRATEGY_PEAK,
     PICK_STRATEGY_RIM,
 )
-from pick_and_place.pipelines.errors import PickAttemptFailed
+from pick_and_place.pipelines.errors import PickAttemptFailed, PickHardwareError
 from pick_and_place.pipelines.profiles import PickProfile
 from pick_and_place.robot.geometry import (
     approach_axis,
@@ -41,6 +42,7 @@ class GraspCandidate:
     score: float
     pose_index: int
     alternative_index: int
+    surface_z: Optional[float] = None  # table under the object, base_link
 
     def label(self) -> str:
         return f"pose={self.pose_index} alt={self.alternative_index}"
@@ -61,10 +63,12 @@ class PickOutcome:
     object_pick_height: float = 0.0
     object_height: float = 0.0
     place_top_down: bool = False
+    place_height: float = 0.0
+    release_height: Optional[float] = None  # wrist above the pick table
 
 
 class PickStrategy:
-    """Base for the four motion strategies."""
+    """Base for the motion strategies."""
 
     def __init__(self, profile: PickProfile):
         self.profile = profile
@@ -85,10 +89,10 @@ class PickStrategy:
 class FixedDistanceDescentPick(PickStrategy):
     """Rise to a pre-grasp above the target, then descend a known distance.
 
-    Used where the target height is trustworthy: the rim of a basket or bowl, or
+    Used where the target height is trustworthy: the rim of a basket, or
     the top of a pile of clothes. The descent runs under xArm cartesian velocity
     closed on TCP Z, so the octomap noise these cavities generate cannot affect
-    it. Rim, bowl and peak differ only in their profile, the descent being
+    it. Rim and peak differ only in their profile, the descent being
     ``pre_grasp_height - grasp_z_tweak``.
     """
 
@@ -190,7 +194,8 @@ class ForceGuardedDescentPick(PickStrategy):
     solution that would hit the table on descent.
     """
 
-    def attempt(self, arm, candidate: GraspCandidate) -> PickOutcome:
+    def _descend(self, arm, candidate: GraspCandidate, on_contact=None):
+        """Open, go above the target and descend. Returns (pre_grasp, ContactResult)."""
         profile = self.profile
 
         # No settle: the gripper finishes opening during the pre-grasp move.
@@ -206,11 +211,17 @@ class ForceGuardedDescentPick(PickStrategy):
         with arm.phase("descend"):
             arm.clear_octomap()
             arm.check_abort()
-            result = arm.force_guarded_descent(profile.force_guard)
-            if not result.contact:
-                raise PickAttemptFailed(
-                    f"no contact after descending {result.descended_m * 1000:.0f} mm"
-                )
+            result = arm.force_guarded_descent(profile.force_guard, on_contact)
+        return pre_grasp, result
+
+    def attempt(self, arm, candidate: GraspCandidate) -> PickOutcome:
+        profile = self.profile
+
+        pre_grasp, result = self._descend(arm, candidate)
+        if not result.contact:
+            raise PickAttemptFailed(
+                f"no contact after descending {result.descended_m * 1000:.0f} mm"
+            )
 
         with arm.phase("retract"):
             # Retract from the measured contact point, never the nominal target.
@@ -233,6 +244,78 @@ class ForceGuardedDescentPick(PickStrategy):
             grasp_score=candidate.score,
             object_pick_height=profile.post_contact_retract,
         )
+
+
+class ForceGuardedRimPick(ForceGuardedDescentPick):
+    """Straddle a bowl's rim, descend until contact, grip and lift straight up."""
+
+    def attempt(self, arm, candidate: GraspCandidate) -> PickOutcome:
+        profile = self.profile
+        guard = profile.force_guard
+
+        if profile.validate_endpoint:
+            with arm.phase("validate_endpoint"):
+                if arm.endpoint_self_collides(candidate.pose):
+                    raise PickAttemptFailed("grasp pose self-collides with robot")
+
+        release_height = None
+
+        def on_contact(descended):
+            nonlocal release_height
+            release_height = self._grip_and_lift(arm, descended, candidate)
+
+        _, result = self._descend(arm, candidate, on_contact)
+
+        depth_mm = result.descended_m * 1000
+        if not result.contact:
+            self._back_out(arm, result.descended_m)
+            raise PickAttemptFailed(f"no contact after {depth_mm:.0f} mm")
+        if result.descended_m < guard.early_contact_descent:
+            self._back_out(arm, result.descended_m)
+            raise PickAttemptFailed(
+                f"contact after only {depth_mm:.0f} mm, probably the rim"
+            )
+
+        return PickOutcome(
+            pick_pose=candidate.pose,
+            grasp_score=candidate.score,
+            place_height=profile.place_height,
+            release_height=release_height,
+        )
+
+    def _grip_and_lift(
+        self, arm, descended: float, candidate: GraspCandidate
+    ) -> Optional[float]:
+        """Grip, lift and return the wrist height above the table to release at."""
+        profile = self.profile
+        guard = profile.force_guard
+        if profile.post_contact_retract:
+            arm.rise(profile.post_contact_retract, guard.descent_speed)
+        if descended < guard.early_contact_descent:
+            return None
+        with arm.phase("close_gripper"):
+            arm.close_gripper(settle_s=profile.close_settle)
+        # Read before the lift, while the bowl rests on the table.
+        grip = arm.link_pose(GRASP_LINK_FRAME, "base_link")
+        with arm.phase("lift"):
+            arm.check_abort()
+            arm.rise(profile.post_grasp_height, guard.descent_speed)
+        if grip is None or candidate.surface_z is None:
+            return None
+        return grip.pose.position.z - candidate.surface_z + profile.place_clearance
+
+    def _back_out(self, arm, distance: float) -> None:
+        if distance > 0.0:
+            with arm.phase("back_out"):
+                self._rise(arm, distance)
+
+    def _rise(self, arm, distance: float) -> None:
+        arm.check_abort()
+        if not arm.fixed_distance_descent(
+            distance, self.profile.force_guard.descent_speed, descend=False
+        ):
+            # Stops the task: a planned move could hit the bowl.
+            raise PickHardwareError("could not rise straight up from the bowl")
 
 
 class DirectGraspPick(PickStrategy):
@@ -283,7 +366,7 @@ class DirectGraspPick(PickStrategy):
 STRATEGIES = {
     PICK_STRATEGY_FLAT: ForceGuardedDescentPick,
     PICK_STRATEGY_RIM: FixedDistanceDescentPick,
-    PICK_STRATEGY_BOWL: FixedDistanceDescentPick,
+    PICK_STRATEGY_BOWL: ForceGuardedRimPick,
     PICK_STRATEGY_PEAK: FixedDistanceDescentPick,
     PICK_STRATEGY_GEOMETRIC: CartesianApproachPick,
     PICK_STRATEGY_SHELF: CartesianApproachPick,
