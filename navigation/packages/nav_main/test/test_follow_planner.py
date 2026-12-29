@@ -82,6 +82,17 @@ def test_search_yaws_fans_out_from_travel_direction():
     assert math.isclose(yaws[0], math.radians(170.0))
 
 
+def test_search_starts_toward_a_recent_voice():
+    travel, voice = math.radians(30.0), math.radians(-100.0)
+    assert math.isclose(fp.search_start_yaw(travel, voice, 1.0), voice)
+    assert math.isclose(fp.search_start_yaw(travel, voice, fp.VOICE_MAX_AGE), voice)
+    # stale or no voice: the sweep starts along the direction of travel, as before
+    assert fp.search_start_yaw(travel, voice, fp.VOICE_MAX_AGE + 0.1) == travel
+    assert fp.search_start_yaw(travel) == travel
+    assert math.isclose(fp.search_start_yaw(travel, math.radians(190.0), 0.0),
+                        math.radians(-170.0))
+
+
 def test_lost_goal_faces_travel_direction_when_moving():
     gx, gy, yaw = fp.lost_goal(0.0, 0.0, 3.0, 0.0, 0.0, 1.0, 0.8)
     assert math.isclose(gx, 2.2) and math.isclose(yaw, math.pi / 2)

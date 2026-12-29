@@ -16,7 +16,9 @@ When the tracker goes silent it runs a recovery state machine and reports it on
     following -> lost      no tracker data for `timeout` s: drive to the person's
                            last-known position, facing their direction of travel
     lost -> searching      at that position (or after lost_goto_timeout): turn in
-                           place through the search_yaws sweep
+                           place through the search_yaws sweep, starting toward
+                           the voice heard while lost (or once, at the first voice
+                           heard while searching)
     searching -> gave_up   search_timeout elapsed: hold still, keep listening
     any -> following       tracker data resumes (ReID re-lock)
     any -> idle            follow mode switched off
@@ -41,7 +43,7 @@ from rclpy.executors import MultiThreadedExecutor
 from rclpy.qos import QoSProfile, DurabilityPolicy
 from ament_index_python.packages import get_package_share_directory
 
-from geometry_msgs.msg import PoseStamped, PointStamped
+from geometry_msgs.msg import PoseStamped, PointStamped, Vector3Stamped
 from nav_msgs.msg import OccupancyGrid
 from map_msgs.msg import OccupancyGridUpdate
 from std_msgs.msg import String
@@ -50,6 +52,7 @@ from rcl_interfaces.msg import Parameter, ParameterValue, ParameterType
 from rcl_interfaces.srv import SetParameters
 from tf2_ros import Buffer, TransformListener
 from tf2_geometry_msgs import do_transform_point
+from frida_constants.hri_constants import SOUND_DIRECTION_TOPIC
 from frida_constants.vision_constants import RESULTS_TOPIC
 from frida_constants.navigation_constants import (
     MAP_TOPIC, GLOBAL_COSTMAP_TOPIC, GOAL_UPDATE_TOPIC, FOLLOW_MODE_SERVICE,
@@ -210,6 +213,8 @@ class PersonGoalSmoother(Node):
         self.search_index = -1
         self.search_next_time = None
         self.lost_goal = None
+        self.voice = None              # (map yaw, arrival Time) of the last voice while lost
+        self.voice_used = False        # a voice already pointed this search
 
         # --- TF ---
         self.tf_buffer = Buffer()
@@ -218,6 +223,8 @@ class PersonGoalSmoother(Node):
 
         # --- Subscribers ---
         self.create_subscription(PointStamped, RESULTS_TOPIC, self._tracker_cb, 10, callback_group=cb)
+        self.create_subscription(
+            Vector3Stamped, SOUND_DIRECTION_TOPIC, self._sound_direction_cb, 10, callback_group=cb)
         self.create_subscription(OccupancyGrid, MAP_TOPIC, self._map_cb, 1, callback_group=cb)
         # Global costmap (static map + inflation + live obstacles incl. the person).
         costmap_qos = QoSProfile(depth=1)
@@ -311,6 +318,8 @@ class PersonGoalSmoother(Node):
         self.lost_goal = None
         self.search_yaws = []
         self.search_index = -1
+        self.voice = None
+        self.voice_used = False
 
     def _apply_nav_params(self, follow: bool, timeout: float = 1.0):
         """Set Nav2 params for follow or standard mode, loaded from YAMLs, and wait
@@ -432,6 +441,8 @@ class PersonGoalSmoother(Node):
             self.get_logger().info("Tracker data resumed — following again")
             self.lost_goal = None
             self.search_yaws = []
+            self.voice = None
+            self.voice_used = False
             self._set_status(FOLLOW_STATUS_FOLLOWING)
 
         alpha = self.get_parameter("alpha").value
@@ -457,6 +468,39 @@ class PersonGoalSmoother(Node):
                 self.vel_x, self.vel_y, (phx, phy), (self.smooth_x, self.smooth_y), dt,
                 self.get_parameter("max_person_speed").value)
         self._prev_smooth = (self.smooth_x, self.smooth_y, now)
+
+    def _sound_direction_cb(self, msg: Vector3Stamped):
+        """Remember where a voice came from; it only steers the search, never following."""
+        if not self.follow_mode_active or self.status not in (
+                FOLLOW_STATUS_LOST, FOLLOW_STATUS_SEARCHING):
+            return
+        yaw = self._voice_yaw(msg)
+        if yaw is None:
+            return
+        if self.status == FOLLOW_STATUS_LOST:
+            self.voice = (yaw, self.get_clock().now())
+        elif not self.voice_used:
+            self.voice_used = True
+            self.get_logger().warn(f"Voice at {math.degrees(yaw):.0f}° — restarting the sweep there")
+            self._start_sweep(yaw)
+
+    def _voice_yaw(self, msg: Vector3Stamped):
+        """Map-frame yaw of a sound direction (TF at its stamp, else latest)."""
+        map_frame = self.get_parameter("map_frame").value
+        err = None
+        for stamp, wait in ((rclpy.time.Time.from_msg(msg.header.stamp), 0.0),
+                            (rclpy.time.Time(), 0.1)):
+            try:
+                q = self.tf_buffer.lookup_transform(
+                    map_frame, msg.header.frame_id, stamp,
+                    timeout=rclpy.duration.Duration(seconds=wait)).transform.rotation
+                frame_yaw = math.atan2(2.0 * (q.w * q.z + q.x * q.y),
+                                       1.0 - 2.0 * (q.y * q.y + q.z * q.z))
+                return fp.wrap_angle(frame_yaw + math.atan2(msg.vector.y, msg.vector.x))
+            except Exception as e:
+                err = e
+        self.get_logger().warn(f"Sound direction TF failed: {err}", throttle_duration_sec=2.0)
+        return None
 
     def _map_cb(self, msg: OccupancyGrid):
         self.get_logger().info("Occupancy grid received", once=True)
@@ -549,12 +593,22 @@ class PersonGoalSmoother(Node):
 
     def _enter_searching(self):
         gx, gy, travel_yaw = self.lost_goal
-        self.search_yaws = fp.search_yaws(travel_yaw, self.get_parameter("search_step_deg").value)
-        self.search_index = -1
+        voice_yaw, voice_age = None, None
+        if self.voice is not None:
+            voice_yaw, voice_age = self.voice[0], self._elapsed(self.voice[1])
+        start_yaw = fp.search_start_yaw(travel_yaw, voice_yaw, voice_age)
+        self.voice_used = start_yaw != travel_yaw
         self._set_status(FOLLOW_STATUS_SEARCHING)
         self.get_logger().warn(
-            f"Person not re-acquired at ({gx:.2f}, {gy:.2f}) — sweeping "
-            f"{[round(math.degrees(y)) for y in self.search_yaws]}°")
+            f"Person not re-acquired at ({gx:.2f}, {gy:.2f}) — sweeping from "
+            f"{'the voice' if self.voice_used else 'the travel direction'}")
+        self._start_sweep(start_yaw)
+
+    def _start_sweep(self, start_yaw):
+        """(Re)start the yaw sweep at start_yaw; state_since is kept so gave_up stays on time."""
+        self.search_yaws = fp.search_yaws(start_yaw, self.get_parameter("search_step_deg").value)
+        self.search_index = -1
+        self.get_logger().info(f"Sweep {[round(math.degrees(y)) for y in self.search_yaws]}°")
         self._next_search_yaw()
 
     def _next_search_yaw(self):
