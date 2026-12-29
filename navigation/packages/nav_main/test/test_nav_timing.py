@@ -43,6 +43,21 @@ def test_phases_of_a_goal(clock):
     assert "not_driving=1.50s" in summary(report)
 
 
+def test_goal_inside_a_phase_is_counted_once(clock):
+    timer = PhaseTimer(clock)
+    timer.begin("goal")
+    with timer.phase("align"):
+        clock.now += 1.0
+        timer.goal_sent()
+        clock.now += 0.5
+        timer.path_received()
+        clock.now += 3.0
+        timer.goal_ended()
+    report = timer.finish(True)
+    assert report["phases"] == {"plan": 0.5, "drive": 3.0, "align": 1.0}
+    assert (report["total"], report["not_driving"]) == (4.5, 0.5)
+
+
 def test_retry_wait_counts_as_not_driving(clock):
     timer = PhaseTimer(clock)
     timer.begin("goal")

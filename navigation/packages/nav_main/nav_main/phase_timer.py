@@ -35,12 +35,14 @@ class PhaseTimer:
 
     @contextmanager
     def phase(self, name):
-        start = self._clock()
+        start, counted = self._clock(), sum(self._phases.values())
         try:
             yield
         finally:
             with self._lock:
-                self._add(name, self._clock() - start)
+                # A goal sent inside the phase (final yaw) already counted its own time
+                inner = sum(self._phases.values()) - counted
+                self._add(name, self._clock() - start - inner)
 
     def goal_sent(self):
         with self._lock:
