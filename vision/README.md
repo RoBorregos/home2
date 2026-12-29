@@ -94,7 +94,10 @@ home2/
 │   └── embedding_gallery/                 # Benchmark behind the few-shot gallery (see its README)
 │
 ├── scripts/
-│   └── fetch_models.py                    # Offline model provisioning + TRT warmup
+│   ├── fetch_models.py                    # Offline model provisioning + TRT warmup
+│   ├── train_tshirt.sh                    # Laptop, one line: label T-shirts (live, folder or rosbag), then train on the Orin
+│   ├── label_tshirt_keypoints.py          # Its labelling window
+│   └── train_tshirt_keypoints.py          # Its training, runs in the vision container
 │
 └── README.md                              # This file
 │

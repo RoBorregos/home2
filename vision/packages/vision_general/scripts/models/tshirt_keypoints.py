@@ -11,6 +11,19 @@ from torch import nn
 INPUT_W, INPUT_H = 512, 256
 
 
+def letterbox(image: np.ndarray) -> tuple[np.ndarray, float, int, int]:
+    """Fit an image into the model input with grey bars; also returns the scale and the x, y offsets."""
+    h, w = image.shape[:2]
+    scale = min(INPUT_W / w, INPUT_H / h)
+    rw, rh = round(w * scale), round(h * scale)
+    ox, oy = (INPUT_W - rw) // 2, (INPUT_H - rh) // 2
+    canvas = np.full((INPUT_H, INPUT_W, 3), 114, np.uint8)
+    canvas[oy : oy + rh, ox : ox + rw] = cv2.resize(
+        image, (rw, rh), interpolation=cv2.INTER_AREA
+    )
+    return canvas, scale, ox, oy
+
+
 class UpSamplingBlock(nn.Module):
     """Upsamples x2, concatenates the skip connection and fuses both."""
 
@@ -79,16 +92,7 @@ class TshirtKeypointDetector:
     @torch.inference_mode()
     def detect(self, frame_bgr: np.ndarray) -> list[tuple[str, float, float, float]]:
         """Return (name, u, v, confidence) for each keypoint found, in pixels of frame_bgr."""
-        h, w = frame_bgr.shape[:2]
-        scale = min(INPUT_W / w, INPUT_H / h)
-        rw, rh = round(w * scale), round(h * scale)
-        ox, oy = (INPUT_W - rw) // 2, (INPUT_H - rh) // 2
-        canvas = np.full((INPUT_H, INPUT_W, 3), 114, np.uint8)
-        canvas[oy : oy + rh, ox : ox + rw] = cv2.resize(
-            cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB),
-            (rw, rh),
-            interpolation=cv2.INTER_AREA,
-        )
+        canvas, scale, ox, oy = letterbox(cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB))
         x = torch.from_numpy(canvas).to(self.device).permute(2, 0, 1)[None] / 255
         # Best peak of each keypoint's heatmap
         confs, peaks = torch.sigmoid(self.net(x))[0].flatten(1).max(dim=1)
