@@ -11,7 +11,7 @@ nothing else here is public.
 
 | Interface | Type | Used by |
 |---|---|---|
-| `/manipulation/manipulation_action_server` | `ManipulationAction` | `task_manager` (pick / place / pour / scan_shelf / place_on_shelf / place_in_point), `keyboard_input.py`, `pick_benchmark.py`, `manipulation_client.py` |
+| `/manipulation/manipulation_action_server` | `ManipulationAction` | `task_manager` (pick / place / pour / scan_shelf / place_on_shelf / place_in_point), `sim_fold_test.py` (fold), `keyboard_input.py`, `pick_benchmark.py`, `manipulation_client.py` |
 | `/manipulation/go_to_hand_action_server` | `GoToHand` | `task_manager` (handover) |
 | `/manipulation/fixed_distance_move` | `FixedDistanceMove` | `task_manager` (`move_arm_vertical`) |
 | `/follow_face`, `/follow_person` | `FollowFace` | `task_manager` (`follow_face`, `follow_person`) |
@@ -99,6 +99,7 @@ pick_and_place/
 │   │   ├── pour.py              find container -> grasp source -> tilt -> return
 │   │   ├── shelf.py             SCAN_SHELF survey, the scan the core keeps, face a level
 │   │   ├── strategies.py        the 4 grasp motions + the STRATEGIES table
+│   │   ├── fold.py              grasp a cloth -> arc to the other point -> release
 │   │   ├── follow.py            face / person tracking velocity commands
 │   │   ├── classification.py    object_name -> strategy key
 │   │   ├── profiles.py          YAML loading and validation
@@ -203,6 +204,16 @@ Rim and peak are one algorithm with two parameter sets. The descent distance is 
 
 - **Pick:** descends until joint effort reports contact, then backs off, grips and lifts without leaving velocity mode. Contact too early (the rim) or none at all fails the attempt.
 - **Place:** keeps the wrist height above the table measured at the grip, plus 1 cm. Falls back to `place_height` when that does not fit or the pose is forced.
+
+### Fold
+
+`fold.py` lays a cloth from one point onto another. The caller chooses both points; the grasp is the
+`flat` strategy, and the carry is a chain of straight MoveIt moves over an arc, so the cloth is lifted
+instead of dragged. The gripper opens even when the carry fails.
+
+Straight down, the gripper reaches about 0.68 m from the robot. Farther out the hand leans back up to
+`MAX_LEAN`, with the fingers closing across the reach so both tips touch the table together.
+[`simulation/frida_gz_sim`](../../../simulation/frida_gz_sim/README.md#folding-a-t-shirt) folds a simulated T-shirt with it.
 
 ## Configuration
 

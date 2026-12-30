@@ -4,7 +4,7 @@
 One node owns the whole manipulation task: it serves ManipulationAction,
 GoToHand and the face / person follow services, and dispatches each task type
 to a pipeline. The pipelines (``pipelines/pick.py``, ``place.py``, ``pour.py``,
-``shelf.py``, ``follow.py``) hold the logic and talk to the robot through
+``shelf.py``, ``fold.py``, ``follow.py``) hold the logic and talk to the robot through
 ``robot/arm.py`` and ``robot/perception.py``.
 
 """
@@ -39,12 +39,16 @@ from std_msgs.msg import Float64
 from tf_transformations import quaternion_from_euler
 from transforms3d.quaternions import quat2mat
 
+from pick_and_place.pipelines import fold as fold_pipeline
 from pick_and_place.pipelines import follow as follow_pipeline
 from pick_and_place.pipelines import pick as pick_pipeline
 from pick_and_place.pipelines import place as place_pipeline
 from pick_and_place.pipelines import pour as pour_pipeline
 from pick_and_place.pipelines import shelf as shelf_pipeline
-from pick_and_place.pipelines.classification import PICK_STRATEGY_SHELF
+from pick_and_place.pipelines.classification import (
+    PICK_STRATEGY_FLAT,
+    PICK_STRATEGY_SHELF,
+)
 from pick_and_place.pipelines.errors import PickAborted, PickHardwareError
 from pick_and_place.pipelines.profiles import default_profiles_path, load_profiles
 from pick_and_place.pipelines.strategies import PickOutcome, build_strategies
@@ -110,6 +114,7 @@ class ManipulationCore(Node):
             ManipulationTask.PLACE: self._run_place,
             ManipulationTask.POUR: self._run_pour,
             ManipulationTask.SCAN_SHELF: self._run_scan_shelf,
+            ManipulationTask.FOLD: self._run_fold,
         }
 
         self._manipulation_server = ActionServer(
@@ -389,6 +394,15 @@ class ManipulationCore(Node):
         if success:
             self.arm.remove_all_collision_objects(attached=True)
         return success
+
+    def _run_fold(self, request) -> bool:
+        self.arm.remove_all_collision_objects(attached=True)
+        return fold_pipeline.execute(
+            self.arm,
+            request.pick_params.object_point,
+            request.place_params.forced_pose,
+            self.strategies[PICK_STRATEGY_FLAT],
+        )
 
     # ==================================================================
     # GoToHand

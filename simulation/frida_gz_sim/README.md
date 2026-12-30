@@ -121,6 +121,31 @@ ros2 service call /navigation/go_to_map_area frida_interfaces/srv/MoveLocation \
 ros2 topic pub -r 10 /sim/cmd_vel geometry_msgs/msg/Twist '{linear: {x: 0.2}}'
 ```
 
+### Folding a T-shirt
+
+A T-shirt lies flat on the dining table and the arm folds it with four `FOLD` goals of two points
+each: hem to collar, side to side, sleeve in, in half. Start each command in its own
+`./run.sh simulation` shell and wait for the log line before the next one:
+
+```bash
+ros2 launch frida_gz_sim sim.launch.py grasp_assist:=false gui:=true
+ros2 launch frida_gz_sim sim_manipulation.launch.py   # "Manipulation core started"
+ros2 run frida_gz_sim cloth_sim.py                    # "Cloth sim ready"
+ros2 run frida_gz_sim sim_fold_test.py                # -p runs:=10 after --ros-args for more
+```
+
+Each run lays the shirt out with a small random offset and ends with a JSON line. `complete` means
+four folds with cloth in the gripper, ending at under 40% of the flat area with nothing past the
+edge of the table.
+
+- `cloth_sim.py` computes the cloth, because Gazebo has none, and draws it as tiles without
+  collisions. It caps the sim at real time and moves the table 18 cm towards the robot, as if the
+  base parked partly under it: from the pick distance the arm cannot reach the whole shirt.
+- The shirt is 63 cm long. Cloth is held whenever the fingertips touch it, so this checks the reach,
+  the motions and the points, not whether the real gripper can pinch one layer.
+- The hem and collar middles come from the simulator. The other points come from the shirt outline
+  in the ZED image.
+
 ### Speed
 
 Worlds have no real-time cap, so the sim runs as fast as the machine allows. Nodes that

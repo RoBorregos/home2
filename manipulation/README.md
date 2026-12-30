@@ -46,6 +46,7 @@ The contract with the rest of the robot is exactly one action:
 | `PLACE` | 2 | Put down what is held |
 | `POUR` | 3 | Pour a held/grasped container into another |
 | `SCAN_SHELF` | 4 | Survey the shelf in front: its levels and what is on each. Then `PICK` with `pick_params.from_shelf` and `PLACE` with `place_params.shelf_level` use it ([shelf](packages/pick_and_place/SHELF.md)) |
+| `FOLD` | 5 | Take a cloth on a table at `pick_params.object_point` and lay it on `place_params.forced_pose` |
 
 A `place` is only meaningful after a `pick` or `pour` **in the same process**: the node remembers the
 last pick outcome and uses its measured object height to decide the drop height.

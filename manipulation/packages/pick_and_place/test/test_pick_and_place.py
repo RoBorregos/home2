@@ -35,6 +35,7 @@ from frida_constants.manipulation_constants import (
     CARTESIAN_PLANNER,
     PICK_ACCELERATION,
     BOWL_NAME,
+    GRIPPER_REACH,
     PRE_GRASP_DISTANCE,
     RIM_NAMES,
     SAFETY_HEIGHT_GEOMETRIC,
@@ -48,6 +49,7 @@ from frida_pymoveit2.robots import xarm6
 from pick_and_place.manipulation_core import ManipulationCore
 from pick_and_place.pipelines import shelf as shelf_pipeline
 from pick_and_place.pipelines import (
+    fold as fold_pipeline,
     follow as follow_pipeline,
     pick as pick_pipeline,
     place as place_pipeline,
@@ -55,6 +57,7 @@ from pick_and_place.pipelines import (
 )
 from pick_and_place.pipelines.classification import (
     PICK_STRATEGY_BOWL,
+    PICK_STRATEGY_FLAT,
     PICK_STRATEGY_GEOMETRIC,
     PICK_STRATEGY_GPD,
     PICK_STRATEGY_RIM,
@@ -74,7 +77,12 @@ from pick_and_place.pipelines.strategies import (
     build_strategies,
 )
 from pick_and_place.robot.arm import AttachResult, ContactResult, RobotArm
-from pick_and_place.robot.geometry import approach_axis, set_quaternion
+from pick_and_place.robot.geometry import (
+    approach_axis,
+    is_tilted,
+    offset_along_approach,
+    set_quaternion,
+)
 from pick_and_place.robot.perception import Perception
 
 PROFILES_PATH = Path(__file__).resolve().parents[1] / "config" / "pick_profiles.yaml"
@@ -900,6 +908,7 @@ def core():
         ManipulationTask.PLACE: node._run_place,
         ManipulationTask.POUR: node._run_pour,
         ManipulationTask.SCAN_SHELF: node._run_scan_shelf,
+        ManipulationTask.FOLD: node._run_fold,
     }
     return node
 
@@ -1020,6 +1029,7 @@ def test_every_task_type_has_a_pipeline(core):
         ManipulationTask.PICK_CLOSEST,
         ManipulationTask.PLACE,
         ManipulationTask.POUR,
+        ManipulationTask.FOLD,
     ):
         assert task in core._pipelines
 
@@ -1556,3 +1566,72 @@ def test_a_missing_service_is_never_called():
     client = _FakeClient(available=False)
     assert _bare_perception()._call(client, object(), 1.0) is None
     assert client.calls == 0
+
+
+# ============================================================================
+# fold
+# ============================================================================
+
+
+def fold(arm, strategies, start=(0.4, 0.0), end=(0.7, 0.0)):
+    point = PointStamped()
+    point.header.frame_id = "base_link"
+    point.point.x, point.point.y, point.point.z = *start, 0.75
+    target = make_pose(x=end[0], y=end[1], z=0.75)
+    target.header.frame_id = "base_link"
+    return fold_pipeline.execute(arm, point, target, strategies[PICK_STRATEGY_FLAT])
+
+
+def test_a_fold_grasps_carries_over_an_arc_and_releases_low(strategies):
+    held = set_quaternion(make_pose(x=0.4, z=1.07), [0.0, 1.0, 0.0, 0.0])
+    arm = FakeArm(link_pose=held)
+
+    assert fold(arm, strategies)
+
+    grasped = arm.calls.index("close_gripper")
+    released = arm.calls.index("open_gripper", grasped)
+    carried = arm.calls[grasped:released].count("move_to_pose") - 1  # minus the lift
+    assert carried == fold_pipeline.ARC_WAYPOINTS
+    tips = [
+        offset_along_approach(pose, GRIPPER_REACH).pose.position
+        for pose in arm.poses["move_to_pose"][-carried - 1 : -1]
+    ]
+    assert tips[-1].x == pytest.approx(0.7)
+    assert tips[-1].z == pytest.approx(0.75 + fold_pipeline.RELEASE_CLEARANCE)
+    assert max(tip.z for tip in tips) > 0.90
+
+
+def test_a_far_fold_leans_the_hand_back_with_level_fingertips():
+    far, near = np.array([0.8, 0.1, 0.75]), np.array([0.3, 0.0, 0.75])
+    pose = fold_pipeline._grasp_poses(far, near, 0.15)[0]
+    q = pose.pose.orientation
+    fingers = Rotation.from_quat([q.x, q.y, q.z, q.w]).apply([0.0, 1.0, 0.0])
+
+    assert approach_axis(pose)[0] > 0.3
+    assert fingers[2] == pytest.approx(0.0, abs=1e-6)
+    assert not is_tilted(fold_pipeline._grasp_poses(near, far, 0.15)[0])
+
+
+def test_a_clockwise_fold_starts_with_the_hand_flipped():
+    left, right = np.array([0.38, 0.35, 0.75]), np.array([0.38, -0.35, 0.75])
+    clockwise = fold_pipeline._grasp_poses(left, right, 0.15)
+    straight = fold_pipeline._grasp_poses(left, left * 0.8, 0.15)
+
+    assert clockwise[0] == straight[1]
+
+
+def test_a_fold_without_a_grasp_carries_nothing(strategies):
+    arm = FakeArm(contact_results=[ContactResult(False, 0.15)] * 12)
+
+    assert not fold(arm, strategies)
+    assert "close_gripper" not in arm.calls
+
+
+def test_a_failed_carry_still_lets_the_cloth_go(strategies):
+    # retract and lift succeed, the first waypoint does not
+    arm = FakeArm(
+        link_pose=make_pose(x=0.4, z=1.07), move_to_pose_results=[True, True, False]
+    )
+
+    assert not fold(arm, strategies)
+    assert "open_gripper" in arm.calls[arm.calls.index("close_gripper") :]
