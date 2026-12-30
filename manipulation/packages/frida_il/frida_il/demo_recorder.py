@@ -504,21 +504,23 @@ class DemoRecorder(Node):
         if meta.get("kind") != "demo":
             response.ret, response.message = 1, f"episode {index} is not a demo"
             return response
-        if self.robot is not None and self.robot.err != 0:
-            response.ret, response.message = 1, f"xArm error {self.robot.err}"
+        problem = self._problem()
+        if problem:
+            response.ret, response.message = 1, problem
             return response
-        if (
-            self.teach_mode
-            and self.robot_mode != MOVEIT_MODE
-            and not self._back_to_moveit()
-        ):
-            response.ret, response.message = 1, "ARM NOT BACK IN MODE 1"
-            return response
-        if self.teach_mode:
-            self._keep_gripper()
         self.aborted = ""
+        # Before the mode switch, so /il/cancel already works during it
         self.cancelled, self._goal, self.busy = False, None, True
         try:
+            if (
+                self.teach_mode
+                and self.robot_mode != MOVEIT_MODE
+                and not self._back_to_moveit()
+            ):
+                response.ret, response.message = 1, "ARM NOT BACK IN MODE 1"
+                return response
+            if self.teach_mode:
+                self._keep_gripper()
             response.ret, response.message = self._run_replay(index, t, state, meta)
         finally:
             self.busy = False
@@ -528,6 +530,9 @@ class DemoRecorder(Node):
 
     def _run_replay(self, index, t, state, meta):
         """Approach the first pose, then stream the demo while recording a clean episode."""
+        problem = self._problem(MOVEIT_MODE)
+        if self.cancelled or problem:
+            return 1, "replay stopped" if self.cancelled else problem
         with self.lock:
             current = [self.joints.get(j) for j in JOINTS]
         speed = self.get_parameter("replay_speed").value
@@ -558,10 +563,18 @@ class DemoRecorder(Node):
             return 1, self.aborted or "replay trajectory rejected"
         # Gripper changes at their recorded times while the arm moves
         began, gripper_ok = self._now(), True
+        result = self._goal.get_result_async()
+
+        def stopped() -> bool:
+            failed = (
+                result.done() and result.result().status != GoalStatus.STATUS_SUCCEEDED
+            )
+            return self.cancelled or failed
+
         for k in range(1, len(state)):
             if state[k, 6] != state[k - 1, 6]:
-                self._wait(lambda: self.cancelled, began + times[k] - self._now())
-                if self.cancelled:
+                # If the arm stopped before its time, leave the gripper as it is
+                if self._wait(stopped, began + times[k] - self._now()):
                     break
                 gripper_ok = self._set_gripper(int(state[k, 6]))
                 if not gripper_ok:
