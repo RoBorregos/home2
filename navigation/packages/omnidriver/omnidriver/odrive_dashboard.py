@@ -71,7 +71,7 @@ import rclpy
 from rcl_interfaces.msg import SetParametersResult
 from rclpy.node import Node
 from geometry_msgs.msg import Twist, TwistStamped, Quaternion, TransformStamped
-from std_msgs.msg import Float32MultiArray, Int32MultiArray, String, Float64
+from std_msgs.msg import Empty, Float32MultiArray, Int32MultiArray, String, Float64
 from sensor_msgs.msg import Imu
 from nav_msgs.msg import Odometry
 from tf2_ros import TransformBroadcaster
@@ -99,6 +99,37 @@ def _yaw_to_quaternion(yaw_rad: float) -> Quaternion:
     """
     half = 0.5 * yaw_rad
     return Quaternion(x=0.0, y=0.0, z=math.sin(half), w=math.cos(half))
+
+
+def _se2_mul(a, b):
+    """Compose two planar poses (x, y, yaw): a then b."""
+    c, s = math.cos(a[2]), math.sin(a[2])
+    return (a[0] + c * b[0] - s * b[1], a[1] + s * b[0] + c * b[1], a[2] + b[2])
+
+
+def _reanchor(off, last, raw):
+    """Offset that maps `raw` onto the pose that `off` gave to `last`."""
+    pub = _se2_mul(off, last)
+    dyaw = pub[2] - raw[2]
+    rot = _se2_mul((0.0, 0.0, dyaw), raw)
+    return (pub[0] - rot[0], pub[1] - rot[1], dyaw)
+
+
+def _anchor(off, last, raw, hold, jump_m, jump_rad):
+    """Offset to publish `raw` with: unchanged for real motion, re-anchored to
+    the last published pose while holding or when the raw step is too big to
+    be motion. Returns `off` itself when nothing changed."""
+    if last is None:
+        return off
+    if (hold
+            or math.hypot(raw[0] - last[0], raw[1] - last[1]) > jump_m
+            or abs(math.remainder(raw[2] - last[2], math.tau)) > jump_rad):
+        return _reanchor(off, last, raw)
+    return off
+
+
+def _fmt_pose(p):
+    return f"({p[0]:.3f}, {p[1]:.3f}, {p[2]:.3f})"
 
 AXIS_STATES = {
     0: "UNDEFINED", 1: "IDLE", 2: "STARTUP_SEQUENCE",
@@ -282,6 +313,10 @@ class ODriveDashboardNode(Node):
         # corrections, independent of the EKF rollout, and still apply.
         self.declare_parameter('linear_scale_x', 0.97)
         self.declare_parameter('linear_scale_y', 1.0)
+        # Odometry samples (50-60/s) to keep the pose pinned and the base stopped
+        # after a serial reconnect or a firmware boot. The on-MCU EKF settles in
+        # under 1 s; the rest (5 s in total) lets whoever plugged the cable step away.
+        self.declare_parameter('odom_settle_samples', 300)
 
         port             = _find_stm_port(self.get_parameter('serial_port').value)
         baud             = self.get_parameter('baud_rate').value
@@ -309,14 +344,14 @@ class ODriveDashboardNode(Node):
         self.declare_parameter('follow_base_yaw_enabled', False)
         self._baud = baud
         self._ser_lock = threading.Lock()
-        try:
-            self.ser = serial.Serial(port, baud, timeout=0.1, write_timeout=0.5)
-            self.get_logger().info(f"Serial: {port} @ {baud}")
-        except serial.SerialException as e:
-            self.get_logger().warn(f"Serial unavailable ({e}) — running in demo mode")
-            self.ser = None
-            self._demo = True
-        self.get_logger().info(f"Serial: {port} @ {baud}")
+        self._reopen = False  # set by the writer; only _receiver closes the port
+        self.ser = None
+        if not self._demo:
+            try:
+                self.ser = serial.Serial(port, baud, timeout=0.1, write_timeout=0.5)
+                self.get_logger().info(f"Serial: {port} @ {baud}")
+            except serial.SerialException as e:
+                self.get_logger().warn(f"Serial unavailable ({e}), will keep looking for it")
 
         self.tx_vx: float = 0.0
         self.tx_vy: float = 0.0
@@ -347,6 +382,12 @@ class ODriveDashboardNode(Node):
         # Consecutive rejections. A real fast spin looks like a corrupted sample,
         # so after a few in a row we re-anchor instead of rejecting forever.
         self._imu_yaw_rejects = 0
+        # The firmware odometry restarts from zero when the STM32 reboots (USB
+        # replug, brown-out). _odom_off keeps the published pose continuous.
+        self._odom_off = (0.0, 0.0, 0.0)
+        self._odom_raw = None        # last raw firmware pose (x, y, yaw)
+        self._odom_reanchor = False  # set on serial reconnect
+        self._odom_hold = 0          # samples left with the pose pinned
 
         # publishers
         self.pub_raw         = self.create_publisher(String,            'odrive/raw',               10)
@@ -360,6 +401,9 @@ class ODriveDashboardNode(Node):
         self.pub_ik          = self.create_publisher(Float32MultiArray, 'odrive/ik_wheel_speeds',   10)
         # Standard ROS 2 Odometry message built from STM32 ODOM_* fields.
         self.pub_odom        = self.create_publisher(Odometry,          'odrive/odom',              10)
+        # Fired when the odometry was re-anchored (reconnect, firmware boot, raw
+        # jump): the robot may have moved unseen, so the localizer should look again.
+        self.pub_reanchored  = self.create_publisher(Empty,             'odrive/odom_reanchored',   10)
         self.pub_body_twist  = self.create_publisher(Float32MultiArray, 'odrive/body_twist',        10)
         self.pub_node_ids    = self.create_publisher(Int32MultiArray,   'odrive/node_ids',          10)
         self.pub_axis_errors = self.create_publisher(Int32MultiArray,   'odrive/axis_errors',       10)
@@ -479,7 +523,7 @@ class ODriveDashboardNode(Node):
             vy = float(data.get('vy', 0.0))
             wz = float(data.get('wz', 0.0))
             self.tx_vx, self.tx_vy, self.tx_wz = vx, vy, wz
-            self._serial_write(f"1 {vx:.4f} {vy:.4f} {wz:.4f}")
+            self._send_control_cmd()  # not a raw write: it honours the reconnect hold
 
         elif cmd == 'startup':
             # Zero the latched stream so re-arming never replays a stale velocity
@@ -591,6 +635,12 @@ class ODriveDashboardNode(Node):
     # ── periodic TX ───────────────────────────────────────────────────────────
 
     def _send_control_cmd(self):
+        # The published pose is pinned after a reconnect, so any motion now would
+        # be invisible to the odometry and the robot would end up off its goal.
+        if self._odom_reanchor or self._odom_hold > 0:
+            self._serial_write("1 0.0000 0.0000 0.0000")
+            self.tx_count += 1
+            return
         wz = self.tx_wz
         # Follow mode: add the reactive "unload-the-arm" base yaw if enabled and
         # FRESH (<0.5 s). Stale or disabled -> normal driving is unchanged.
@@ -643,23 +693,40 @@ class ODriveDashboardNode(Node):
             try:
                 self.ser.write((text + '\r\n').encode())
             except serial.SerialTimeoutException:
-                # TX stalled (ST-Link not accepting): drop this command. Closing
-                # here would hang draining the stuck queue; replug the ST-Link.
+                # TX stalled (ST-Link not accepting) while telemetry may still
+                # flow: the base would ignore every command until a replug.
                 self.get_logger().error(
-                    "Serial write timeout: STM link not accepting data",
+                    "Serial write timeout: STM link not accepting data, reopening",
                     throttle_duration_sec=5.0)
+                self._reopen = True
             except serial.SerialException as e:
                 self.get_logger().error(f"Serial write: {e}")
-                try:
-                    self.ser.close()
-                except Exception:
-                    pass
-                self.ser = None
+                self._reopen = True
 
     # ── RX thread ─────────────────────────────────────────────────────────────
 
+    def _close_serial(self):
+        """Drop the link. Only _receiver calls this, so nobody closes the port
+        under a blocked readline()."""
+        with self._ser_lock:
+            ser, self.ser = self.ser, None
+            self._reopen = False
+        # Never replay the last velocity on reconnect: Nav2 may have given up on
+        # the goal meanwhile. A live source refreshes it within one period.
+        self.tx_vx = self.tx_vy = self.tx_wz = 0.0
+        try:
+            ser.reset_output_buffer()  # or close() waits for a stuck queue to drain
+        except Exception:
+            pass
+        try:
+            ser.close()
+        except Exception:
+            pass
+
     def _receiver(self):
         reconnect_delay = 2.0
+        last_rx = time.monotonic()
+        skip_line = True  # the first line after opening the port starts mid-line
         while rclpy.ok():
             # No lock here: _serial_write holds it across a blocking write, and if
             # this thread stops draining RX the ST-Link stalls TX -> deadlock.
@@ -672,29 +739,46 @@ class ODriveDashboardNode(Node):
                 self.get_logger().info(f"Reconnecting serial on {port}...")
                 try:
                     new_ser = serial.Serial(port, self._baud, timeout=0.1, write_timeout=0.5)
+                    self.discovered_node_ids.clear()
+                    # Before the writer sees the port: it must not move the base yet
+                    self._odom_reanchor = True
+                    skip_line = True
+                    last_rx = time.monotonic()
                     with self._ser_lock:
                         self.ser = new_ser
-                    self.discovered_node_ids.clear()
                     self.get_logger().info(f"Serial reconnected: {port}")
-                except serial.SerialException as e:
+                except Exception as e:
                     self.get_logger().warn(
                         f"Reconnect failed ({e}), retrying in {reconnect_delay:.0f}s")
                     time.sleep(reconnect_delay)
                 continue
 
-            try:
-                line = ser.readline().decode(errors='ignore').strip()
-            except serial.SerialException as e:
-                self.get_logger().error(f"Serial read: {e}")
-                with self._ser_lock:
-                    if self.ser is ser:
-                        try:
-                            self.ser.close()
-                        except Exception:
-                            pass
-                        self.ser = None
+            silent = time.monotonic() - last_rx > self._RX_SILENCE_S
+            if silent:
+                self.get_logger().error(
+                    f"No telemetry for {self._RX_SILENCE_S:.0f}s, reopening the port")
+            if silent or self._reopen:
+                self._close_serial()
                 time.sleep(0.5)
                 continue
+            try:
+                raw_line = ser.readline()
+            except Exception as e:
+                self.get_logger().error(f"Serial read: {e}")
+                self._close_serial()
+                time.sleep(0.5)
+                continue
+            # No terminator = the read timed out mid-line (link dying). Its last
+            # number is cut short but still parses, so it must not reach ROS.
+            # Whatever comes next is its tail, which parses as a line of its own.
+            if not raw_line.endswith(b'\n'):
+                skip_line = skip_line or bool(raw_line)
+                continue
+            last_rx = time.monotonic()
+            if skip_line:
+                skip_line = False
+                continue
+            line = raw_line.decode(errors='ignore').strip()
             if not line:
                 continue
             # Stamp the STM32→PC link timestamp on every line we successfully
@@ -713,6 +797,13 @@ class ODriveDashboardNode(Node):
     # rate, so OK / WARN / LOST is a sensible split.
     _LINK_OK_S   = 0.5
     _LINK_WARN_S = 2.0
+    # Reopen the port after this long without a line. The firmware goes quiet for up
+    # to ~9 s while it waits for the ODrives and arms them, so keep it above that.
+    _RX_SILENCE_S = 10.0
+    # Raw odometry step between two consecutive samples that can only be a
+    # firmware reset (or a garbled line), never real motion. Tune on the robot.
+    _ODOM_JUMP_M   = 0.5
+    _ODOM_JUMP_RAD = 0.7
 
     @classmethod
     def _link_status_label(cls, age_s):
@@ -811,6 +902,48 @@ class ODriveDashboardNode(Node):
                 x=o_qx, y=o_qy, z=o_qz, w=o_qw)
         else:
             odom_msg.pose.pose.orientation = _yaw_to_quaternion(o_phi)
+
+        # Keep the pose continuous across a firmware odometry reset. After a
+        # serial reconnect, and while the firmware is in BOOT/STARTUP (SM_state
+        # 0/1), the pose stays pinned to the last one: the EKF restarts from
+        # zero and keeps shifting until the axes are armed. A raw jump further
+        # than the base can move between two samples re-anchors too.
+        # _send_control_cmd commands zero velocity meanwhile; if someone pushes the
+        # base, the localizer corrects it after /odrive/odom_reanchored.
+        q = odom_msg.pose.pose.orientation
+        raw = (o_x, o_y, math.atan2(2.0 * (q.w * q.z + q.x * q.y),
+                                    1.0 - 2.0 * (q.y * q.y + q.z * q.z)))
+        last = self._odom_raw
+        if self._odom_reanchor or data.get('SM_state', 2.0) < 2.0:
+            if self._odom_hold == 0 and last is not None:
+                self.get_logger().warn(
+                    "Odometry held at the last pose "
+                    f"({'reconnect' if self._odom_reanchor else 'firmware booting'}): "
+                    f"last raw={_fmt_pose(last)} offset={_fmt_pose(self._odom_off)}")
+            self._odom_hold = int(self.get_parameter('odom_settle_samples').value)
+            self._odom_reanchor = False
+        holding = self._odom_hold > 0
+        off = _anchor(self._odom_off, last, raw, holding,
+                      self._ODOM_JUMP_M, self._ODOM_JUMP_RAD)
+        if off is not self._odom_off and not holding:
+            self.get_logger().warn(
+                "Odometry re-anchored on a raw jump: "
+                f"last raw={_fmt_pose(last)} raw={_fmt_pose(raw)}")
+            self.pub_reanchored.publish(Empty())
+        self._odom_off, self._odom_raw = off, raw
+        if holding:
+            self._odom_hold -= 1
+            if self._odom_hold == 0:
+                self.get_logger().warn(
+                    f"Odometry released: raw={_fmt_pose(raw)} offset={_fmt_pose(off)}")
+                self.pub_reanchored.publish(Empty())
+        odom_msg.pose.pose.position.x, odom_msg.pose.pose.position.y, _ = \
+            _se2_mul(self._odom_off, raw)
+        cz, sz = math.cos(0.5 * self._odom_off[2]), math.sin(0.5 * self._odom_off[2])
+        odom_msg.pose.pose.orientation = Quaternion(
+            x=cz * q.x - sz * q.y, y=cz * q.y + sz * q.x,
+            z=cz * q.z + sz * q.w, w=cz * q.w - sz * q.z)
+
         odom_msg.twist.twist.linear.x  = vx_body
         odom_msg.twist.twist.linear.y  = vy_body
         odom_msg.twist.twist.linear.z  = 0.0
