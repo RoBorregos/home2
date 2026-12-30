@@ -71,7 +71,7 @@ class DatasetRecorder:
                 )
                 self.used_bytes += path.stat().st_size
                 record["audio"] = path.name
-            with open(day_dir / "hears.jsonl", "a") as f:
+            with open(day_dir / "hears.jsonl", "a", encoding="utf-8") as f:
                 f.write(json.dumps(record, ensure_ascii=False) + "\n")
         except Exception as e:
             self.logger.error(f"Failed writing the HRI dataset: {e}")
