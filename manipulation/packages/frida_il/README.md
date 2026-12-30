@@ -28,18 +28,20 @@ The launch also serves a browser panel on port 8090 (`ui:=false` to skip it): li
 ssh -L 8091:localhost:8090 orin@<robot>
 ```
 
-A replay does not avoid obstacles: it goes straight to the demo start first. "Detener replay" is not an e-stop.
+A replay does not avoid obstacles: it goes straight to the demo start first. "Stop replay" is not an e-stop.
 
 ## Keyboard
 
 | Key | Does |
 |---|---|
 | `i` | Set the task instruction saved with the next demos |
-| `s` | Teach mode (xArm mode 2) and start recording |
-| `g` | Toggle the gripper (recorded as part of the action) |
+| `s` | Teach mode (xArm mode 2) and start recording, asks first |
+| `c` / `o` | Close / open the gripper (recorded as part of the action) |
 | `e` | Stop, save, back to mode 1 |
 | `d` | Drop the running demo, back to mode 1 |
-| `r` | Replay the last demo in mode 1 and record it as a `replay` episode |
+| `r` | Replay the last demo in mode 1 and record it as a `replay` episode, asks first; any key stops it |
+
+A recording is dropped on its own if the images or joints stop arriving, the xArm reports an error or it leaves its mode. After a dropped demo the arm stays loose: lock it from the panel or with `d`.
 
 Nothing else may command the arm while recording: stop the pick pipeline first.
 
@@ -60,4 +62,4 @@ Needs Python 3.12 and no ROS; `uv` installs LeRobot the first time.
 uv run manipulation/packages/frida_il/training/to_lerobot.py il_data il_data/lerobot_apple --task "pick apple"
 ```
 
-It takes the replays of that exact task, brings 25% and 50% replays to the same speed (`--speed`, default 0.5), cuts the still start and end, and skips broken episodes. Leave out failed ones with `--exclude 8 10`.
+It takes the replays of that exact task, brings 25% and 50% replays to the same speed (`--speed`, default 0.5 like the recorder's `replay_speed`; faster replays are skipped, so use `--speed 1` for 100% ones), cuts the still start and end, and skips broken episodes. Leave out failed ones with `--exclude 8 10`.

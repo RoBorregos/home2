@@ -42,9 +42,10 @@ class Panel(Node):
         self.create_subscription(String, "/il/status", self._on_status, 1)
         self.triggers = {
             name: self.create_client(Trigger, f"/il/{name}")
-            for name in ("start", "stop", "discard", "gripper", "cancel")
+            for name in ("start", "stop", "discard", "cancel")
         }
         self.manual = self.create_client(SetBool, "/il/manual")
+        self.gripper = self.create_client(SetBool, "/il/gripper")
         self.replay = self.create_client(SetInt16, "/il/replay")
         self.params = self.create_client(SetParameters, "/demo_recorder/set_parameters")
 
@@ -99,6 +100,8 @@ class Panel(Node):
             return self.call(self.triggers[name], Trigger.Request())
         if name == "manual":
             return self.call(self.manual, SetBool.Request(data=bool(body["free"])))
+        if name == "gripper":
+            return self.call(self.gripper, SetBool.Request(data=bool(body["close"])))
         if name == "instruction":
             return self.set_param("instruction", str(body["text"]).strip())
         if name == "replay":

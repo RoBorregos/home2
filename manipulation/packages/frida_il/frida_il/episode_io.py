@@ -7,6 +7,9 @@ import zipfile
 import cv2
 import numpy as np
 
+# What load() raises on a missing, truncated or empty episode
+UNREADABLE = (OSError, ValueError, KeyError, EOFError, zipfile.BadZipFile)
+
 
 def episode_dir(root: str, index: int) -> str:
     return os.path.join(root, f"episode_{index:04d}")
@@ -27,11 +30,12 @@ def last_index(root: str, kind: str = "demo") -> int:
     """Newest saved episode of a kind, -1 if none."""
     found = -1
     for index in range(next_index(root)):
-        meta = os.path.join(episode_dir(root, index), "meta.json")
-        if os.path.exists(meta):
-            with open(meta) as f:
+        try:
+            with open(os.path.join(episode_dir(root, index), "meta.json")) as f:
                 if json.load(f).get("kind") == kind:
                     found = index
+        except UNREADABLE:
+            continue
     return found
 
 
@@ -40,7 +44,9 @@ def save(root: str, index: int, frames, stamps, joints, gripper, meta: dict) -> 
     path = episode_dir(root, index)
     os.makedirs(os.path.join(path, "frames"), exist_ok=True)
     for i, frame in enumerate(frames):
-        cv2.imwrite(os.path.join(path, "frames", f"{i:06d}.jpg"), frame)
+        # imwrite returns False on a full disk instead of raising
+        if not cv2.imwrite(os.path.join(path, "frames", f"{i:06d}.jpg"), frame):
+            raise OSError(f"could not write frame {i} in {path}")
     state = np.hstack([np.asarray(joints), np.asarray(gripper)[:, None]]).astype(
         np.float32
     )
@@ -58,7 +64,10 @@ def load(root: str, index: int):
     data = np.load(os.path.join(path, "data.npz"))
     with open(os.path.join(path, "meta.json")) as f:
         meta = json.load(f)
-    return data["t"], data["state"], meta
+    t, state = data["t"], data["state"]
+    if len(t) < 2 or len(t) != len(state):
+        raise ValueError("data.npz has no usable rows")
+    return t, state, meta
 
 
 def list_episodes(root: str) -> list[dict]:
@@ -67,7 +76,7 @@ def list_episodes(root: str) -> list[dict]:
     for index in range(next_index(root) - 1, -1, -1):
         try:
             t, state, meta = load(root, index)
-        except (OSError, ValueError, KeyError, zipfile.BadZipFile):
+        except UNREADABLE:
             continue  # missing, or still being written
         episodes.append(
             {

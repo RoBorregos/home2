@@ -36,7 +36,7 @@ def select(root: str, kind: str, task: str, speed: float):
     for index in range(episode_io.next_index(root)):
         try:
             t, state, meta = episode_io.load(root, index)
-        except (OSError, ValueError, KeyError) as e:
+        except episode_io.UNREADABLE as e:
             print(f"skip {index}: unreadable ({e})")
             continue
         if meta["kind"] != kind or meta["instruction"].strip() != task:
@@ -50,8 +50,8 @@ def select(root: str, kind: str, task: str, speed: float):
             # Replays were run at different speeds: bring them all to the same one
             try:
                 demo_t, _, _ = episode_io.load(root, meta["source"])
-            except (OSError, ValueError, KeyError):
-                print(f"skip {index}: its demo {meta['source']} is missing")
+            except episode_io.UNREADABLE:
+                print(f"skip {index}: its demo {meta['source']} is missing or broken")
                 continue
             ratio = speed * t[-1] / demo_t[-1]
             step = round(ratio)
@@ -73,6 +73,8 @@ def main():
     parser.add_argument("out", help="new folder for the dataset")
     parser.add_argument("--task", required=True, help="exact task text of the episodes")
     parser.add_argument("--kind", default="replay", choices=["replay", "demo"])
+    # Same default as replay_speed in demo_recorder. Frames can be dropped but not
+    # invented, so replays faster than this are skipped
     parser.add_argument(
         "--speed", type=float, default=0.5, help="replay speed of the dataset"
     )
