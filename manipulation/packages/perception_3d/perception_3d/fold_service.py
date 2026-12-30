@@ -76,6 +76,8 @@ class FoldService:
     def _generate(self, step: int, response):
         if not 1 <= step <= STEPS:
             raise FoldNotFound(f"the steps are 1 to {STEPS}")
+        if step == 1:
+            self._directions.clear()  # a new shirt
         k = self._intrinsics()
         image = self._fresh_image()
         depth = self._fresh_depth(FRESH_FRAME_TIMEOUT)
