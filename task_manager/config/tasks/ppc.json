@@ -3,6 +3,8 @@
   "cleanup_until_s": 180,
   "table": "dinner_table",
   "table_range_m": 1.3,
+  "announce_budget_s": 40,
+  "referee_wait_s": 3,
   "destinations": {
     "fruit": "trashbin",
     "dish": "dishwasher",
