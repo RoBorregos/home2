@@ -2,10 +2,11 @@
 """Records xArm demos for imitation learning: ZED frames + joints + gripper at a fixed rate.
 
 /il/start   teach mode (mode 2) and start an episode     /il/stop     save it, back to mode 1
-/il/discard drop the running episode, back to mode 1      /il/gripper  toggle open/close
+/il/discard drop the running episode, back to mode 1      /il/gripper  true closes, false opens
 /il/replay  (data = demo index, -1 = last) replays it in mode 1 and records the clean ZED view
 /il/cancel  stop a running replay                         /il/manual   free or lock the arm without recording
 /il/status  JSON at 5 Hz for il_ui.py
+xbox:=true  the arm belongs to xbox_teleop.py: no mode changes here, and its LB button calls /il/gripper
 """
 
 import functools
@@ -14,6 +15,7 @@ import threading
 import time
 
 import cv2
+import numpy as np
 import rclpy
 from action_msgs.msg import GoalStatus
 from builtin_interfaces.msg import Duration
@@ -25,12 +27,17 @@ from frida_constants.manipulation_constants import (
     XARM_SETMODE_SERVICE,
     XARM_SETSTATE_SERVICE,
 )
-from frida_constants.vision_constants import CAMERA_TOPIC
+from frida_constants.vision_constants import (
+    CAMERA_TOPIC,
+    REALSENSE_CAMERA_INFO_TOPIC,
+    REALSENSE_CAMERA_TOPIC,
+    REALSENSE_DEPTH_IMAGE_TOPIC,
+)
 from rclpy.action import ActionClient
-from rclpy.callback_groups import ReentrantCallbackGroup
+from rclpy.callback_groups import MutuallyExclusiveCallbackGroup, ReentrantCallbackGroup
 from rclpy.executors import MultiThreadedExecutor
 from rclpy.node import Node
-from sensor_msgs.msg import Image, JointState
+from sensor_msgs.msg import CameraInfo, Image, JointState
 from std_msgs.msg import String
 from std_srvs.srv import SetBool, Trigger
 from trajectory_msgs.msg import JointTrajectory, JointTrajectoryPoint
@@ -42,9 +49,13 @@ from frida_il import episode_io
 JOINTS = [f"joint{i}" for i in range(1, 7)]
 TEACH_MODE = 2  # xArm manual mode: the arm is moved by hand
 MOVEIT_MODE = 1
+XBOX_MODE = 5  # Cartesian velocity, while xbox_teleop.py is on
 GRIPPER_IO = 1  # tool digital output of the gripper (0 open, 1 closed)
-CONTROLLER_RESTART = 1.5  # s the driver takes to restart the controller after mode 1
+CONTROLLER_RESTART = 1.0  # s to restart the controller after mode 1, as the pick code
 APPROACH_SPEED = 0.3  # rad/s of the joint farthest from the replay start
+GOAL_TIMEOUT = 5.0  # s the controller gets to accept a trajectory
+STALE = 0.5  # s without images or joints before the demo is dropped
+ROBOT_STALE = 1.0  # s, robot_states is slower
 
 
 def exclusive(handler):
@@ -75,22 +86,32 @@ class DemoRecorder(Node):
         self.width = self.declare_parameter("image_width", 320).value
         # False in sim: there is no arm to push by hand, the demo comes from another source
         self.teach_mode = self.declare_parameter("teach_mode", True).value
+        self.xbox = self.declare_parameter("xbox", False).value
+        self.teach_mode = self.teach_mode and not self.xbox
+        self.control = "xbox" if self.xbox else "hand" if self.teach_mode else "none"
+        self.realsense = self.declare_parameter("realsense", False).value
         self.declare_parameter("instruction", "")  # task text saved with each demo
-        self.declare_parameter("replay_speed", 1.0)  # read at each replay
+        self.declare_parameter(
+            "replay_speed", 0.5
+        )  # as to_lerobot.py; read at each replay
         controller = self.declare_parameter(
             "trajectory_action", "/xarm6_traj_controller/follow_joint_trajectory"
         ).value
 
-        joint_topic = self.declare_parameter("joint_topic", "/joint_states").value
+        joint_topic = self.declare_parameter("joint_topic", "/xarm/joint_states").value
 
         self.bridge = CvBridge()
         self.lock = threading.Lock()
         self.image = None
+        self.fixed = self.depth = self.info = None  # latest RealSense messages
+        self.seen = {}  # source -> when its last message came
         self.joints = {}
         self.robot = None  # latest RobotMsg
         self.command = threading.Lock()  # held by the running arm command
         self.cancelled = False  # /il/cancel asked the running replay to stop
-        self.gripper = 0  # last commanded state: 0 open, 1 closed
+        # Last commanded state: 0 open, 1 closed, None = unknown until the first command
+        self.gripper = None if self.control != "none" else 0
+        self.problem = ""  # why the last episode was dropped
         self.episode = None  # dict of lists while recording
         self.busy = False  # a replay is running
         self._goal = None  # handle of the running trajectory goal
@@ -98,6 +119,13 @@ class DemoRecorder(Node):
         self.create_subscription(
             Image, CAMERA_TOPIC, self._on_image, 1, callback_group=group
         )
+        if self.realsense:
+            for kind, topic, handler in (
+                (Image, REALSENSE_CAMERA_TOPIC, self._on_fixed),
+                (Image, REALSENSE_DEPTH_IMAGE_TOPIC, self._on_depth),
+                (CameraInfo, REALSENSE_CAMERA_INFO_TOPIC, self._on_info),
+            ):
+                self.create_subscription(kind, topic, handler, 1, callback_group=group)
         self.create_subscription(
             JointState, joint_topic, self._on_joints, 10, callback_group=group
         )
@@ -110,6 +138,9 @@ class DemoRecorder(Node):
         self.set_state = self.create_client(
             SetInt16, XARM_SETSTATE_SERVICE, callback_group=group
         )
+        self.tgpio_reset = self.create_client(
+            SetInt16, "/xarm/config_tgpio_reset_when_stop", callback_group=group
+        )
         self.gripper_io = self.create_client(
             SetDigitalIO, XARM_SET_DIGITAL_TGPIO_SERVICE, callback_group=group
         )
@@ -120,14 +151,21 @@ class DemoRecorder(Node):
             ("/il/start", self._start),
             ("/il/stop", self._stop),
             ("/il/discard", self._discard),
-            ("/il/gripper", self._toggle_gripper),
             ("/il/cancel", self._cancel),
         ):
             self.create_service(Trigger, name, handler, callback_group=group)
         self.create_service(SetInt16, "/il/replay", self._replay, callback_group=group)
         self.create_service(SetBool, "/il/manual", self._manual, callback_group=group)
+        self.create_service(
+            SetBool, "/il/gripper", self._set_gripper_service, callback_group=group
+        )
         self.status_pub = self.create_publisher(String, "/il/status", 1)
-        self.create_timer(1.0 / self.rate, self._sample, callback_group=group)
+        # Its own group: two samples at once could store their frames out of order
+        self.create_timer(
+            1.0 / self.rate,
+            self._sample,
+            callback_group=MutuallyExclusiveCallbackGroup(),
+        )
         self.create_timer(0.2, self._publish_status, callback_group=group)
         self.get_logger().info(
             f"Demo recorder ready: {CAMERA_TOPIC} at {self.rate} Hz -> {self.root}"
@@ -136,14 +174,46 @@ class DemoRecorder(Node):
 
     # --- inputs ---------------------------------------------------------
     def _on_image(self, msg: Image):
-        self.image = msg
+        self.image, self.seen["zed"] = msg, self._now()
+
+    def _on_fixed(self, msg: Image):
+        self.fixed, self.seen["fixed"] = msg, self._now()
+
+    def _on_depth(self, msg: Image):
+        self.depth, self.seen["depth"] = msg, self._now()
+
+    def _on_info(self, msg: CameraInfo):
+        self.info = msg
+
+    def _live(self, *sources: str, limit: float = STALE) -> bool:
+        now = self._now()
+        return all(now - self.seen.get(s, -1e9) < limit for s in sources)
+
+    def _realsense_live(self) -> bool:
+        return self.info is not None and self._live("fixed", "depth")
+
+    def _data_problem(self) -> str:
+        """Why recording now would store wrong data, '' if it would not."""
+        if not self._live("zed"):
+            return "no ZED images"
+        if self.realsense and not self._realsense_live():
+            return "no RealSense images"
+        if not self._live("joints"):
+            return "no joint states"
+        if self.control != "none" and not self._live("robot", limit=ROBOT_STALE):
+            return "no xArm state"
+        if self.robot is not None and self.robot.err != 0:
+            return f"xArm error {self.robot.err}"
+        return ""
 
     def _on_joints(self, msg: JointState):
         with self.lock:
             self.joints.update(zip(msg.name, msg.position))
+            if all(j in self.joints for j in JOINTS):
+                self.seen["joints"] = self._now()
 
     def _on_robot(self, msg: RobotMsg):
-        self.robot = msg
+        self.robot, self.seen["robot"] = msg, self._now()
 
     @property
     def robot_mode(self):
@@ -164,26 +234,82 @@ class DemoRecorder(Node):
             "gripper": self.gripper,
             "joints": joints,
             "teach_mode": self.teach_mode,
+            "xbox": self.xbox,
+            "ended": bool(episode and episode["ended"]),
+            "problem": self.problem,
+            "realsense": self._realsense_live() if self.realsense else None,
             "instruction": self.get_parameter("instruction").value,
         }
         self.status_pub.publish(String(data=json.dumps(status)))
 
     def _sample(self):
-        """One row per tick: the latest frame, joints and commanded gripper."""
-        episode, image = self.episode, self.image
-        if episode is None or image is None:
+        """One row per tick: the latest frames, joints and commanded gripper."""
+        episode = self.episode
+        if episode is None or episode["ended"]:
             return
+        problem = self._data_problem()
+        if not problem and self.xbox and self.robot_mode != XBOX_MODE:
+            # Teleop turned off: what came before is a good demo
+            episode["ended"] = True
+            return
+        if not problem and self.control != "none":
+            expected = MOVEIT_MODE if self.busy else TEACH_MODE
+            if not self.xbox and self.robot_mode != expected:
+                problem = f"the arm left mode {expected}"
+        if problem:
+            self._drop(episode, problem)
+            return
+        with self.lock:  # one instant: encoding takes long enough for the arm to move
+            image, realsense = self.image, (self.fixed, self.depth)
+            joints = [self.joints[j] for j in JOINTS]
+            gripper, stamp = self.gripper, self._now()
         frame = self.bridge.imgmsg_to_cv2(image, desired_encoding="bgr8")
         height = round(frame.shape[0] * self.width / frame.shape[1])
         frame = cv2.resize(frame, (self.width, height), interpolation=cv2.INTER_AREA)
+        fixed = self._encode_realsense(*realsense) if self.realsense else None
         with self.lock:
             # stop/discard may have swapped the episode out while the frame was converted
-            if self.episode is not episode or not all(j in self.joints for j in JOINTS):
+            if self.episode is not episode:
                 return
             episode["frames"].append(frame)
-            episode["stamps"].append(self._now())
-            episode["joints"].append([self.joints[j] for j in JOINTS])
-            episode["gripper"].append(self.gripper)
+            episode["stamps"].append(stamp)
+            episode["joints"].append(joints)
+            episode["gripper"].append(gripper)
+            if fixed:
+                episode["fixed"].append(fixed)
+
+    def _drop(self, episode, problem: str):
+        """Bad data is not saved; the arm is stopped (replay) or locked (teach mode)."""
+        with self.lock:
+            if self.episode is not episode:
+                return
+            self.episode, self.problem = None, problem
+        self.get_logger().error(f"episode dropped: {problem}")
+        if self.busy:
+            self._stop_motion()
+        # After an error or without its state the arm is the operator's to recover
+        elif (
+            self.teach_mode
+            and self._live("robot", limit=ROBOT_STALE)
+            and self.robot.err == 0
+            and self.command.acquire(timeout=5.0)
+        ):
+            try:
+                self._back_to_moveit()
+            finally:
+                self.command.release()
+
+    def _encode_realsense(self, color: Image, depth: Image) -> tuple[bytes, bytes]:
+        """Latest color as JPEG and depth as a 16-bit PNG in mm (0 = no reading), so a long demo fits in memory."""
+        color = self.bridge.imgmsg_to_cv2(color, desired_encoding="bgr8")
+        depth = np.nan_to_num(
+            self.bridge.imgmsg_to_cv2(depth) * 1000, posinf=0, neginf=0
+        )
+        depth = depth.clip(0, 65535).round().astype(np.uint16)
+        return tuple(
+            cv2.imencode(kind, image)[1].tobytes()
+            for kind, image in ((".jpg", color), (".png", depth))
+        )
 
     # --- clock: sim time in the sim, wall time on the robot ---------------
     def _now(self) -> float:
@@ -223,10 +349,20 @@ class DemoRecorder(Node):
             self.get_logger().error(f"could not switch the xArm to mode {mode}")
         return ok
 
+    def _keep_gripper(self) -> bool:
+        """Mode switches reset the tool output and open the gripper unless this is off."""
+        reply = self._call(self.tgpio_reset, SetInt16.Request(data=0))
+        if reply is None or reply.ret != 0:
+            self.get_logger().error("the gripper may open during mode switches")
+            return False
+        return True
+
     def _to_teach(self) -> bool:
         """Mode 0 then 2: straight from mode 1 the arm ends up in mode 0."""
         if self.robot_mode == TEACH_MODE:
             return True
+        if not self._keep_gripper():
+            return False
         if self._xarm_mode(0) and self._xarm_mode(TEACH_MODE):
             return True
         self._back_to_moveit()  # do not leave the arm half way
@@ -236,6 +372,7 @@ class DemoRecorder(Node):
         """Mode 0 then 1 so the trajectory controller and MoveIt take the arm again."""
         if not self.teach_mode:
             return True
+        self._keep_gripper()  # locking the arm matters more: go on if it fails
         if not (self._xarm_mode(0) and self._xarm_mode(MOVEIT_MODE)):
             return False
         # A goal sent before the controller is back is rejected or aborted
@@ -252,6 +389,7 @@ class DemoRecorder(Node):
 
     # --- recording ------------------------------------------------------
     def _begin(self, kind: str, source: int = -1):
+        self.problem = ""
         self.episode = {
             "kind": kind,
             "source": source,
@@ -260,30 +398,46 @@ class DemoRecorder(Node):
             "stamps": [],
             "joints": [],
             "gripper": [],
+            "fixed": [],
+            "ended": False,  # no more frames, waiting to be saved or discarded
         }
 
-    def _finish(self) -> str:
-        """Saves the running episode; returns its folder ('' if too short)."""
+    def _finish(self) -> tuple[str, str]:
+        """Saves the running episode; returns (folder or '', what went wrong or '')."""
         with self.lock:
             episode, self.episode = self.episode, None
         if episode is None or len(episode["frames"]) < 2:
-            return ""
-        index = episode_io.next_index(self.root)
+            return "", self.problem or "too short, not saved"
+        try:
+            path = self._save(episode)
+        except Exception as error:  # whatever it is, the arm still has to be locked
+            self.get_logger().error(f"could not save: {error}")
+            episode["ended"], self.episode = True, episode  # /il/stop can try again
+            return "", f"could not save: {error}"
+        uneven = episode_io.timing_problem(episode["stamps"], self.rate)
+        if uneven:  # say it now, not after recording every demo
+            return path, f"saved to {path}, but to_lerobot.py will skip it: {uneven}"
+        return path, ""
+
+    def _save(self, episode: dict) -> str:
         return episode_io.save(
             self.root,
-            index,
+            episode_io.next_index(self.root),
             episode["frames"],
             episode["stamps"],
             episode["joints"],
             episode["gripper"],
             {
                 "kind": episode["kind"],
+                "control": self.control,
                 "source": episode["source"],
                 "instruction": episode["instruction"],
                 "rate": self.rate,
                 "joints": JOINTS,
                 "camera": CAMERA_TOPIC,
+                "realsense": {"k": self.info.k.tolist()} if self.realsense else None,
             },
+            episode["fixed"],
         )
 
     @exclusive
@@ -291,29 +445,36 @@ class DemoRecorder(Node):
         if self.episode is not None or self.busy:
             response.success, response.message = False, "already recording"
             return response
+        problem = self._data_problem()
+        if not problem and self.gripper is None:
+            problem = "open or close the gripper first, its state is unknown"
+        if not problem and self.xbox and self.robot_mode != XBOX_MODE:
+            problem = "turn the Xbox teleop on first (View + Menu)"
+        if problem:
+            response.success, response.message = False, problem
+            return response
         if self.teach_mode and not self._to_teach():
             response.success, response.message = False, "could not enter teach mode"
             return response
         self._begin("demo")
         response.success = True
-        response.message = (
-            f"recording demo ({'teach mode' if self.teach_mode else 'no teach mode'})"
-        )
+        response.message = f"recording demo (control: {self.control})"
         self.get_logger().info(response.message)
         return response
 
     @exclusive
     def _stop(self, request, response):
         if self.episode is None or self.busy:
-            response.success, response.message = False, "not recording a demo"
+            response.success = False
+            response.message = self.problem or "not recording a demo"
             return response
         frames = len(self.episode["frames"])
-        path = self._finish()
+        path, error = self._finish()
         restored = self._back_to_moveit()
-        response.success = bool(path) and restored
-        response.message = (
-            f"saved {frames} frames to {path}" if path else "too short, not saved"
-        ) + ("" if restored else "; ARM NOT BACK IN MODE 1")
+        response.success = not error and restored
+        response.message = (error or f"saved {frames} frames to {path}") + (
+            "" if restored else "; ARM NOT BACK IN MODE 1"
+        )
         self.get_logger().info(response.message)
         return response
 
@@ -350,19 +511,23 @@ class DemoRecorder(Node):
         if not self.busy:
             response.message = "no replay running"
             return response
-        self.cancelled = True
-        if self._goal is not None:
-            self._goal.cancel_goal_async()
+        self._stop_motion()
         response.success, response.message = True, "stopping the replay"
         self.get_logger().warn(response.message)
         return response
 
-    def _toggle_gripper(self, request, response):
+    def _stop_motion(self):
+        self.cancelled = True
+        if self._goal is not None:
+            self._goal.cancel_goal_async()
+
+    def _set_gripper_service(self, request, response):
+        """data true: close; false: open. The message says the state it is left in."""
         if self.busy:
             response.message = "replay running"
             return response
-        response.success = self._set_gripper(1 - self.gripper)
-        response.message = "closed" if self.gripper else "open"
+        response.success = self._set_gripper(request.data)
+        response.message = {None: "unknown", 0: "open", 1: "closed"}[self.gripper]
         return response
 
     # --- replay ---------------------------------------------------------
@@ -374,10 +539,17 @@ class DemoRecorder(Node):
             trajectory=JointTrajectory(joint_names=JOINTS, points=points)
         )
         future = self.trajectory.send_goal_async(goal)
-        end = time.monotonic() + 5.0
+        end = time.monotonic() + GOAL_TIMEOUT
         while not future.done() and time.monotonic() < end:
             time.sleep(0.01)
-        if not future.done() or not future.result().accepted:
+        if not future.done():
+            # The controller may still accept it later and move the arm
+            future.add_done_callback(
+                lambda f: f.result().accepted and f.result().cancel_goal_async()
+            )
+            self.get_logger().error("no answer to the trajectory")
+            return False
+        if not future.result().accepted:
             self.get_logger().error("trajectory rejected")
             return False
         self._goal = future.result()
@@ -411,26 +583,29 @@ class DemoRecorder(Node):
         if self.episode is not None or self.busy:
             response.ret, response.message = 1, "busy"
             return response
+        if self.xbox:
+            response.ret, response.message = 1, "the Xbox teleop has the arm"
+            return response
         index = episode_io.last_index(self.root) if request.data < 0 else request.data
         try:
             t, state, meta = episode_io.load(self.root, index)
-        except (FileNotFoundError, OSError):
+        except episode_io.UNREADABLE:
             response.ret, response.message = 1, f"no episode {index}"
             return response
         if meta.get("kind") != "demo":
             response.ret, response.message = 1, f"episode {index} is not a demo"
             return response
-        if self.robot is not None and self.robot.err != 0:
-            response.ret, response.message = 1, f"xArm error {self.robot.err}"
+        problem = self._data_problem()
+        if problem:
+            response.ret, response.message = 1, problem
             return response
-        if (
-            self.teach_mode
-            and self.robot_mode != MOVEIT_MODE
-            and not self._back_to_moveit()
+        if self.robot_mode not in (None, MOVEIT_MODE) and not (
+            self.teach_mode and self._back_to_moveit()
         ):
-            response.ret, response.message = 1, "ARM NOT BACK IN MODE 1"
+            response.ret, response.message = 1, "ARM NOT IN MODE 1"
             return response
         self.cancelled, self._goal, self.busy = False, None, True
+        self.problem = ""
         try:
             response.ret, response.message = self._run_replay(index, t, state, meta)
         finally:
@@ -451,7 +626,8 @@ class DemoRecorder(Node):
         approach = max(
             1.0, max(abs(a - b) for a, b in zip(start, current)) / APPROACH_SPEED
         )
-        self._set_gripper(int(state[0, 6]))
+        if not self._set_gripper(int(state[0, 6])):
+            return 1, "the gripper did not answer"
         if not (
             self._send_trajectory([self._point(start, approach)], approach)
             and self._wait_goal(approach + 10.0)
@@ -476,19 +652,18 @@ class DemoRecorder(Node):
                 self._wait(lambda: self.cancelled, began + times[k] - self._now())
                 if self.cancelled:
                     break
-                self._set_gripper(int(state[k, 6]))
+                if not self._set_gripper(int(state[k, 6])):
+                    self.problem = "the gripper did not answer"
+                    self._stop_motion()
+                    break
         ok = self._wait_goal(times[-1] + 10.0)
-        if not ok:  # a partial replay is not training data
-            return (
-                1,
-                "replay stopped" if self.cancelled else f"replay of {index} failed",
+        if not ok or self.problem:  # a partial replay is not training data
+            stopped = (
+                "replay stopped" if self.cancelled else f"replay of {index} failed"
             )
-        path = self._finish()
-        return (
-            (0, f"replayed {index} -> {path}")
-            if path
-            else (1, f"replay of {index} failed")
-        )
+            return 1, self.problem or stopped
+        path, error = self._finish()
+        return (1, error) if error else (0, f"replayed {index} -> {path}")
 
 
 def main(args=None):

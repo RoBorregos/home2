@@ -97,7 +97,8 @@ home2/
 │   ├── fetch_models.py                    # Offline model provisioning + TRT warmup
 │   ├── train_tshirt.sh                    # Laptop, one line: label T-shirts (live, folder or rosbag), then train on the Orin
 │   ├── label_tshirt_keypoints.py          # Its labelling window
-│   └── train_tshirt_keypoints.py          # Its training, runs in the vision container
+│   ├── train_tshirt_keypoints.py          # Its training, runs in the vision container
+│   └── add_tshirt_points.py               # Adds the points to the folding demos of frida_il
 │
 └── README.md                              # This file
 │

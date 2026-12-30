@@ -5,6 +5,7 @@ Listens on 127.0.0.1 only, since it moves the arm and has no login; from another
 ssh -L 8091:localhost:8090 orin@<robot>, then open http://localhost:8091
 """
 
+import functools
 import json
 import os
 import re
@@ -16,7 +17,7 @@ import cv2
 import rclpy
 from ament_index_python.packages import get_package_share_directory
 from cv_bridge import CvBridge
-from frida_constants.vision_constants import CAMERA_TOPIC
+from frida_constants.vision_constants import CAMERA_TOPIC, REALSENSE_CAMERA_TOPIC
 from rcl_interfaces.srv import SetParameters
 from rclpy.node import Node
 from rclpy.parameter import Parameter
@@ -36,20 +37,27 @@ class Panel(Node):
         self.root = self.declare_parameter("data_dir", "/workspace/src/il_data").value
         self.port = self.declare_parameter("port", 8090).value
         self.bridge = CvBridge()
-        self.image, self.image_at = None, 0.0
+        self.images = {}  # camera -> (latest image, when it came)
         self.status, self.status_at = {}, 0.0
-        self.create_subscription(Image, CAMERA_TOPIC, self._on_image, 1)
+        cameras = {"live": CAMERA_TOPIC}
+        if self.declare_parameter("realsense", False).value:
+            cameras["fixed"] = REALSENSE_CAMERA_TOPIC
+        for name, topic in cameras.items():
+            self.create_subscription(
+                Image, topic, functools.partial(self._on_image, name), 1
+            )
         self.create_subscription(String, "/il/status", self._on_status, 1)
         self.triggers = {
             name: self.create_client(Trigger, f"/il/{name}")
-            for name in ("start", "stop", "discard", "gripper", "cancel")
+            for name in ("start", "stop", "discard", "cancel")
         }
         self.manual = self.create_client(SetBool, "/il/manual")
+        self.gripper = self.create_client(SetBool, "/il/gripper")
         self.replay = self.create_client(SetInt16, "/il/replay")
         self.params = self.create_client(SetParameters, "/demo_recorder/set_parameters")
 
-    def _on_image(self, msg: Image):
-        self.image, self.image_at = msg, time.monotonic()
+    def _on_image(self, camera: str, msg: Image):
+        self.images[camera] = msg, time.monotonic()
 
     def _on_status(self, msg: String):
         self.status, self.status_at = json.loads(msg.data), time.monotonic()
@@ -59,13 +67,14 @@ class Panel(Node):
         return {
             **self.status,
             "online": now - self.status_at < 2.0,
-            "camera": now - self.image_at < 2.0,
+            "camera": now - self.images.get("live", (None, 0.0))[1] < 2.0,
         }
 
-    def jpeg(self) -> bytes | None:
-        if self.image is None or time.monotonic() - self.image_at > 2.0:
+    def jpeg(self, camera: str) -> bytes | None:
+        image, at = self.images.get(camera, (None, 0.0))
+        if image is None or time.monotonic() - at > 2.0:
             return None
-        frame = self.bridge.imgmsg_to_cv2(self.image, desired_encoding="bgr8")
+        frame = self.bridge.imgmsg_to_cv2(image, desired_encoding="bgr8")
         if frame.shape[1] > LIVE_WIDTH:
             height = round(frame.shape[0] * LIVE_WIDTH / frame.shape[1])
             frame = cv2.resize(
@@ -99,6 +108,8 @@ class Panel(Node):
             return self.call(self.triggers[name], Trigger.Request())
         if name == "manual":
             return self.call(self.manual, SetBool.Request(data=bool(body["free"])))
+        if name == "gripper":
+            return self.call(self.gripper, SetBool.Request(data=bool(body["close"])))
         if name == "instruction":
             return self.set_param("instruction", str(body["text"]).strip())
         if name == "replay":
@@ -134,22 +145,22 @@ def make_handler(panel: Panel, page: bytes):
         def do_GET(self):
             if not self._local():
                 return self._json({"message": "open it as localhost"}, 403)
-            frame = re.fullmatch(r"/frames/(\d+)/(\d+)\.jpg", self.path)
+            frame = re.fullmatch(r"/(frames|fixed)/(\d+)/(\d+)\.jpg", self.path)
             if self.path == "/":
                 self._send(page, "text/html; charset=utf-8")
             elif self.path == "/api/status":
                 self._json(panel.snapshot())
             elif self.path == "/api/episodes":
                 self._json(episode_io.list_episodes(panel.root))
-            elif self.path == "/live.jpg":
+            elif self.path in ("/live.jpg", "/fixed.jpg"):
                 # One frame per request: the page asks again once it arrived, so video never queues up
-                jpeg = panel.jpeg()
+                jpeg = panel.jpeg(self.path[1:-4])
                 if jpeg is None:
                     return self._json({"message": "no camera image"}, 503)
                 self._send(jpeg, "image/jpeg")
             elif frame:
-                folder = episode_io.episode_dir(panel.root, int(frame[1]))
-                path = os.path.join(folder, "frames", f"{int(frame[2]):06d}.jpg")
+                folder = episode_io.episode_dir(panel.root, int(frame[2]))
+                path = os.path.join(folder, frame[1], f"{int(frame[3]):06d}.jpg")
                 if not os.path.exists(path):
                     return self._json({"message": "no such frame"}, 404)
                 with open(path, "rb") as f:

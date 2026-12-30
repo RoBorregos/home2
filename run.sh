@@ -57,8 +57,9 @@ Competition Tasks:
                      zed + ppc display + safety task manager; vision is not started).
 
 Robot Learning:
-  --il               Records imitation-learning demos: ZED + arm driver + recorder and its
+  --il [--xbox]      Records imitation-learning demos: ZED + arm driver + recorder and its
                      web panel on port 8090 (no pick pipeline). Ctrl+C stops the arm driver.
+                     --xbox: with the Xbox controller and the RealSense.
 
 Control Commands:
   --stop             Stops the running containers without removing them.
@@ -108,6 +109,10 @@ case $INPUT in
   --il)
     INPUT=zed
     run_area zed -d || exit 1
+    if [[ " $* " == *" --xbox "* ]]; then
+      INPUT=realsense
+      run_area realsense -d || exit 1
+    fi
     INPUT=manipulation
     run_area manipulation --il "${@:2}"
     ;;

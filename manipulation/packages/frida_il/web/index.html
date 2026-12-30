@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -31,6 +31,7 @@
 
   .view { border: 12px solid var(--state); border-radius: 14px; background: #1d2b32; overflow: hidden; position: relative; }
   .view img { display: block; width: 100%; aspect-ratio: 16/9; object-fit: contain; }
+  #cam2 { border-top: 6px solid var(--state); }
   .view p { position: absolute; inset: 0; margin: 0; display: grid; place-content: center; text-align: center;
     padding: 24px; color: #fff; background: #1d2b32; }
   .player { display: flex; gap: 12px; align-items: center; padding: 10px 0 0; }
@@ -75,50 +76,52 @@
 <main>
   <section>
     <div class="view">
-      <img id="cam" alt="Cámara del brazo">
-      <p id="nocam">Sin imagen de la ZED. Revisa que su contenedor esté corriendo.</p>
+      <img id="cam" alt="Arm camera">
+      <img id="cam2" alt="Fixed RealSense" hidden>
+      <p id="nocam">No ZED image. Check that its container is running.</p>
     </div>
     <div class="player" id="player" hidden>
       <span id="playing"></span>
-      <input type="range" id="scrub" min="0" value="0" aria-label="Cuadro de la grabación">
-      <button id="live">Volver a en vivo</button>
+      <input type="range" id="scrub" min="0" value="0" aria-label="Frame of the recording">
+      <button id="live">Back to live</button>
     </div>
     <div class="joints" id="joints"></div>
   </section>
 
   <section class="side">
-    <div class="state" role="status"><strong id="arm">Conectando</strong><span id="hint"></span></div>
+    <div class="state" role="status"><strong id="arm">Connecting</strong><span id="hint"></span></div>
     <div class="controls">
-      <button class="halt" id="cancel" hidden>Detener replay</button>
-      <div id="task"><label for="instruction">Tarea que vas a enseñar</label>
+      <button class="halt" id="cancel" hidden>Stop replay</button>
+      <div id="task"><label for="instruction">Task you will teach</label>
         <input type="text" id="instruction" placeholder="pick the cup and place it on the table" autocomplete="off"></div>
-      <button class="record" id="start">Grabar demo</button>
+      <button class="record" id="start">Record demo</button>
       <p id="why" hidden></p>
-      <button class="record" id="stop" hidden>Guardar demo</button>
-      <button id="discard" hidden>Descartar demo</button>
-      <div class="row"><button id="manual">Soltar brazo</button><button id="gripper">Cerrar gripper</button></div>
+      <button class="record" id="stop" hidden>Save demo</button>
+      <button id="discard" hidden>Discard demo</button>
+      <div class="row"><button id="open">Open gripper</button><button id="close">Close gripper</button></div>
+      <button id="manual">Free arm</button>
       <p id="notice" role="alert"></p>
     </div>
   </section>
 
   <section class="below">
-    <div class="tools"><h2>Grabaciones</h2>
-      <label>Velocidad del replay <select id="speed"><option value="0.25">25%</option><option value="0.5" selected>50%</option><option value="1">100%</option></select></label></div>
-    <div class="scroll"><table><thead><tr><th>Episodio</th><th>Tipo</th><th>Tarea</th><th>Duración</th><th>Articulaciones que se movieron</th><th>Gripper</th><th></th></tr></thead><tbody id="episodes"></tbody></table></div>
-    <p id="empty" hidden>Todavía no hay grabaciones. Escribe la tarea y graba la primera demo.</p>
+    <div class="tools"><h2>Recordings</h2>
+      <label>Replay speed <select id="speed"><option value="0.25">25%</option><option value="0.5" selected>50%</option><option value="1">100% (to_lerobot --speed 1)</option></select></label></div>
+    <div class="scroll"><table><thead><tr><th>Episode</th><th>Type</th><th>Task</th><th>Length</th><th>Joints that moved</th><th>Gripper</th><th></th></tr></thead><tbody id="episodes"></tbody></table></div>
+    <p id="empty" hidden>No recordings yet. Write the task and record the first demo.</p>
   </section>
 </main>
 
 <dialog id="confirm">
   <h2 id="ctitle"></h2><p id="ctext"></p>
-  <div class="row"><button id="cno">Cancelar</button><button id="cyes" class="go"></button></div>
+  <div class="row"><button id="cno">Cancel</button><button id="cyes" class="go"></button></div>
 </dialog>
 
 <script>
 const $ = id => document.getElementById(id), deg = r => Math.round(r * 180 / Math.PI);
-let s = {}, waiting = false, low = null, high = null, wasRecording = '', typed = false, player = null;
+let s = {}, waiting = false, low = null, high = null, wasRecording = '', typed = false, player = null, shownProblem = '';
 
-$('joints').innerHTML = [1,2,3,4,5,6].map(i => `<div><b>0°</b>Articulación ${i}</div>`).join('');
+$('joints').innerHTML = [1,2,3,4,5,6].map(i => `<div><b>0°</b>Joint ${i}</div>`).join('');
 
 function notice(text, bad) { $('notice').textContent = text; $('notice').className = bad ? 'bad' : ''; }
 
@@ -128,7 +131,7 @@ async function send(name, body = {}) {
   try {
     const r = await fetch('/api/' + name, {method: 'POST', signal, headers: {'X-Frida-IL': '1', 'Content-Type': 'application/json'}, body: JSON.stringify(body)});
     return await r.json();
-  } catch { return {ok: false, message: 'el robot no respondió. Revisa el túnel SSH y recarga la página'}; }
+  } catch { return {ok: false, message: 'the robot did not answer. Check the SSH tunnel and reload the page'}; }
 }
 // One command at a time; stopping a replay never waits for the others
 async function run(name, body, done) {
@@ -136,7 +139,7 @@ async function run(name, body, done) {
   const r = await send(name, body);
   waiting = false;
   const stopped = r.message === 'replay stopped';
-  notice(r.ok ? done : stopped ? 'Replay detenido. No se guardó.' : `No se pudo: ${r.message}`, !r.ok && !stopped);
+  notice(r.ok ? done : stopped ? 'Replay stopped, not saved.' : `Failed: ${r.message}`, !r.ok && !stopped);
   await poll(); loadEpisodes();
   return r.ok;
 }
@@ -153,31 +156,34 @@ function ask(title, text, yes) {
 }
 
 function armState() {
-  if (!s.online) return ['fault', 'Sin conexión', 'El recorder no responde. No toques el brazo hasta que regrese.'];
-  if (s.err) return ['fault', `Error C${s.err}`, 'El xArm está en error. Resuélvelo en el brazo antes de seguir.'];
-  if (s.replaying) return ['auto', 'Se mueve solo', 'Aléjate del brazo.'];
-  if (s.recording) return ['rec', `Grabando ${(s.frames / s.rate).toFixed(0)} s`, s.teach_mode ? 'Mueve el brazo con la mano. Sujétalo antes de guardar.' : 'El modo manual está apagado.'];
-  if (s.mode === 2) return ['free', 'Suelto', 'Puedes moverlo con la mano. Todavía no se graba.'];
-  if (s.mode === 1) return ['locked', 'Bloqueado', 'Mantiene su posición.'];
-  return ['fault', s.mode == null ? 'Sin datos del xArm' : `Modo ${s.mode}`, 'El brazo no está en un modo conocido. Revisa el driver.'];
+  if (!s.online) return ['fault', 'Offline', 'The recorder does not answer. Do not touch the arm until it is back.'];
+  if (s.err) return ['fault', `Error C${s.err}`, 'The xArm is in error. Clear it on the arm before going on.'];
+  if (s.replaying) return ['auto', 'Moving by itself', 'Stay away from the arm.'];
+  if (s.ended) return ['locked', 'Demo ended', 'Save it or discard it.'];
+  if (s.recording) return ['rec', `Recording ${(s.frames / s.rate).toFixed(0)} s`, s.xbox ? 'Move it with the controller. Turning it off ends the demo.' : s.teach_mode ? 'Move the arm by hand. Hold it before saving.' : 'Teach mode is off.'];
+  if (s.xbox && s.mode === 5) return ['free', 'Xbox on', 'LB: gripper. Hold Menu: table_stare. Hold View + Menu: off. Not recording yet.'];
+  if (s.mode === 2) return ['free', 'Free', 'You can move it by hand. Not recording yet.'];
+  if (s.mode === 1) return ['locked', 'Locked', s.xbox ? 'Hold View + Menu for half a second to take control.' : 'It holds its position.'];
+  return ['fault', s.mode == null ? 'No xArm data' : `Mode ${s.mode}`, 'The arm is not in a known mode. Check the driver.'];
 }
 
 function draw() {
-  const [kind, title, hint] = armState(), rec = s.recording === 'demo';
+  const [kind, title, hint] = armState(), rec = !!s.recording && !s.replaying;
   const blocked = waiting || !s.online || !!s.err || s.replaying;
   document.body.dataset.arm = kind; $('arm').textContent = title; $('hint').textContent = hint;
   $('cancel').hidden = !s.replaying;
   $('start').hidden = rec || s.replaying; $('stop').hidden = $('discard').hidden = !rec;
   $('task').hidden = s.replaying; $('instruction').disabled = rec;
-  $('start').disabled = blocked || !s.camera; $('gripper').disabled = blocked;
-  const why = !s.online ? 'No se puede grabar: el recorder no responde.' : s.err ? 'No se puede grabar: el xArm está en error.' : !s.camera ? 'No se puede grabar: no llega imagen de la ZED.' : '';
-  $('why').textContent = why; $('why').hidden = !why || rec || s.replaying;
+  const why = !s.online ? 'the recorder does not answer' : s.err ? 'the xArm is in error' : !s.camera ? 'no ZED image' : s.realsense === false ? 'no RealSense image'
+    : s.xbox && s.mode !== 5 ? 'turn the Xbox controller on' : s.gripper == null ? 'open or close the gripper first, its state is unknown' : '';
+  $('start').disabled = blocked || !!why; $('open').disabled = blocked || s.gripper === 0; $('close').disabled = blocked || s.gripper === 1;
+  $('manual').hidden = !!s.xbox;
+  $('why').textContent = `Cannot record: ${why}.`; $('why').hidden = !why || rec || s.replaying;
   $('stop').disabled = $('discard').disabled = waiting || !s.online;
   $('manual').disabled = blocked || rec || !s.teach_mode;
-  $('manual').textContent = s.mode === 2 ? 'Bloquear brazo' : 'Soltar brazo';
-  $('gripper').textContent = s.gripper ? 'Abrir gripper' : 'Cerrar gripper';
+  $('manual').textContent = s.mode === 2 ? 'Lock arm' : 'Free arm';
   $('nocam').hidden = !!s.camera || !!player;
-  document.querySelectorAll('.replay').forEach(b => b.disabled = blocked || !!s.recording);
+  document.querySelectorAll('.replay').forEach(b => b.disabled = blocked || !!s.recording || !!s.xbox);
   if (!typed && document.activeElement !== $('instruction')) $('instruction').value = s.instruction || '';
   const j = s.joints;
   if (j && j.every(v => v != null)) {
@@ -186,9 +192,11 @@ function draw() {
     [...$('joints').children].forEach((el, i) => {
       const moved = s.recording && low ? high[i] - low[i] : 0;
       el.className = moved > 0.035 ? 'moved' : '';
-      el.innerHTML = `<b>${deg(j[i])}°</b>Articulación ${i + 1}` + (s.recording ? `<br>recorrió ${deg(moved)}°` : '');
+      el.innerHTML = `<b>${deg(j[i])}°</b>Joint ${i + 1}` + (s.recording ? `<br>moved ${deg(moved)}°` : '');
     });
   }
+  if (s.problem && s.problem !== shownProblem) notice(`Not saved: ${s.problem}`, true);
+  shownProblem = s.problem;
   wasRecording = s.recording;
 }
 
@@ -201,10 +209,10 @@ async function loadEpisodes() {
   let list; try { list = await (await fetch('/api/episodes')).json(); } catch { return; }
   $('empty').hidden = list.length > 0; $('episodes').replaceChildren(...list.map(e => {
     const tr = document.createElement('tr'), moved = e.moved.map((m, i) => m > 0.035 ? `${i + 1} (${deg(m)}°)` : '').filter(Boolean).join(', ');
-    for (const text of [e.index, e.kind === 'demo' ? 'Demo a mano' : `Replay de ${e.source}`, e.instruction || 'Sin tarea', `${e.seconds} s`, moved || 'Ninguna', e.grips ? `${e.grips} ${e.grips === 1 ? 'cambio' : 'cambios'}` : 'Sin cambios'])
+    for (const text of [e.index, e.kind === 'demo' ? `Demo (${e.control || 'hand'})` : `Replay of ${e.source}`, e.instruction || 'No task', `${e.seconds} s`, moved || 'None', e.grips ? `${e.grips} ${e.grips === 1 ? 'change' : 'changes'}` : 'No changes'])
       tr.insertCell().textContent = text;
     const last = tr.insertCell(), add = (label, act, cls) => { const b = document.createElement('button'); b.textContent = label; b.onclick = act; if (cls) b.className = cls; last.append(b); };
-    add('Ver', () => play(e));
+    add('Watch', () => play(e));
     if (e.kind === 'demo') add('Replay', () => replay(e), 'replay');
     return tr;
   }));
@@ -212,52 +220,54 @@ async function loadEpisodes() {
 }
 
 function play(e) {
-  stopPlayer(); $('player').hidden = false; $('scrub').max = e.frames - 1; $('playing').textContent = `Episodio ${e.index}`;
-  const show = i => { $('scrub').value = i; $('cam').src = `/frames/${e.index}/${i}.jpg`; };
+  stopPlayer(); $('player').hidden = false; $('scrub').max = e.frames - 1; $('playing').textContent = `Episode ${e.index}`; $('cam2').hidden = !e.realsense;
+  const show = i => { $('scrub').value = i; $('cam').src = `/frames/${e.index}/${i}.jpg`; if (e.realsense) $('cam2').src = `/fixed/${e.index}/${i}.jpg`; };
   let i = 0; show(0);
   player = setInterval(() => { if (++i >= e.frames) { clearInterval(player); return; } if ($('cam').complete) show(i); }, 1000 / e.rate);
   $('scrub').oninput = () => { clearInterval(player); i = +$('scrub').value; show(i); };
   draw(); $('cam').scrollIntoView({block: 'nearest'});
 }
-function stopPlayer() { clearInterval(player); player = null; $('player').hidden = true; }
+function stopPlayer() { clearInterval(player); player = null; $('player').hidden = true; $('cam2').hidden = !s.realsense; }
 $('live').onclick = () => { stopPlayer(); draw(); };
 // The next frame is requested only after the last one arrived, so a slow link gets fewer frames, not late commands
 async function live() {
-  if (s.camera && !player) try {
-    const r = await fetch('/live.jpg', {signal: AbortSignal.timeout(5000)});
-    if (r.ok && !player) { const old = $('cam').src; $('cam').src = URL.createObjectURL(await r.blob()); if (old.startsWith('blob:')) setTimeout(() => URL.revokeObjectURL(old), 1000); }
+  if (!player) $('cam2').hidden = !s.realsense;
+  for (const [id, path, on] of [['cam', '/live.jpg', s.camera], ['cam2', '/fixed.jpg', s.realsense]]) if (on && !player) try {
+    const r = await fetch(path, {signal: AbortSignal.timeout(5000)});
+    if (r.ok && !player) { const old = $(id).src; $(id).src = URL.createObjectURL(await r.blob()); if (old.startsWith('blob:')) setTimeout(() => URL.revokeObjectURL(old), 1000); }
   } catch {}
   setTimeout(live, 100);
 }
 
 async function replay(e) {
-  if (!await ask(`¿Repetir el episodio ${e.index}?`, 'El brazo irá directo al inicio de la demo y luego la repetirá. No esquiva obstáculos: despeja la mesa, aléjate y ten el e-stop a la mano.', 'Mover el brazo')) return;
+  if (!await ask(`Replay episode ${e.index}?`, 'Take any object out of the gripper: if the demo started with it open, the arm drops it. Put the objects back where the demo started. The arm goes straight to that start without avoiding obstacles, so stay away with the e-stop at hand.', 'Move the arm')) return;
   if (player) $('live').click();
-  run('replay', {index: e.index, speed: +$('speed').value}, 'Replay guardado');
+  run('replay', {index: e.index, speed: +$('speed').value}, 'Replay saved');
 }
 async function saveTask() {
   if (!typed) return true;
   const r = await send('instruction', {text: $('instruction').value});
-  if (r.ok) { typed = false; s.instruction = $('instruction').value.trim(); } else notice(`No se pudo: ${r.message}`, true);
+  if (r.ok) { typed = false; s.instruction = $('instruction').value.trim(); } else notice(`Failed: ${r.message}`, true);
   return r.ok;
 }
 $('instruction').oninput = () => typed = true; $('instruction').onchange = saveTask;
 $('start').onclick = async () => {
-  if (!$('instruction').value.trim() && !await ask('¿Grabar sin tarea?', 'Sirve para probar el brazo, pero no para entrenar: el modelo aprende de ese texto.', 'Grabar sin tarea')) { $('instruction').focus(); return; }
+  if (!$('instruction').value.trim() && !await ask('Record without a task?', 'Fine to test the arm, but not to train: the dataset is chosen by that text.', 'Record without a task')) { $('instruction').focus(); return; }
   if (!await saveTask()) return;
-  if (s.mode !== 2 && s.teach_mode && !await ask('Sujeta el brazo', 'Al empezar a grabar el brazo se suelta y puede bajar por su peso.', 'Ya lo sujeto, grabar')) return;
+  if (s.mode !== 2 && s.teach_mode && !await ask('Hold the arm', 'Recording frees the arm, and it may sink under its weight.', 'I am holding it, record')) return;
   if (player) $('live').click();
-  run('start', {}, 'Grabando');
+  run('start', {}, 'Recording');
 };
-$('stop').onclick = () => run('stop', {}, 'Demo guardada');
-$('discard').onclick = async () => { if (await ask('¿Descartar esta demo?', 'La grabación actual se pierde y el brazo se bloquea donde está.', 'Descartar demo')) run('discard', {}, 'Demo descartada'); };
-$('gripper').onclick = () => run('gripper', {}, '');
+$('stop').onclick = () => run('stop', {}, 'Demo saved');
+$('discard').onclick = async () => { if (await ask('Discard this demo?', s.xbox ? 'This recording is lost.' : 'This recording is lost and the arm locks where it is.', 'Discard demo')) run('discard', {}, 'Demo discarded'); };
+$('open').onclick = () => run('gripper', {close: false}, '');
+$('close').onclick = () => run('gripper', {close: true}, '');
 $('manual').onclick = async () => {
   const free = s.mode !== 2;
-  if (free && !await ask('Sujeta el brazo', 'Al soltarlo puede bajar por su peso.', 'Ya lo sujeto, soltar')) return;
-  run('manual', {free}, free ? 'Brazo suelto' : 'Brazo bloqueado');
+  if (free && !await ask('Hold the arm', 'Once free it may sink under its weight.', 'I am holding it, free it')) return;
+  run('manual', {free}, free ? 'Arm free' : 'Arm locked');
 };
-$('cancel').onclick = async () => { const r = await send('cancel'); notice(r.ok ? 'Deteniendo el replay' : `No se pudo: ${r.message}. Usa el e-stop.`, !r.ok); };
+$('cancel').onclick = async () => { const r = await send('cancel'); notice(r.ok ? 'Stopping the replay' : `Failed: ${r.message}. Use the e-stop.`, !r.ok); };
 
 (async function loop() { await poll(); setTimeout(loop, 250); })(); live(); loadEpisodes();
 </script>

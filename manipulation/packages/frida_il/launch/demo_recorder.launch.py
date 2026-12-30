@@ -14,7 +14,9 @@ def generate_launch_description():
         "data_dir": "/workspace/src/il_data",
         "joint_topic": "/xarm/joint_states",  # sim: /joint_states
         "rate": "15.0",
-        "replay_speed": "1.0",
+        "replay_speed": "0.5",  # as --speed of to_lerobot.py
+        "xbox": "false",
+        "realsense": "false",
     }
     return LaunchDescription(
         [DeclareLaunchArgument(k, default_value=v) for k, v in args.items()]
@@ -42,6 +44,7 @@ def generate_launch_description():
                     {
                         "data_dir": LaunchConfiguration("data_dir"),
                         "port": LaunchConfiguration("ui_port"),
+                        "realsense": LaunchConfiguration("realsense"),
                     }
                 ],
             ),

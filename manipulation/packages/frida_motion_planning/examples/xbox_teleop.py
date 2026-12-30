@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Xbox teleop through the xArm ROS driver: Cartesian velocity (mode 5), back to mode 1 when it is off."""
 
+import json
 import math
 import signal
 import time
@@ -20,7 +21,8 @@ from frida_constants.manipulation_constants import (
 from frida_constants.xarm_configurations import TABLE_STARE
 from rclpy.node import Node
 from rclpy.signals import SignalHandlerOptions
-from std_srvs.srv import Trigger
+from std_msgs.msg import String
+from std_srvs.srv import SetBool
 from tf2_ros import Buffer, TransformException, TransformListener
 from uf_teleop_core.teleop import XboxTeleopDevice
 from xarm_msgs.msg import RobotMsg
@@ -60,8 +62,9 @@ class XboxTeleop(Node):
         self.gripper_io = self.create_client(
             SetDigitalIO, XARM_SET_DIGITAL_TGPIO_SERVICE
         )
-        # The demo recorder toggles the gripper itself, so the demo stores it
-        self.recorder_gripper = self.create_client(Trigger, "/il/gripper")
+        # The demo recorder moves the gripper itself, so the demo stores it
+        self.recorder_gripper = self.create_client(SetBool, "/il/gripper")
+        self.create_subscription(String, "/il/status", self._on_recorder, 1)
         self.active = False
         self.homing = False
         self.combo_done = False  # one toggle per View + Menu press
@@ -73,6 +76,11 @@ class XboxTeleop(Node):
 
     def _on_robot(self, msg):
         self.robot, self.robot_time = msg, time.monotonic()
+
+    def _on_recorder(self, msg):
+        gripper = json.loads(msg.data)["gripper"]
+        if gripper is not None:  # the panel can move it too
+            self.closed = gripper
 
     # --- arm --------------------------------------------------------------
     def _wait(self, done, seconds):
@@ -158,9 +166,12 @@ class XboxTeleop(Node):
 
     def toggle_gripper(self):
         if self.recorder_gripper.service_is_ready():
-            reply = self._call(self.recorder_gripper, Trigger.Request())
+            request = SetBool.Request(data=not self.closed)
+            reply = self._call(self.recorder_gripper, request)
             if reply is not None and reply.success:
-                self.closed = int(reply.message == "closed")
+                self.closed = int(request.data)
+            else:
+                self.get_logger().error("the recorder did not move the gripper")
             return
         request = SetDigitalIO.Request(ionum=GRIPPER_IO, value=1 - self.closed)
         if self._call(self.gripper_io, request) is not None:

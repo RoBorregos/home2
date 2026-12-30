@@ -24,6 +24,9 @@
   <exec_depend>trajectory_msgs</exec_depend>
   <exec_depend>xarm_msgs</exec_depend>
 
+  <test_depend>ament_cmake_pytest</test_depend>
+  <test_depend>python3-pytest</test_depend>
+
   <export>
     <build_type>ament_cmake</build_type>
   </export>
