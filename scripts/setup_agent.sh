@@ -3,7 +3,7 @@
 # Default instructions content
 DEFAULT_CONTENT="You are an expert developer on this project.
 Before writing code, ALWAYS read the necessary context files in the docs/ai/ directory to understand our architecture, tech stack, and coding standards.
-Before doing anything on the Orins (the robot computers), read docs/ai/orin.md.
+Before doing anything on the Orins (the robot computers), read the skill docs/ai/skills/orin/SKILL.md.
 If the user asks for night or unsupervised work, read the skill docs/ai/skills/unsupervised-session/SKILL.md and follow it."
 
 function show_usage() {

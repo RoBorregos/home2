@@ -47,7 +47,7 @@ Save the plan in a file. Re-read it, and the status file, after every context co
 
 ## 6. Safety
 
-- Never move the real robot. Use the Orins or shared servers only if the plan says so, and then follow `docs/ai/orin.md`.
+- Never move the real robot. Use the Orins or shared servers only if the plan says so, and then follow `docs/ai/skills/orin/SKILL.md`.
 - Pass passwords and tokens only through environment variables (e.g. `SSHPASS` with `sshpass -e`). Never write them to files, logs, or commits.
 - Do not change host config (`/etc`, drivers, the docker daemon).
 
