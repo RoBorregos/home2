@@ -8,7 +8,9 @@ import time
 
 import rclpy
 from frida_constants.manipulation_constants import (
+    CARTESIAN_VELOCITY_MODE,
     GRASP_LINK_FRAME,
+    GRIPPER_IO,
     GRIPPER_REACH,
     MOVEIT_MODE,
     XARM_POSITION_MODE,
@@ -17,6 +19,7 @@ from frida_constants.manipulation_constants import (
     XARM_SET_SERVO_ANGLE_SERVICE,
     XARM_SETMODE_SERVICE,
     XARM_SETSTATE_SERVICE,
+    XARM_TGPIO_RESET_SERVICE,
 )
 from frida_constants.xarm_configurations import TABLE_STARE
 from rclpy.node import Node
@@ -28,7 +31,6 @@ from uf_teleop_core.teleop import XboxTeleopDevice
 from xarm_msgs.msg import RobotMsg
 from xarm_msgs.srv import MoveJoint, MoveVelocity, SetDigitalIO, SetInt16
 
-CARTESIAN_VELOCITY_MODE = 5
 PERIOD = 1 / 30  # s
 WATCHDOG = 0.2  # s without commands until the arm stops itself (firmware >= 1.8)
 LONG_PRESS = 0.5  # s
@@ -38,7 +40,6 @@ MAX_SPEEDS = (200, 200, 200, 30, 30, 30)  # mm/s and deg/s at full stick
 JOG_SPEED = 50  # mm/s while the D-pad is pressed
 DIRECTION = 90  # FRIDA's front is the arm's -y
 HOME_SPEED = math.radians(45)
-GRIPPER_IO = 1  # tool digital output: 1 closes, 0 opens
 BRAKE_GAIN = 2.0  # 1/s, descent speed allowed per metre above min_height
 
 
@@ -55,7 +56,7 @@ class XboxTeleop(Node):
         self.set_mode = self.create_client(SetInt16, XARM_SETMODE_SERVICE)
         self.set_state = self.create_client(SetInt16, XARM_SETSTATE_SERVICE)
         self.tgpio_reset = self.create_client(
-            SetInt16, "/xarm/config_tgpio_reset_when_stop"
+            SetInt16, XARM_TGPIO_RESET_SERVICE
         )
         self.velocity = self.create_client(
             MoveVelocity, "/xarm/vc_set_cartesian_velocity"
