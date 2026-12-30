@@ -145,7 +145,7 @@ To set up personalized instructions for your AI development agent (Claude, Gemin
 
 Available `agent_type` options: `claude`, `gemini`, `copilot`, `custom`. If no argument is provided, the script will prompt you for a choice.
 
-The generated instructions file points every agent to `docs/ai/` for general information (e.g. `docs/ai/orin.md` — how to connect, test and sync code on the robot) and to the README of each area it will change.
+The generated instructions file points every agent to `docs/ai/` for general information (e.g. `docs/ai/skills/orin/SKILL.md` — how to connect, test and sync code on the robot) and to the README of each area it will change.
 
 ## Documentation
 

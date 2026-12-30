@@ -5,7 +5,8 @@ DEFAULT_CONTENT="You are an expert developer on this project.
 Before writing code, ALWAYS read the docs/ai/ files relevant to the task for general information (architecture, tech stack, coding standards), and the README of every area you will touch: vision/README.md, hri/README.md, navigation/README.md, manipulation/README.md, task_manager/README.md, simulation/frida_gz_sim/README.md, simulation/frida_task_sim/README.md or docker/README.md, plus the README of the package if it has one.
 ALWAYS follow the architecture of the area. This is even more important than the code itself: before adding a node, script, or interface, extend what already exists.
 ALWAYS write the code with the smallest diff possible.
-Before doing anything on the Orins (the robot computers), read docs/ai/orin.md."
+Before doing anything on the Orins (the robot computers), read the skill docs/ai/skills/orin/SKILL.md.
+If the user asks for night or unsupervised work, read the skill docs/ai/skills/unsupervised-session/SKILL.md and follow it."
 
 function show_usage() {
     echo "Usage: $0 [agent_type]"
