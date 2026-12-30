@@ -22,7 +22,7 @@ from frida_constants.xarm_configurations import TABLE_STARE
 from rclpy.node import Node
 from rclpy.signals import SignalHandlerOptions
 from std_msgs.msg import String
-from std_srvs.srv import SetBool
+from std_srvs.srv import SetBool, Trigger
 from tf2_ros import Buffer, TransformException, TransformListener
 from uf_teleop_core.teleop import XboxTeleopDevice
 from xarm_msgs.msg import RobotMsg
@@ -32,6 +32,7 @@ CARTESIAN_VELOCITY_MODE = 5
 PERIOD = 1 / 30  # s
 WATCHDOG = 0.2  # s without commands until the arm stops itself (firmware >= 1.8)
 LONG_PRESS = 0.5  # s
+DISCARD_PRESS = 1.0  # s holding A
 STALE = 1.0  # s without robot_states before teleop turns off
 MAX_SPEEDS = (200, 200, 200, 30, 30, 30)  # mm/s and deg/s at full stick
 JOG_SPEED = 50  # mm/s while the D-pad is pressed
@@ -66,13 +67,19 @@ class XboxTeleop(Node):
         # The demo recorder moves the gripper itself, so the demo stores it
         self.recorder_gripper = self.create_client(SetBool, "/il/gripper")
         self.create_subscription(String, "/il/status", self._on_recorder, 1)
-        self.recording = self.demo_over = False
+        self.recorder = {
+            name: self.create_client(Trigger, f"/il/{name}")
+            for name in ("start", "stop", "discard")
+        }
+        self.command = None  # (name, future) of the last one, until its reply is shown
+        self.recording, self.task = False, ""
+        self.bad_demo = ""  # why the recorder dropped the running demo
         self.active = False
         self.homing = False
         self.combo_done = False  # one toggle per View + Menu press
         self.z_sign = 1
         self.dpad_mode = False  # tap B: D-pad = plane, right stick = height
-        self.b_used = False  # B held to lock an axis is not a tap
+        self.used = set()  # buttons held to lock an axis: releasing them is not a tap
         self.closed = 0
         self.last = {}  # buttons of the previous cycle
         self.pressed_at = {}
@@ -86,8 +93,9 @@ class XboxTeleop(Node):
         if status["gripper"] is not None:  # the panel can move it too
             self.closed = status["gripper"]
         if self.recording and not status["recording"]:
-            self.demo_over = True  # step() lets go: a callback cannot call services
+            self.bad_demo = status["problem"]  # step() lets go: no services from here
         self.recording = bool(status["recording"])
+        self.task = status["instruction"].strip()
 
     # --- arm --------------------------------------------------------------
     def _wait(self, done, seconds):
@@ -221,11 +229,49 @@ class XboxTeleop(Node):
             return 0.0
         return time.monotonic() - self.pressed_at.setdefault(name, time.monotonic())
 
+    def _tap(self, name, buttons, last, idle):
+        """True when a button is released and nothing else moved the arm meanwhile."""
+        if buttons[name]:
+            if not idle or not last:
+                self.used.add(name)
+            elif not last.get(name):
+                self.used.discard(name)
+        return bool(
+            last.get(name) and not buttons[name] and idle and name not in self.used
+        )
+
+    # --- demo recorder ----------------------------------------------------
+    def ask_recorder(self, name):
+        """Does not wait for the reply: saving takes a while and the arm can go on."""
+        client, log = self.recorder[name], self.get_logger()
+        if self.command is not None:
+            log.warn(f"Wait, the recorder is still busy with {self.command[0]}")
+        elif not client.service_is_ready():
+            log.error("The demo recorder is not running: ./run.sh --il --xbox")
+        elif name == "start" and not self.task:
+            log.error("Write the task in the panel first")
+        else:
+            self.command = name, client.call_async(Trigger.Request())
+
+    def show_reply(self):
+        if self.command is None:
+            return
+        if not self.recorder[self.command[0]].service_is_ready():
+            self.command = None  # the recorder closed: its reply will never come
+            self.get_logger().error("The demo recorder closed")
+            return
+        if not self.command[1].done():
+            return
+        reply, self.command = self.command[1].result(), None
+        log = self.get_logger()
+        (log.warn if reply.success else log.error)(f"Recorder: {reply.message}")
+
     def step(self):
-        if self.demo_over:
-            self.demo_over = False
+        if self.bad_demo:
+            reason, self.bad_demo = f"demo dropped, {self.bad_demo}", ""
             if self.active:
-                self.deactivate("demo saved or discarded")
+                self.deactivate(reason)
+        self.show_reply()
         data = self.device.get_data()
         fresh = time.monotonic() - self.robot_time < STALE
         if data is None or not fresh or self.robot.err != 0:
@@ -247,11 +293,22 @@ class XboxTeleop(Node):
         if last and buttons["LB"] and not last["LB"]:
             self.toggle_gripper()
 
+        idle = not any(data.axes.values()) and not (
+            buttons["DPAD_X"] or buttons["DPAD_Y"]
+        )
+        tap_b = self._tap("B", buttons, last, idle)
+        if self._tap("A", buttons, last, idle):
+            self.ask_recorder("stop" if self.recording else "start")
+        elif self._held("A", buttons) >= DISCARD_PRESS and "A" not in self.used:
+            self.used.add("A")
+            if self.recording:
+                self.ask_recorder("discard")
+
         if view > LONG_PRESS and menu > LONG_PRESS and not self.combo_done:
             self.combo_done = True
             if self.active:
                 self.deactivate("View + Menu")
-            elif any(data.axes.values()) or buttons["DPAD_X"] or buttons["DPAD_Y"]:
+            elif not idle:
                 self.get_logger().warn("Release the sticks, triggers and D-pad first")
             else:
                 self.activate()
@@ -279,12 +336,7 @@ class XboxTeleop(Node):
             self.z_sign = -self.z_sign
             self.get_logger().warn(f"Z/yaw {'up' if self.z_sign > 0 else 'down'}")
 
-        idle = not any(data.axes.values()) and not (
-            buttons["DPAD_X"] or buttons["DPAD_Y"]
-        )
-        if buttons["B"]:
-            self.b_used = (self.b_used and bool(last.get("B"))) or not idle
-        elif last.get("B") and idle and not self.b_used:
+        if tap_b:
             self.dpad_mode = not self.dpad_mode
             self.get_logger().warn(
                 "D-pad mode: D-pad = forward / back / left / right, right stick = up / down"

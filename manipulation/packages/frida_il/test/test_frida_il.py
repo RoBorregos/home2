@@ -251,7 +251,6 @@ def test_xbox_demo_records_both_cameras_and_the_gripper(recorder, tmp_path):
     node = recording(recorder(xbox=True, realsense=True))
     assert call(node._set_gripper_service, data=True).message == "closed"
     node._sample()
-    node.arm(mode=1)  # the teleop lets go when the demo ends
     assert call(node._stop).success
     _, state, meta = episode_io.load(str(tmp_path), 0)
     assert state[:, 6].tolist() == [0, 0, 1]
@@ -333,7 +332,6 @@ def test_turning_the_teleop_off_ends_the_demo_but_keeps_it(recorder, tmp_path):
     node = recording(recorder(xbox=True, realsense=True))
     node.arm(mode=0), node._sample()
     node.arm(mode=5), node._sample()  # back on: no jump is added
-    node.arm(mode=1)
     assert call(node._stop).success
     assert len(episode_io.load(str(tmp_path), 0)[1]) == 2
 
@@ -359,12 +357,13 @@ def test_a_recorder_that_cannot_keep_up_says_so_on_save(recorder, monkeypatch):
     assert node.episode is None and node.modes() == [0, 2, 0, 1]
 
 
-def test_saving_says_when_the_teleop_did_not_let_go(recorder, monkeypatch):
-    monkeypatch.setattr("frida_il.demo_recorder.TELEOP_RELEASE", 0.01)
+def test_the_status_says_how_the_last_save_went(recorder):
     node = recording(recorder(xbox=True, realsense=True))
-    reply = call(node._stop)
-    assert not reply.success and "MODE 1" in reply.message
-    assert node.modes() == []
+    published = []
+    node.status_pub = SimpleNamespace(publish=lambda m: published.append(m.data))
+    call(node._stop), node._publish_status()
+    saved = json.loads(published[-1])["saved"]
+    assert saved["ok"] and "episode_0000" in saved["text"]
 
 
 # --- replay ------------------------------------------------------------------
@@ -462,7 +461,7 @@ def pad(xbox_teleop):
     node.active = True
 
     def press(axes=(), delta=(0,) * 6, **buttons):
-        names = ("START", "SELECT", "LB", "B", "DPAD_X", "DPAD_Y")
+        names = ("START", "SELECT", "LB", "A", "B", "DPAD_X", "DPAD_Y")
         device.get_data.return_value = SimpleNamespace(
             axes={
                 **dict.fromkeys(("X", "Y", "Z", "RX", "RY", "RZ"), 0.0),
@@ -475,7 +474,24 @@ def pad(xbox_teleop):
         node.step()
         return node.sent[-1] if node.sent else None
 
-    node.press = press
+    def status(recording="", problem="", instruction="fold"):
+        text = {"gripper": 0, "recording": recording, "problem": problem}
+        text = json.dumps({**text, "instruction": instruction})
+        node._on_recorder(SimpleNamespace(data=text))
+
+    node.asked = []  # recorder services called
+    for name, client in node.recorder.items():
+        client = node.recorder[name] = MagicMock()
+        client.call_async.side_effect = lambda _, name=name: node.asked.append(
+            name
+        ) or MagicMock(
+            **{
+                "done.return_value": True,
+                "result.return_value": SimpleNamespace(success=True, message=name),
+            }
+        )
+    node.press, node.status = press, status
+    press(), node.sent.clear()  # a button held on the first cycle is not a press
     yield node
     node.destroy_node()
     rclpy.shutdown()
@@ -523,19 +539,82 @@ def test_holding_b_to_tilt_does_not_change_the_mode(pad):
     assert not pad.dpad_mode
 
 
-def test_the_arm_goes_back_to_moveit_when_the_demo_ends(pad):
-    def status(recording):
-        text = json.dumps({"gripper": 0, "recording": recording})
-        pad._on_recorder(SimpleNamespace(data=text))
-
-    status(""), pad.press()
-    status("demo"), pad.press()
-    assert pad.active and pad.modes == []
-    status(""), pad.press()
+def test_control_stays_on_after_a_demo_unless_its_data_was_bad(pad):
+    pad.press(B=1), pad.press()
+    pad.status("demo"), pad.press()
+    pad.status(""), pad.press()
+    assert pad.active and pad.dpad_mode and pad.modes == []
+    pad.status("demo"), pad.press()
+    pad.status("", problem="no ZED images"), pad.press()
     assert not pad.active and pad.modes == [0, 1]
-    pad.active = True  # turned on again for the next demo
-    status(""), pad.press()
+    pad.active = True  # turned on again: the old problem does not count
+    pad.status("", problem="no ZED images"), pad.press()
     assert pad.active
+
+
+def test_tapping_a_starts_and_saves(pad):
+    pad.status("")
+    pad.press(A=1), pad.press()
+    assert pad.asked == ["start"]
+    pad.status("demo")
+    pad.press(A=1), pad.press()
+    assert pad.asked == ["start", "stop"]
+
+
+def test_a_can_save_after_control_was_turned_off(pad):
+    pad.status("demo")
+    pad.active = False
+    pad.press(A=1), pad.press()
+    assert pad.asked == ["stop"]
+
+
+def test_a_does_not_record_without_a_task(pad):
+    pad.status("", instruction=" ")
+    pad.press(A=1), pad.press()
+    assert pad.asked == []
+
+
+def test_holding_a_discards_once_and_does_not_save(pad, xbox_teleop, monkeypatch):
+    monkeypatch.setattr(xbox_teleop, "DISCARD_PRESS", 0.05)
+    pad.status("demo")
+    pad.press(A=1)
+    time.sleep(0.06)
+    pad.press(A=1), pad.press(A=1), pad.press()
+    assert pad.asked == ["discard"]
+    pad.status("")
+    pad.press(A=1)
+    time.sleep(0.06)
+    pad.press(A=1), pad.press()
+    assert pad.asked == ["discard"]  # a long press with nothing to discard
+
+
+def test_holding_a_to_tilt_does_not_touch_the_demo(pad, xbox_teleop, monkeypatch):
+    monkeypatch.setattr(xbox_teleop, "DISCARD_PRESS", 0.05)
+    pad.status("demo")
+    pad.press(A=1), pad.press({"RY": 1.0}, (0, 0, 0, 30, 0, 0), A=1)
+    time.sleep(0.06)
+    pad.press(A=1), pad.press()
+    assert pad.asked == []
+
+
+def test_a_waits_for_the_previous_command(pad):
+    pad.status("demo")
+    pad.press(A=1), pad.press()
+    pad.command[1].done.return_value = False  # still saving
+    pad.press(A=1), pad.press()
+    assert pad.asked == ["stop"]
+    assert (
+        pad.press({"Y": 1.0}, (0, -200, 0, 0, 0, 0))[1] == -200
+    )  # the arm still moves
+
+
+def test_a_works_again_after_the_recorder_closed_mid_command(pad):
+    pad.status("demo")
+    pad.press(A=1), pad.press()
+    pad.command = "stop", MagicMock(**{"done.return_value": False})
+    pad.recorder["stop"].service_is_ready.return_value = False
+    pad.press()
+    assert pad.command is None
 
 
 def test_lb_goes_through_the_recorder_and_follows_its_state(recorder, xbox_teleop):

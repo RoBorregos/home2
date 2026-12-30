@@ -18,7 +18,7 @@ With the Xbox controller (USB, on the Orin) instead of your hands, also recordin
 ./run.sh --il --xbox
 ```
 
-Hold View + Menu to take control ([buttons and `min_height`](../../README.md#submodules--pull-before-building)); record and save from the panel. Saving or discarding turns the controller off and puts the arm back in mode 1, so take control again for the next demo. Turning it off yourself also ends the demo. These demos have no hands in view, so they need no replay.
+Hold View + Menu to take control ([buttons and `min_height`](../../README.md#submodules--pull-before-building)). Write the task in the panel, then tap A to record and again to save, or hold it 1 s to discard. Control stays on between demos: **turn it off (View + Menu) before reaching in**. That also ends the running demo, and a demo dropped for bad data turns it off by itself. These demos have no hands in view, so they need no replay.
 
 Or each part on its own:
 
