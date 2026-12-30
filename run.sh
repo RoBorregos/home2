@@ -63,6 +63,8 @@ Additional Flags:
   --build            Builds the ros2 packages inside the container.
   --build-image      Builds the Docker image for the specified area or task.
   --recreate         Forces the recreation of containers (useful for network or .env changes).
+  --bag              With a task: records a rosbag in logs/bags/ (topics + RGB at 5 Hz).
+  --bag-depth        Same as --bag, plus depth at 2 Hz.
   --clean            Deletes the build/, log/, and install/ folders and frida_interfaces_cache/.
 
 frida_interfaces Module Flags (optional, default is all modules):
@@ -80,6 +82,7 @@ Examples:
   ./run.sh simulation --nav
   ./run.sh vision --build
   ./run.sh --gpsr --recreate
+  ./run.sh --ppc --bag
   ./run.sh --down
   ./run.sh frida_interfaces --vision --hri
 EOF

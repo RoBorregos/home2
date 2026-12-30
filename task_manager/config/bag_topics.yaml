@@ -1,0 +1,68 @@
+# Topics recorded by ./run.sh --<task> --bag, see docs/ai/rosbags.md
+topics:
+  # Common
+  - /rosout
+  - /tf
+  - /tf_static
+  - /diagnostics
+  # Manipulation
+  - /joint_states
+  - /xarm/robot_states
+  - /gripper/grasp_state
+  - /manipulation/estop
+  - /manipulation/debug_pose_goal
+  - /manipulation/table_place_point_debug
+  - /manipulation/manipulation_action_server/_action/status
+  - /manipulation/manipulation_action_server/_action/feedback
+  - /manipulation/move_to_pose_action_server/_action/status
+  - /manipulation/move_joints_action_server/_action/status
+  - /manipulation/go_to_hand_action_server/_action/status
+  # Navigation
+  - /cmd_vel
+  - /odrive/odom
+  - /odrive/imu
+  - /odrive/axis_errors
+  - /odrive/bus_voltage
+  - /scan
+  - /map
+  - /plan
+  - /initialpose
+  - /goal_update
+  - /navigation/docked
+  - /navigation/follow_status
+  - /navigate_to_pose/_action/status
+  - /navigate_to_pose/_action/feedback
+  # Vision
+  - /vision/detections
+  - /vision/detections_3d
+  - /vision/zero_shot_detections
+  - /vision/gallery_detections
+  - /vision/tracking_results
+  - /vision/person_detected_name
+  # HRI
+  - /hri/display/task_step
+  - /hri/display/task_status
+  - /hri/display/frida_questions
+  - /hri/display/answers
+  - /hri/speech/kws
+  - /hri/speech/respeaker/doa
+  - /hri/voice_activity
+  - /speech/text_spoken
+  - /saying
+  - /gpsr/display/plan
+  - /gpsr/display/task_step
+  - /gpsr/display/command_index
+  # Camera
+  - /zed/zed_node/depth/camera_info
+
+# Compressed camera streams, republished at a lower rate before recording
+rgb:
+  input: /zed/zed_node/rgb/color/rect/image/compressed
+  output: /bag/rgb/compressed
+  type: sensor_msgs/msg/CompressedImage
+  rate: 5.0
+depth:
+  input: /zed/zed_node/depth/depth_registered/compressedDepth
+  output: /bag/depth/compressedDepth
+  type: sensor_msgs/msg/CompressedImage
+  rate: 2.0
