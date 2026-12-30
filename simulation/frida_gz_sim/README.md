@@ -125,7 +125,8 @@ ros2 topic pub -r 10 /sim/cmd_vel geometry_msgs/msg/Twist '{linear: {x: 0.2}}'
 
 A T-shirt lies flat on the dining table and the arm folds it with four `FOLD` goals of two points
 each: hem to collar, side to side, sleeve in, in half. Start each command in its own
-`./run.sh simulation` shell and wait for the log line before the next one:
+`./run.sh simulation` shell and wait for the log line before the next one. The Gazebo window needs
+`xhost +local:` on the host first (`--manip` does it for you); leave out `gui:=true` to run without it:
 
 ```bash
 ros2 launch frida_gz_sim sim.launch.py grasp_assist:=false gui:=true
