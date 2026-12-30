@@ -47,8 +47,6 @@ Save the plan in a file. Re-read it, and the status file, after every context co
 
 ## 6. Safety
 
-- Do not use destructive or global commands: `./run.sh --stop|--down|--build|--clean`, `docker system prune`, `docker rmi`, `git reset --hard`, `git clean`, reboots.
-- Do not touch other people's containers, screens, checkouts, or processes. Stop only processes you started, by PID. `pkill -f <pattern>` can kill its own shell when the pattern is in the same command line.
 - Never move the real robot. Use the Orins or shared servers only if the plan says so, and then follow `docs/ai/orin.md`.
 - Pass passwords and tokens only through environment variables (e.g. `SSHPASS` with `sshpass -e`). Never write them to files, logs, or commits.
 - Do not change host config (`/etc`, drivers, the docker daemon).
