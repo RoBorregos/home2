@@ -55,9 +55,7 @@ class XboxTeleop(Node):
         self.create_subscription(RobotMsg, XARM_ROBOT_STATES_TOPIC, self._on_robot, 10)
         self.set_mode = self.create_client(SetInt16, XARM_SETMODE_SERVICE)
         self.set_state = self.create_client(SetInt16, XARM_SETSTATE_SERVICE)
-        self.tgpio_reset = self.create_client(
-            SetInt16, XARM_TGPIO_RESET_SERVICE
-        )
+        self.tgpio_reset = self.create_client(SetInt16, XARM_TGPIO_RESET_SERVICE)
         self.velocity = self.create_client(
             MoveVelocity, "/xarm/vc_set_cartesian_velocity"
         )

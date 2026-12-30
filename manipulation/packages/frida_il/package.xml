@@ -3,7 +3,7 @@
 <package format="3">
   <name>frida_il</name>
   <version>0.0.0</version>
-  <description>Imitation learning demos for FRIDA's xArm: teach-mode recording, replay and the keyboard client.</description>
+  <description>Imitation learning demos for FRIDA's xArm: recording by hand or with the Xbox controller, replay, browser panel and keyboard client.</description>
   <maintainer email="a00841255@tec.mx">CamilaTite26</maintainer>
   <license>MIT</license>
 
@@ -16,6 +16,8 @@
   <exec_depend>control_msgs</exec_depend>
   <exec_depend>cv_bridge</exec_depend>
   <exec_depend>frida_constants</exec_depend>
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>python3-opencv</exec_depend>
   <exec_depend>rcl_interfaces</exec_depend>
   <exec_depend>rclpy</exec_depend>
   <exec_depend>sensor_msgs</exec_depend>

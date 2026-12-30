@@ -22,10 +22,15 @@ from builtin_interfaces.msg import Duration
 from control_msgs.action import FollowJointTrajectory
 from cv_bridge import CvBridge
 from frida_constants.manipulation_constants import (
+    CARTESIAN_VELOCITY_MODE,
+    GRIPPER_IO,
+    MOVEIT_MODE,
     XARM_ROBOT_STATES_TOPIC,
     XARM_SET_DIGITAL_TGPIO_SERVICE,
     XARM_SETMODE_SERVICE,
     XARM_SETSTATE_SERVICE,
+    XARM_TEACH_MODE,
+    XARM_TGPIO_RESET_SERVICE,
 )
 from frida_constants.vision_constants import (
     CAMERA_TOPIC,
@@ -47,10 +52,6 @@ from xarm_msgs.srv import SetDigitalIO, SetInt16
 from frida_il import episode_io
 
 JOINTS = [f"joint{i}" for i in range(1, 7)]
-TEACH_MODE = 2  # xArm manual mode: the arm is moved by hand
-MOVEIT_MODE = 1
-XBOX_MODE = 5  # Cartesian velocity, while xbox_teleop.py is on
-GRIPPER_IO = 1  # tool digital output of the gripper (0 open, 1 closed)
 CONTROLLER_RESTART = 1.0  # s to restart the controller after mode 1, as the pick code
 APPROACH_SPEED = 0.3  # rad/s of the joint farthest from the replay start
 GOAL_TIMEOUT = 5.0  # s the controller gets to accept a trajectory
@@ -91,9 +92,8 @@ class DemoRecorder(Node):
         self.control = "xbox" if self.xbox else "hand" if self.teach_mode else "none"
         self.realsense = self.declare_parameter("realsense", False).value
         self.declare_parameter("instruction", "")  # task text saved with each demo
-        self.declare_parameter(
-            "replay_speed", 0.5
-        )  # as to_lerobot.py; read at each replay
+        # As to_lerobot.py; read at each replay
+        self.declare_parameter("replay_speed", 0.5)
         controller = self.declare_parameter(
             "trajectory_action", "/xarm6_traj_controller/follow_joint_trajectory"
         ).value
@@ -140,7 +140,7 @@ class DemoRecorder(Node):
             SetInt16, XARM_SETSTATE_SERVICE, callback_group=group
         )
         self.tgpio_reset = self.create_client(
-            SetInt16, "/xarm/config_tgpio_reset_when_stop", callback_group=group
+            SetInt16, XARM_TGPIO_RESET_SERVICE, callback_group=group
         )
         self.gripper_io = self.create_client(
             SetDigitalIO, XARM_SET_DIGITAL_TGPIO_SERVICE, callback_group=group
@@ -250,12 +250,12 @@ class DemoRecorder(Node):
         if episode is None or episode["ended"]:
             return
         problem = self._data_problem()
-        if not problem and self.xbox and self.robot_mode != XBOX_MODE:
+        if not problem and self.xbox and self.robot_mode != CARTESIAN_VELOCITY_MODE:
             # Teleop turned off: what came before is a good demo
             episode["ended"] = True
             return
         if not problem and self.control != "none":
-            expected = MOVEIT_MODE if self.busy else TEACH_MODE
+            expected = MOVEIT_MODE if self.busy else XARM_TEACH_MODE
             if not self.xbox and self.robot_mode != expected:
                 problem = f"the arm left mode {expected}"
         if problem:
@@ -361,11 +361,11 @@ class DemoRecorder(Node):
 
     def _to_teach(self) -> bool:
         """Mode 0 then 2: straight from mode 1 the arm ends up in mode 0."""
-        if self.robot_mode == TEACH_MODE:
+        if self.robot_mode == XARM_TEACH_MODE:
             return True
         if not self._keep_gripper():
             return False
-        if self._xarm_mode(0) and self._xarm_mode(TEACH_MODE):
+        if self._xarm_mode(0) and self._xarm_mode(XARM_TEACH_MODE):
             return True
         self._back_to_moveit()  # do not leave the arm half way
         return False
@@ -450,7 +450,7 @@ class DemoRecorder(Node):
         problem = self._data_problem()
         if not problem and self.gripper is None:
             problem = "open or close the gripper first, its state is unknown"
-        if not problem and self.xbox and self.robot_mode != XBOX_MODE:
+        if not problem and self.xbox and self.robot_mode != CARTESIAN_VELOCITY_MODE:
             problem = "turn the Xbox teleop on first (View + Menu)"
         if problem:
             response.success, response.message = False, problem
@@ -534,7 +534,7 @@ class DemoRecorder(Node):
         return response
 
     # --- replay ---------------------------------------------------------
-    def _send_trajectory(self, points, timeout: float) -> bool:
+    def _send_trajectory(self, points) -> bool:
         if not self.trajectory.wait_for_server(timeout_sec=5.0):
             self.get_logger().error("trajectory action unavailable")
             return False
@@ -632,7 +632,7 @@ class DemoRecorder(Node):
         if not self._set_gripper(int(state[0, 6])):
             return 1, "the gripper did not answer"
         if not (
-            self._send_trajectory([self._point(start, approach)], approach)
+            self._send_trajectory([self._point(start, approach)])
             and self._wait_goal(approach + 10.0)
         ):
             return 1, (
@@ -645,7 +645,7 @@ class DemoRecorder(Node):
         points = [self._point(state[k, :6], times[k]) for k in keep]
         self._begin("replay", index)
         self.episode["instruction"] = meta.get("instruction", "")
-        if not self._send_trajectory(points, times[-1]):
+        if not self._send_trajectory(points):
             self.episode = None
             return 1, "replay trajectory rejected"
         # Gripper changes at their recorded times while the arm moves

@@ -426,7 +426,7 @@ def test_a_goal_accepted_too_late_is_cancelled(recorder, monkeypatch):
     future, handle = Future(), MagicMock(accepted=True)
     node.trajectory = MagicMock()
     node.trajectory.send_goal_async.return_value = future
-    assert not node._send_trajectory([], 1.0)
+    assert not node._send_trajectory([])
     assert not handle.cancel_goal_async.called
     future.set_result(handle)
     assert handle.cancel_goal_async.called
