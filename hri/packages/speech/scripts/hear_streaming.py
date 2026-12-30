@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 
 import collections
+import math
 import threading
 import time
 
@@ -67,6 +68,7 @@ class HearStreaming(Node):
         self.initial_prompt = ""
         self.current_transcription = ""
         self.current_words = []
+        self.current_scores = {}
         self.stop_flag = threading.Event()
         self.stop_flag.set()
         self.transcript_thread = None
@@ -198,6 +200,12 @@ class HearStreaming(Node):
                         {"word": w.word, "confidence": w.confidence}
                         for w in response.words
                     ]
+                    # Only the scores the server sent, a missing one is not 0.0
+                    self.current_scores = {
+                        field.name: value
+                        for field, value in response.ListFields()
+                        if field.name in ("avg_logprob", "no_speech_prob")
+                    }
             except grpc.RpcError as e:
                 if "locally cancelled" not in e.details().lower():
                     self.get_logger().error(f"gRPC stream error: {e}")
@@ -216,6 +224,7 @@ class HearStreaming(Node):
         self.audio_buffer.clear()
         self.current_transcription = ""
         self.current_words = []
+        self.current_scores = {}
         self.prev_transcription = ""
         self.cancel_requested = False
         self._speaker_stopped = False
@@ -307,6 +316,9 @@ class HearStreaming(Node):
         if hasattr(result, "words"):
             result.words = [w["word"] for w in self.current_words]
             result.confidences = [w["confidence"] for w in self.current_words]
+        if hasattr(result, "avg_logprob"):
+            result.avg_logprob = self.current_scores.get("avg_logprob", math.nan)
+            result.no_speech_prob = self.current_scores.get("no_speech_prob", math.nan)
         self.get_logger().info(f"Final transcription: {result.transcription}")
         if self.current_words:
             self.get_logger().info(
