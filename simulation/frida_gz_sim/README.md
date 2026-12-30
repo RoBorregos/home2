@@ -132,8 +132,9 @@ each: hem to collar, side to side, sleeve in, in half. Start each command in its
 ros2 launch frida_gz_sim sim.launch.py grasp_assist:=false gui:=true
 ros2 launch frida_gz_sim sim_manipulation.launch.py   # "Manipulation core started"
 ros2 run frida_gz_sim cloth_sim.py                    # "Cloth sim ready"
-ros2 run frida_gz_sim sim_fold_test.py                # -p runs:=10 after --ros-args for more
-ros2 run frida_gz_sim sim_fold_test.py --ros-args -p x:=0.56 -p yaw:=0.0   # shirt sideways
+ros2 run object_detector_2d shirt_outline_node.py     # YOLOE, "Shirt outline ready"
+ros2 run task_manager test_fold_shirt.py --ros-args -p sim:=true                            # add -p runs:=10 for more
+ros2 run task_manager test_fold_shirt.py --ros-args -p sim:=true -p x:=0.56 -p yaw:=0.0   # shirt sideways
 ```
 
 Each run lays the shirt out with a small random offset and ends with a JSON line. `complete` means
@@ -147,8 +148,8 @@ edge of the table.
   the motions and the points, not whether the real gripper can pinch one layer.
 - Sideways, the far sleeve tip is out of reach: the grasp moves in to `MAX_REACH` and the release
   moves in by the same amount.
-- The hem and collar middles come from the simulator. The other points come from the shirt outline
-  in the ZED image.
+- The points come from the shirt outline that YOLOE finds in the ZED image, with the same code as on
+  the robot. The simulator's true shirt is used only for the score.
 
 ### Speed
 

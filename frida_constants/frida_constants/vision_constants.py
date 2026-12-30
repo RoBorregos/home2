@@ -25,6 +25,7 @@ ZERO_SHOT_DETECTIONS_POSES_TOPIC = "/vision/zero_shot_detections_poses"
 ZERO_SHOT_DETECTIONS_3D_TOPIC = "/vision/zero_shot_detections_3d"
 ZERO_SHOT_DETECTIONS_ACTIVE_TOPIC = "/vision/zero_shot_detections_active"
 SET_DETECTOR_CLASSES_SERVICE = "/vision/set_detector_classes"
+SHIRT_OUTLINE_SERVICE = "/vision/shirt_outline"
 
 # EMBEDDING GALLERY OBJECT DETECTOR TOPICS
 GALLERY_DETECTIONS_TOPIC = "/vision/gallery_detections"

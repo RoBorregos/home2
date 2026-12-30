@@ -11,7 +11,7 @@ nothing else here is public.
 
 | Interface | Type | Used by |
 |---|---|---|
-| `/manipulation/manipulation_action_server` | `ManipulationAction` | `task_manager` (pick / place / pour / scan_shelf / place_on_shelf / place_in_point), `sim_fold_test.py` (fold), `keyboard_input.py`, `pick_benchmark.py`, `manipulation_client.py` |
+| `/manipulation/manipulation_action_server` | `ManipulationAction` | `task_manager` (pick / place / pour / scan_shelf / place_on_shelf / place_in_point), `test_fold_shirt.py` (fold), `keyboard_input.py`, `pick_benchmark.py`, `manipulation_client.py` |
 | `/manipulation/go_to_hand_action_server` | `GoToHand` | `task_manager` (handover) |
 | `/manipulation/fixed_distance_move` | `FixedDistanceMove` | `task_manager` (`move_arm_vertical`) |
 | `/follow_face`, `/follow_person` | `FollowFace` | `task_manager` (`follow_face`, `follow_person`) |

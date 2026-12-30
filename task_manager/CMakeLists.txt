@@ -20,7 +20,7 @@ ament_python_install_package(${PROJECT_NAME})
 
 file(GLOB TASK_MANAGERS scripts/*.py)
 file(GLOB UTIL_NODES scripts/util_nodes/*.py)
-file(GLOB TEST_SUBTASK_MANAGERS scripts/test/*.py)
+file(GLOB TEST_SUBTASK_MANAGERS CONFIGURE_DEPENDS scripts/test/*.py)
 file(GLOB MISC_NODES scripts/misc/*.py)
 file(GLOB CONFIG scripts/config/*.py)
 
