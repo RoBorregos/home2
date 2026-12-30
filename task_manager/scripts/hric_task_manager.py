@@ -373,9 +373,10 @@ class HRIC_TM(Node):
                 query="name",
                 context="The question 'What is your name?' was asked, full_text corresponds to the response.",
                 initial_prompt="The question 'What is your name?' was asked",
-                retries=5,
+                retries=3,
                 hotwords=self.subtask_manager.hri.names_hotwords,
                 priority=Priority.HIGH,
+                display_fallback=True,
             )
 
             if status == Status.EXECUTION_SUCCESS:
@@ -388,9 +389,10 @@ class HRIC_TM(Node):
                 query="LLM_drink",
                 context="The question 'What is your favorite drink?' was asked, full_text corresponds to the response.",
                 initial_prompt="The question 'What is your favorite drink?' was asked",
-                retries=5,
+                retries=3,
                 hotwords=HOT_DRINKS,
                 priority=Priority.HIGH,
+                display_fallback=True,
             )
 
             if status == Status.EXECUTION_SUCCESS:
