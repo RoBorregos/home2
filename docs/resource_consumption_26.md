@@ -58,7 +58,7 @@ Manipulation is **CPU-dominant**, not GPU-dominant — the bottleneck is motion 
 | Component                                                                    | Rate                | Resource                                  | Notes                                       |
 | ---------------------------------------------------------------------------- | ------------------- | ----------------------------------------- | ------------------------------------------- |
 | Nav2 controller (MPPI)                                                       | 20 Hz               | ~25% CPU                                  | batch_size=1200, sampling-based             |
-| Nav2 planner (A\*)                                                           | 20 Hz               | ~10% CPU                                  | navfn                                       |
+| Nav2 planner (Dijkstra)                                                      | 20 Hz               | ~10% CPU                                  | navfn, CPU value is from A\*                |
 | Local/global costmaps (obstacle + STVL 3D voxel layer)                       | 5 Hz / 2 Hz         | ~10% CPU combined                         | LIDAR + point cloud fusion                  |
 | EKF localization                                                             | 20 Hz               | ~5% CPU                                   | robot_localization                          |
 | SLAM (slam_toolbox)                                                          | ~30 Hz (LIDAR rate) | ~8% CPU                                   | Async online SLAM, no GPU                   |
