@@ -36,6 +36,8 @@ TABLE_Z = 0.75
 TABLE_EDGE_X = 0.16  # the edge next to the robot, as cloth_sim.py places the table
 # Grasps land this far inside the outline (m)
 INSET = 0.015
+# The arm cannot grasp or release cloth farther than this from its base (m)
+MAX_REACH = 0.83
 # Letting go this fraction of the fold early keeps the cloth from sliding past the target
 RELEASE_SHORT = 0.1
 # A folded shirt covers at most this share of the flat one (the hand-folded one: 0.23)
@@ -76,9 +78,12 @@ def tip_and_crease(outline: np.ndarray, move: np.ndarray):
 
 
 def inset(a: np.ndarray, b: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """The grasp moved inside the cloth and the release a little before the target."""
-    step = INSET * (b - a) / np.linalg.norm(b - a)
-    return a + step, b - step - RELEASE_SHORT * (b - a)
+    """The grasp moved inside the cloth and the arm's reach, and the release short of the target."""
+    along = (b - a) / np.linalg.norm(b - a)
+    step = INSET
+    while np.linalg.norm(a + step * along) > MAX_REACH and step < 0.2:
+        step += 0.005
+    return a + step * along, b - step * along - RELEASE_SHORT * (b - a)
 
 
 def covered_area(points: np.ndarray) -> float:
@@ -209,7 +214,7 @@ class FoldTest(Node):
                 else:
                     # The last fold moves the shirt away from the robot's edge of the table
                     a, b = sorted(longest_ends(self.outline()), key=np.linalg.norm)
-                    if index == 1:
+                    if index == 1 or np.linalg.norm(inset(a, b)[1]) > MAX_REACH:
                         a, b = b, a
                 a, b = inset(a, b)
                 self.get_logger().info(

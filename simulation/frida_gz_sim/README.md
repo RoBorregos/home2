@@ -133,6 +133,7 @@ ros2 launch frida_gz_sim sim.launch.py grasp_assist:=false gui:=true
 ros2 launch frida_gz_sim sim_manipulation.launch.py   # "Manipulation core started"
 ros2 run frida_gz_sim cloth_sim.py                    # "Cloth sim ready"
 ros2 run frida_gz_sim sim_fold_test.py                # -p runs:=10 after --ros-args for more
+ros2 run frida_gz_sim sim_fold_test.py --ros-args -p x:=0.56 -p yaw:=0.0   # shirt sideways
 ```
 
 Each run lays the shirt out with a small random offset and ends with a JSON line. `complete` means
@@ -144,6 +145,8 @@ edge of the table.
   base parked partly under it: from the pick distance the arm cannot reach the whole shirt.
 - The shirt is 63 cm long. Cloth is held whenever the fingertips touch it, so this checks the reach,
   the motions and the points, not whether the real gripper can pinch one layer.
+- Sideways, the far sleeve tip is out of reach: the grasp moves in to `MAX_REACH` and the release
+  moves in by the same amount.
 - The hem and collar middles come from the simulator. The other points come from the shirt outline
   in the ZED image.
 
