@@ -38,6 +38,8 @@ services:
       CYCLONE_INTERFACE: ${CYCLONE_INTERFACE:-}
       # Startup log noise. HRI_LOG_LEVEL=debug brings every node's init details back.
       HRI_LOG_LEVEL: ${HRI_LOG_LEVEL:-info}
+      # true: match misheard places and objects also by spelling and sound (docs/ai/asr_matching.md)
+      HRI_ASR_MATCHING: ${HRI_ASR_MATCHING:-false}
       PYGAME_HIDE_SUPPORT_PROMPT: 1
       TRANSFORMERS_VERBOSITY: error
       # The base torch wheel isn't built for sm_87; it still runs, this only hides the notice.
