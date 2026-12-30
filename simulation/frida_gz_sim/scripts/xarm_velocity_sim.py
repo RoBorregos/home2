@@ -18,7 +18,7 @@ from frida_constants.manipulation_constants import (
     XARM_SETSTATE_SERVICE,
 )
 from geometry_msgs.msg import Pose
-from moveit_msgs.srv import GetCartesianPath
+from moveit_msgs.srv import GetCartesianPath, GetPositionFK
 from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.executors import MultiThreadedExecutor
 from rclpy.node import Node
@@ -37,6 +37,8 @@ RATE = 20.0
 # Longest straight line planned for one velocity command (m) and its resolution
 MAX_TRAVEL = 0.30
 PATH_STEP = 0.005
+# MoveIt samples the path every 0.1 s, so planning it slow gives closer points
+PATH_VELOCITY_SCALING = 0.2
 # How far ahead one joint velocity command moves the arm (s)
 JOINT_VELOCITY_HORIZON = 0.5
 
@@ -57,6 +59,7 @@ class XArmVelocitySim(Node):
         self.path = self.create_client(
             GetCartesianPath, "/compute_cartesian_path", callback_group=group
         )
+        self.fk = self.create_client(GetPositionFK, "/compute_fk", callback_group=group)
         self.create_subscription(
             JointState, "/joint_states", self._on_joints, 10, callback_group=group
         )
@@ -174,10 +177,13 @@ class XArmVelocitySim(Node):
         request.waypoints = [goal]
         request.max_step = PATH_STEP
         request.avoid_collisions = False
+        request.max_velocity_scaling_factor = PATH_VELOCITY_SCALING
         future = self.path.call_async(request)
-        future.add_done_callback(lambda f: self._on_path(f, speed))
+        future.add_done_callback(
+            lambda f: self.executor.create_task(self._on_path, f, speed)
+        )
 
-    def _on_path(self, future, speed: float):
+    async def _on_path(self, future, speed: float):
         result = future.result()
         if result is None or not self.velocity.any():
             return
@@ -191,16 +197,30 @@ class XArmVelocitySim(Node):
         )
         names = result.solution.joint_trajectory.joint_names
         order = [names.index(j) for j in JOINTS]
-        travelled = result.fraction * MAX_TRAVEL
         trajectory = JointTrajectory(joint_names=JOINTS)
-        for i, point in enumerate(points[1:], start=1):
-            seconds = travelled * i / (len(points) - 1) / speed
+        start = await self._position(names, points[0].positions)
+        for point in points[1:]:
+            # The points are not evenly spaced, so each is timed by its own distance
+            position = await self._position(names, point.positions)
+            seconds = np.linalg.norm(position - start) / speed
             step = JointTrajectoryPoint(positions=[point.positions[k] for k in order])
             step.time_from_start = Duration(
                 sec=int(seconds), nanosec=int((seconds % 1.0) * 1e9)
             )
             trajectory.points.append(step)
-        self.traj_pub.publish(trajectory)
+        # The arm may have been stopped or given another speed meanwhile
+        if np.isclose(np.linalg.norm(self.velocity), speed):
+            self.traj_pub.publish(trajectory)
+
+    async def _position(self, names, positions) -> np.ndarray:
+        """TCP position in the arm base frame for a set of joint positions."""
+        request = GetPositionFK.Request(fk_link_names=[TCP_FRAME])
+        request.header.frame_id = ARM_BASE_FRAME
+        request.robot_state.joint_state.name = names
+        request.robot_state.joint_state.position = positions
+        response = await self.fk.call_async(request)
+        p = response.pose_stamped[0].pose.position
+        return np.array([p.x, p.y, p.z])
 
     def _hold(self):
         """Stop where the arm is."""

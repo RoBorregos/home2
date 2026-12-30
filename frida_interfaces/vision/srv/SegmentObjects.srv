@@ -1,0 +1,5 @@
+# Outlines of everything YOLOE sees in an image, whatever its class
+sensor_msgs/Image image
+---
+bool success
+frida_interfaces/ObjectMask[] objects

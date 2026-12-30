@@ -104,6 +104,7 @@ RIM_NAMES = ["basket", "laundry_basket", BOWL_NAME]
 PEAK_NAMES = ["clothes"]  # task-level object_name aliases
 
 GENERATE_GRASPS_SERVICE = "/manipulation/generate_grasps"
+GENERATE_FOLD_SERVICE = "/manipulation/generate_fold"
 GRASP_CLASS_FLAT = "flat"
 GRASP_CLASS_BOX = "box"
 GRASP_CLASS_CYLINDRICAL = "cylindrical"

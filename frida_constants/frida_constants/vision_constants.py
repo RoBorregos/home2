@@ -156,6 +156,8 @@ YOLO_DETECTIONS_PUBLISHER_TOPIC = "/vision/yolo_detections_image"
 
 # Shared pose model (ObjectDetect2D)
 POSE_DETECTION_SERVICE = "/vision/pose/detect"
+# Class-free segmentation (ObjectDetect2D)
+SEGMENT_OBJECTS_SERVICE = "/vision/segment_objects"
 
 # Chair removal
 CHAIRS_TO_REMOVE_SERVICE = "/vision/chairs_to_remove"

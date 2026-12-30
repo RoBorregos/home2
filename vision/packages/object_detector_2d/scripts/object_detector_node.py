@@ -18,6 +18,7 @@ from frida_constants.vision_constants import (
     DETECTIONS_TOPIC,
     GALLERY_DETECTIONS_TOPIC,
     POSE_DETECTION_SERVICE,
+    SEGMENT_OBJECTS_SERVICE,
     TRASH_SERVICE_CATEGORY,
     YOLO_DETECTION_TOPIC,
     YOLO_DETECTIONS_PUBLISHER_TOPIC,
@@ -25,11 +26,14 @@ from frida_constants.vision_constants import (
 from frida_interfaces.msg import (
     Detection,
     ObjectDetectionArray,
+    ObjectMask,
     PersonPose,
+    Point2D,
 )
 from frida_interfaces.srv import (
     DetectionHandler,
     DetectPose,
+    SegmentObjects,
     SetTrashCategory,
     YoloDetect,
 )
@@ -93,6 +97,9 @@ class ObjectDetectorNode(BaseDetectorNode):
         )
         self.create_service(YoloDetect, YOLO_DETECTION_TOPIC, self.yolo_detect)
         self.create_service(DetectPose, POSE_DETECTION_SERVICE, self.detect_pose)
+        self.create_service(
+            SegmentObjects, SEGMENT_OBJECTS_SERVICE, self.segment_objects
+        )
 
     def box_color(self, det):
         return (0, 0, 255) if det.label_text.startswith("trash/") else (0, 255, 0)
@@ -197,6 +204,27 @@ class ObjectDetectorNode(BaseDetectorNode):
 
         results = self.pose_model(frame, verbose=False, conf=request.conf or 0.25)
         response.people = self._pose_to_msgs(results[0] if results else None)
+        response.success = True
+        return response
+
+    def segment_objects(self, request, response):
+        try:
+            frame = self.bridge.imgmsg_to_cv2(request.image, "bgr8")
+        except Exception as e:
+            self.get_logger().error(f"Invalid image in SegmentObjects request: {e}")
+            response.success = False
+            return response
+
+        # Loaded on the first request, so other tasks spend no GPU memory on it
+        found = ModelRegistry.get("segmenter").detect(frame)
+        response.objects = [
+            ObjectMask(
+                label=d.label_,
+                score=d.confidence_,
+                outline=[Point2D(x=float(x), y=float(y)) for x, y in d.mask],
+            )
+            for d in found
+        ]
         response.success = True
         return response
 

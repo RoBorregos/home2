@@ -121,6 +121,36 @@ ros2 service call /navigation/go_to_map_area frida_interfaces/srv/MoveLocation \
 ros2 topic pub -r 10 /sim/cmd_vel geometry_msgs/msg/Twist '{linear: {x: 0.2}}'
 ```
 
+### Folding a T-shirt
+
+A T-shirt lies flat on the dining table and one `FOLD` goal folds it in four moves of two points
+each: hem to collar, side to side, sleeve in, in half. Start each command in its own
+`./run.sh simulation` shell and wait for the log line before the next one. The Gazebo window needs
+`xhost +local:` on the host first (`--manip` does it for you); leave out `gui:=true` to run without it:
+
+```bash
+ros2 launch frida_gz_sim sim.launch.py grasp_assist:=false gui:=true
+ros2 launch frida_gz_sim sim_manipulation.launch.py   # "Manipulation core started"
+ros2 run frida_gz_sim cloth_sim.py                    # "Cloth sim ready"
+ros2 launch frida_gz_sim sim_vision.launch.py         # "Loaded models"
+ros2 run frida_gz_sim sim_fold_test.py                # one run, add --ros-args -p runs:=10 for more
+ros2 run frida_gz_sim sim_fold_test.py --ros-args -p x:=0.56 -p yaw:=0.0   # shirt sideways
+```
+
+Each run lays the shirt out with a small random offset and ends with a JSON line. `complete` means
+the four folds succeeded, ending at under 40% of the flat area with nothing past the
+edge of the table.
+
+- `cloth_sim.py` computes the cloth, because Gazebo has none, and draws it as tiles without
+  collisions. It caps the sim at real time and moves the table 18 cm towards the robot, as if the
+  base parked partly under it: from the pick distance the arm cannot reach the whole shirt.
+- The shirt is 63 cm long. Cloth is held whenever the fingertips touch it, so this checks the reach,
+  the motions and the points, not whether the real gripper can pinch one layer.
+- Sideways, the far sleeve tip is out of reach: the grasp moves in to `MAX_REACH` and the release
+  moves in by the same amount.
+- The points come from the shirt outline that YOLOE finds in the ZED image, with the same code as on
+  the robot. The simulator's true shirt is used only for the score.
+
 ### Speed
 
 Worlds have no real-time cap, so the sim runs as fast as the machine allows. Nodes that

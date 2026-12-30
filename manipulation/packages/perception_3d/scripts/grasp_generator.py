@@ -39,6 +39,7 @@ from frida_constants.vision_constants import (
 )
 from frida_interfaces.msg import CollisionObject, ObjectDetection, ObjectDetectionArray
 from frida_interfaces.srv import GenerateGrasps
+from perception_3d.fold_service import FoldService
 from perception_3d.geometric_grasps import (
     DEFORMABLE_OBJECTS,
     OBJECT_GRASP_CLASS,
@@ -113,8 +114,11 @@ class GraspGenerator(Node):
             self._generate_cb,
             callback_group=group,
         )
-        # The shelf scan needs the same depth image, intrinsics and TF: no own node.
+        # Shelf scan and folds need the same depth image, intrinsics and TF: no own node.
         self._shelf = ShelfService(
+            self, self._tf_buffer, group, self.fresh_depth, lambda: self._intrinsics
+        )
+        self._fold = FoldService(
             self, self._tf_buffer, group, self.fresh_depth, lambda: self._intrinsics
         )
         self.get_logger().info("Grasp generator ready")

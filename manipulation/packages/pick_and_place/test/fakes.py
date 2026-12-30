@@ -410,10 +410,13 @@ class FakePerception:
         shelf_result: Optional[Any] = None,
         detections: Optional[List[Any]] = None,
         surface_z: Optional[float] = None,
+        folds: Optional[List[Any]] = None,
     ):
         self.calls: List[str] = []
         self._shelf_result = shelf_result  # the DetectShelf answer to detect=True
         self._detections = list(detections or [])
+        self._folds = list(folds or [])
+        self.fold_steps: List[int] = []
         self.shelf_requests: List[tuple] = []
         self._logger = FakeLogger()
         self._located_point = located_point
@@ -459,6 +462,11 @@ class FakePerception:
         self.cluster_timeouts.append(timeout)
         self.cluster_bands.append(band)
         return self._cluster
+
+    def generate_fold(self, step, timeout=30.0):
+        self.calls.append("generate_fold")
+        self.fold_steps.append(step)
+        return self._folds.pop(0) if self._folds else None
 
     def detect_shelf(self, reset=False, capture=False, detect=False, timeout=30.0):
         self.calls.append("detect_shelf")

@@ -1,0 +1,7 @@
+# The two points of one step of folding the T-shirt the camera is looking at
+int32 step  # 1 hem to collar, 2 side to side, 3 sleeve in, 4 in half
+---
+bool success
+string message
+geometry_msgs/PointStamped grasp
+geometry_msgs/PoseStamped release
