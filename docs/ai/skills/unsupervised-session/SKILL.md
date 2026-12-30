@@ -63,7 +63,7 @@ Save the plan in a file. Re-read it, and the status file, after every context co
 ## 8. Code
 
 - Follow the root instructions file, `docs/ai/`, and the README of every area you touch. Extend what exists, and keep the diff as small as possible.
-- Keep real-robot behaviour unchanged unless the plan changes it on purpose. Put new behaviour behind a parameter or mode, and keep the old path available.
+- Keep real-robot behaviour unchanged unless the plan changes it on purpose.
 - Sim-only fixes stay in the simulation packages, never in robot code.
 
 ## 9. Status file
