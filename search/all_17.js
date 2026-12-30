@@ -53,11 +53,10 @@ var searchData=
   ['with_5fplanned_5fposes_50',['with_planned_poses',['../namespacenav__main_1_1semantic_1_1viewpoints.html#a1569c45b5c1222ab3f4f5799497cd114',1,'nav_main::semantic::viewpoints']]],
   ['wm_5fplace_5frounds_51',['WM_PLACE_ROUNDS',['../namespacedoing__laundry__task__manager.html#a2bae9a5395b03b1a3230f16c3c809bf5',1,'doing_laundry_task_manager']]],
   ['wm_5fplaced_52',['wm_placed',['../classdoing__laundry__task__manager_1_1DoingLaundryTM.html#afcbf3d1087669cf79a00c830bc3773ff',1,'doing_laundry_task_manager::DoingLaundryTM']]],
-  ['working_20on_20the_20orins_53',['Working on the Orins',['../md_docs_ai_orin.html',1,'']]],
-  ['world_54',['World',['../classtest__hric__2027_1_1World.html',1,'test_hric_2027']]],
-  ['world_5fto_5fcostmap_55',['world_to_costmap',['../classadaptive__goal__publisher_1_1AdaptiveGoalPublisher.html#ad27d8f27ebcd4ebae5ab74f765460043',1,'adaptive_goal_publisher::AdaptiveGoalPublisher']]],
-  ['worst_5foverall_56',['worst_overall',['../namespaceprobe__cuboid.html#ac49d27172c615164aad3d4f2d650573f',1,'probe_cuboid']]],
-  ['wrap_5fangle_57',['wrap_angle',['../namespacenav__main_1_1follow__planner.html#a65aef110c34765a50c0164bd7a03f342',1,'nav_main::follow_planner']]],
-  ['write_5fview_5flog_58',['write_view_log',['../namespacelaunch__nav.html#a57e87166d8c220a27ed62563585c7391',1,'launch_nav']]],
-  ['wxyzquaternion_59',['WXYZQuaternion',['../namespacevamp_1_1typing.html#aa15b02e295307acf3fe308d20a94f019',1,'vamp::typing']]]
+  ['world_53',['World',['../classtest__hric__2027_1_1World.html',1,'test_hric_2027']]],
+  ['world_5fto_5fcostmap_54',['world_to_costmap',['../classadaptive__goal__publisher_1_1AdaptiveGoalPublisher.html#ad27d8f27ebcd4ebae5ab74f765460043',1,'adaptive_goal_publisher::AdaptiveGoalPublisher']]],
+  ['worst_5foverall_55',['worst_overall',['../namespaceprobe__cuboid.html#ac49d27172c615164aad3d4f2d650573f',1,'probe_cuboid']]],
+  ['wrap_5fangle_56',['wrap_angle',['../namespacenav__main_1_1follow__planner.html#a65aef110c34765a50c0164bd7a03f342',1,'nav_main::follow_planner']]],
+  ['write_5fview_5flog_57',['write_view_log',['../namespacelaunch__nav.html#a57e87166d8c220a27ed62563585c7391',1,'launch_nav']]],
+  ['wxyzquaternion_58',['WXYZQuaternion',['../namespacevamp_1_1typing.html#aa15b02e295307acf3fe308d20a94f019',1,'vamp::typing']]]
 ];

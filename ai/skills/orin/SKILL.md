@@ -1,5 +1,9 @@
+---
+name: orin
+description: How to connect to, deploy, test and sync code on FRIDA's two Orin robot computers. Use before doing anything on the Orins.
+---
+
 # Working on the Orins
-# Working on the Orin
 
 FRIDA has **two Orins**, both shared robot computers. Treat them as deploy
 targets, not dev machines:
