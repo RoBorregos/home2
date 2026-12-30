@@ -93,178 +93,98 @@ $(document).ready(function(){initNavTree('md_navigation_README.html',''); initRe
   <div class="headertitle"><div class="title">Navigation </div></div>
 </div><!--header-->
 <div class="contents">
-<div class="textblock"><p>Navigation handles mapping (SLAM), localization, path planning and following, semantic areas, table docking and person following for FRIDA. It runs on <code>ROS 2</code> (Jazzy) and Nav2 inside a single centralized container.</p>
-<blockquote class="doxtable">
-<p>&zwj;FRIDA currently uses an <b>omnidirectional (holonomic) base</b>, which is why it is the default across this area. The previous <b>differential-drive base</b> (EAI Dashgo) is kept for backward compatibility and can still be selected, but the omnibase is the supported setup. </p>
-</blockquote>
+<div class="textblock"><p>Mapping, localization, path planning, semantic areas, table docking and person following for FRIDA's omnidirectional base. Runs on <code>ROS 2</code> (Jazzy) with Nav2 and <code>slam_toolbox</code>.</p>
 <h1><a class="anchor" id="autotoc_md153"></a>
 Tree structure</h1>
-<div class="fragment"><div class="line">home2/</div>
-<div class="line">│</div>
-<div class="line">│frida_constants/                       # Shared constants for the project</div>
-<div class="line">├── frida_constants/</div>
-<div class="line">│   └── navigation_constants.py         # Topic/service/action names, timeouts, limits</div>
-<div class="line">│</div>
-<div class="line">│frida_interfaces/                      # Custom ROS interfaces</div>
-<div class="line">├── navigation/</div>
-<div class="line">│   ├── action/</div>
-<div class="line">│   │   └── Move.action</div>
-<div class="line">│   ├── msg/</div>
-<div class="line">│   │   ├── MonitorReport.msg</div>
-<div class="line">│   │   └── NodeStatus.msg</div>
-<div class="line">│   └── srv/                            # ApproachPoint, DockTable, GetAreaForPoint,</div>
-<div class="line">│                                       # GetRobotPose, GoToPose, MapAreas, MoveLocation,</div>
-<div class="line">│                                       # NavQuery, PlanPatrol</div>
-<div class="line">│</div>
-<div class="line">│navigation/</div>
-<div class="line">├── packages/                           # ROS 2 packages for the area</div>
-<div class="line">│   ├── nav_main/                       # Core navigation: SLAM + Nav2 orchestration</div>
-<div class="line">│   │   ├── bt/                         # Behavior Trees (navigate, follow point)</div>
-<div class="line">│   │   ├── config/                     # Nav2 + RTABMap + slam_toolbox params</div>
-<div class="line">│   │   │   ├── nav2_standard.yaml</div>
-<div class="line">│   │   │   ├── nav2_following.yaml</div>
-<div class="line">│   │   │   ├── nav2_restaurant.yaml</div>
-<div class="line">│   │   │   ├── omni_config/            # Holonomic (omnibase) Nav2 profiles</div>
-<div class="line">│   │   │   └── rtabmap/               # RTABMap RGBD SLAM configs</div>
-<div class="line">│   │   ├── launch/</div>
-<div class="line">│   │   │   ├── omni_setup/             # Omni base bringup (slam_toolbox)</div>
-<div class="line">│   │   │   └── task_launch/            # Top-level launches per task</div>
-<div class="line">│   │   │       ├── general_navigation.launch.py</div>
-<div class="line">│   │   │       ├── mapping.launch.py</div>
-<div class="line">│   │   │       ├── restaurant.launch.py</div>
-<div class="line">│   │   │       ├── hric.launch.py</div>
-<div class="line">│   │   │       └── gpsr_hric.launch.py</div>
-<div class="line">│   │   ├── nav_main/                   # Importable Python package</div>
-<div class="line">│   │   │   └── semantic/               # Semantic nav core (no ROS, unit-testable)</div>
-<div class="line">│   │   │       ├── areas.py            # Point -&gt; room / furniture</div>
-<div class="line">│   │   │       ├── surfaces.py         # Furniture typing, arm pose and dwell</div>
-<div class="line">│   │   │       ├── route.py            # Patrol ordering (exact per room)</div>
-<div class="line">│   │   │       ├── viewpoints.py       # Costmap check and relocation</div>
-<div class="line">│   │   │       └── staleness.py        # When each surface was last scanned</div>
-<div class="line">│   │   └── scripts/                    # ROS nodes (Python)</div>
-<div class="line">│   │       ├── nav_central.py          # Central navigation orchestrator</div>
-<div class="line">│   │       ├── semantic_nav_node.py    # Patrol routes + scan bookkeeping</div>
-<div class="line">│   │       ├── table_docker.py         # Perpendicular table/shelf docking</div>
-<div class="line">│   │       ├── person_goal_smoother.py # Person-following goal bridge</div>
-<div class="line">│   │       ├── adaptive_goal_publisher.py</div>
-<div class="line">│   │       ├── node_monitor.py</div>
-<div class="line">│   │       └── launch_nav.py</div>
-<div class="line">│   │</div>
-<div class="line">│   ├── map_context/                    # Maps, areas and the UIs</div>
-<div class="line">│   │   ├── maps/                       # Saved maps (.pgm/.yaml, RTABMap .db, posegraph)</div>
-<div class="line">│   │   │   └── areas/                  # areas_&lt;map&gt;.json (tagged semantic areas)</div>
-<div class="line">│   │   ├── scripts/</div>
-<div class="line">│   │   │   ├── nav_ui.py               # Live nav monitor + control panel (Qt)</div>
-<div class="line">│   │   │   ├── map_area_tagger.py      # Area/location tagging UI (Qt)</div>
-<div class="line">│   │   │   └── simulate_position.py</div>
-<div class="line">│   │   ├── src/map_service.cpp         # C++ map/areas service</div>
-<div class="line">│   │   └── launch/simulate_map.launch.py</div>
-<div class="line">│   │</div>
-<div class="line">│   └── omnidriver/                     # Holonomic (ODrive) base driver + dashboard</div>
-<div class="line">│</div>
-<div class="line">├── README.md                           # This file</div>
-<div class="line">└── ...</div>
-<div class="line">│</div>
-<div class="line">docker/navigation/                      # Docker image, compose and entrypoint</div>
-<div class="line">├── Dockerfile.{cpu,cuda,l4t}</div>
-<div class="line">├── docker-compose.yaml</div>
-<div class="line">└── run.sh                              # Area entrypoint (called by root run.sh)</div>
-</div><!-- fragment --><h1><a class="anchor" id="autotoc_md154"></a>
+<div class="fragment"><div class="line">navigation/packages/</div>
+<div class="line">├── nav_main/                       # Core navigation</div>
+<div class="line">│   ├── bt/                         # Behavior trees (navigate, follow point)</div>
+<div class="line">│   ├── config/</div>
+<div class="line">│   │   ├── omni_config/            # Nav2 and slam_toolbox params of the omnibase</div>
+<div class="line">│   │   └── semantic_nav.yaml       # Patrol params</div>
+<div class="line">│   ├── launch/</div>
+<div class="line">│   │   ├── omni_setup/             # Base, lidars, SLAM, localization, Nav2</div>
+<div class="line">│   │   └── task_launch/            # Top-level launches</div>
+<div class="line">│   ├── nav_main/                   # Planning code without ROS, unit tested</div>
+<div class="line">│   ├── scripts/                    # ROS nodes</div>
+<div class="line">│   │   ├── nav_central.py          # Entry point for the other areas</div>
+<div class="line">│   │   ├── table_docker.py         # Table / shelf docking</div>
+<div class="line">│   │   ├── semantic_nav_node.py    # Patrol routes</div>
+<div class="line">│   │   ├── person_goal_smoother.py # Person following</div>
+<div class="line">│   │   └── node_monitor.py         # CPU / memory / GPU per node</div>
+<div class="line">│   └── test/</div>
+<div class="line">├── map_context/                    # Maps, tagged areas, nav_ui and the tagger</div>
+<div class="line">├── omnidriver/                     # ODrive base driver and web dashboard</div>
+<div class="line">├── sllidar_ros2/                   # Submodule: lidar driver</div>
+<div class="line">├── ira_laser_tools/                # Submodule: merges the lidars into /scan</div>
+<div class="line">└── PlayStation-JoyInterface-ROS2/  # Submodule: teleop</div>
+</div><!-- fragment --><p>Interfaces are in <code>frida_interfaces/navigation/</code>, names and timeouts in <a href="../frida_constants/frida_constants/navigation_constants.py"><code>navigation_constants.py</code></a>, and the container in <code>docker/navigation/</code>.</p>
+<h1><a class="anchor" id="autotoc_md154"></a>
 Concepts</h1>
-<p>The SLAM backend is chosen with the <code>nav_type</code> launch argument. The robot always runs on the omnibase:</p>
-<table class="markdownTable">
-<tr class="markdownTableHead">
-<th class="markdownTableHeadNone"><code>nav_type</code>   </th><th class="markdownTableHeadNone">SLAM backend   </th><th class="markdownTableHeadNone">Base    </th></tr>
-<tr class="markdownTableRowOdd">
-<td class="markdownTableBodyNone"><code>2d</code> (default)   </td><td class="markdownTableBodyNone"><code>slam_toolbox</code> (lidar)   </td><td class="markdownTableBodyNone">Holonomic (<code>omnidriver</code>)   </td></tr>
-</table>
-<p>The **<code><a class="el" href="namespacenav__central.html">nav_central</a></code>** node is the brain of the area. It:</p>
+<p>**<code><a class="el" href="namespacenav__central.html">nav_central</a></code> is the only node other areas talk to.** It starts SLAM and Nav2, serves the navigation services and:</p>
 <ul>
-<li>Waits for required topics/TF, starts the SLAM backend and (optionally) Nav2.</li>
-<li><b>Monitors</b> the system continuously — if topics/TF drop it pauses SLAM/Nav2 and resumes them automatically when they come back, reloading RTABMap if it crashes.</li>
-<li>Exposes the navigation services other areas call (see the table below).</li>
-<li>Pauses SLAM/Nav2 while idle to save CPU and resumes them for each goal.</li>
+<li>Pauses Nav2 when a required topic or TF drops, and resumes it when they come back.</li>
+<li>Pauses it between goals to save CPU.</li>
+<li>Undocks before every new goal.</li>
 </ul>
+<p><b>Places are names, not coordinates.</b> Tasks ask for an area and a sublocation (<code>kitchen</code>, <code>sink</code>) from <code>map_context/maps/areas/areas_&lt;map&gt;.json</code>.</p>
 <h1><a class="anchor" id="autotoc_md155"></a>
 Setup with Docker</h1>
-<h2><a class="anchor" id="autotoc_md156"></a>
-Requirements</h2>
-<ul>
-<li>Docker Engine + Docker Compose</li>
-<li>NVIDIA Container Toolkit (for CUDA / L4T images)</li>
-<li>The robot's USB devices connected (lidar, STM32) for real hardware</li>
-</ul>
-<h2><a class="anchor" id="autotoc_md157"></a>
-Building and entering the container</h2>
-<p>From the repo root (<code>home2</code>), the general <code>./run.sh</code> script forwards to <code>docker/navigation/run.sh</code>. It auto-detects the environment (cpu / cuda / l4t), sets up USB devices and CycloneDDS, builds <code><a class="el" href="namespacenav__main.html">nav_main</a></code> and opens a shell:</p>
-<div class="fragment"><div class="line"># From home2/</div>
-<div class="line">./run.sh navigation</div>
-</div><!-- fragment --><p>Inside the container the workspace lives at <code>/workspace</code> and the repo is mounted at <code>/workspace/src</code>. To build manually:</p>
+<div class="fragment"><div class="line">git submodule update --init --recursive navigation/packages/</div>
+<div class="line">./run.sh navigation           # shell in the container</div>
+<div class="line">./run.sh navigation --build   # build nav_main first</div>
+</div><!-- fragment --><p>The repo is mounted at <code>/workspace/src</code>. To build inside the container:</p>
 <div class="fragment"><div class="line">colcon build --symlink-install --packages-up-to nav_main \</div>
 <div class="line">  --packages-ignore frida_interfaces frida_constants --cmake-args -Wno-dev</div>
 <div class="line">source install/setup.bash</div>
-</div><!-- fragment --><h2><a class="anchor" id="autotoc_md158"></a>
+</div><!-- fragment --><h2><a class="anchor" id="autotoc_md156"></a>
 Selecting the map</h2>
-<p>The active map is read from the <code>MAP_NAME</code> variable (e.g. <code>lab_23.db</code>). Instead of exporting it by hand, set it once with the root <code>run.sh</code>:</p>
-<div class="fragment"><div class="line">./run.sh --update-map lab_23.db   # persists export MAP_NAME in your .bashrc/.zshrc</div>
-<div class="line">source ~/.bashrc                  # (or ~/.zshrc) so the current shell sees it</div>
-<div class="line">./run.sh navigation --gpsr</div>
-</div><!-- fragment --><p>From <code>MAP_NAME</code>, the launch files derive the <code>areas_&lt;map&gt;.json</code>, the slam_toolbox posegraph and any keepout mask. To override it for a single session without touching your rc file, pass <code>map_name:=&lt;file&gt;</code> to the launch (see below).</p>
-<h1><a class="anchor" id="autotoc_md159"></a>
+<p>The active map is <code>MAP_NAME</code>. The launch files derive the areas file, the posegraph and the keepout mask from it.</p>
+<div class="fragment"><div class="line">./run.sh --update-map lab_23.db   # saves MAP_NAME in your .bashrc/.zshrc</div>
+<div class="line">source ~/.bashrc                  # or ~/.zshrc</div>
+</div><!-- fragment --><p>For a single session, pass <code>map_name:=lab_23.db</code> to the launch.</p>
+<h1><a class="anchor" id="autotoc_md157"></a>
 Running navigation</h1>
-<p>Once inside the container (or via the task flags of <code>run.sh</code>), the top-level launches are:</p>
-<div class="fragment"><div class="line"># Build a new map (SLAM only, no localization)</div>
-<div class="line">ros2 launch nav_main mapping.launch.py</div>
-<div class="line"> </div>
-<div class="line"># Localization + Nav2 — used by every competition task (gpsr/ppc/dlc/hric/safety)</div>
-<div class="line">ros2 launch nav_main general_navigation.launch.py</div>
-<div class="line"> </div>
-<div class="line"># Restaurant — maps the unknown venue live while serving, with table docking</div>
-<div class="line">ros2 launch nav_main restaurant.launch.py</div>
-</div><!-- fragment --><p>Common launch arguments:</p>
-<div class="fragment"><div class="line"># Override the map for this session only</div>
-<div class="line">ros2 launch nav_main general_navigation.launch.py map_name:=lab_23.db</div>
-</div><!-- fragment --><p>The equivalent shortcuts from the root <code>run.sh</code> are:</p>
-<div class="fragment"><div class="line">./run.sh navigation --mapping     # ros2 launch nav_main mapping.launch.py</div>
-<div class="line">./run.sh navigation --gpsr        # general_navigation.launch.py</div>
-<div class="line">./run.sh navigation --restaurant  # restaurant.launch.py</div>
-<div class="line">./run.sh navigation --tagger      # ros2 run map_context map_area_tagger.py</div>
-<div class="line">./run.sh navigation --move        # omni_basics.launch.py (base + teleop only)</div>
-</div><!-- fragment --><h2><a class="anchor" id="autotoc_md160"></a>
-Building a map (mapping workflow)</h2>
+<table class="markdownTable">
+<tr class="markdownTableHead">
+<th class="markdownTableHeadNone"><code>./run.sh navigation</code>   </th><th class="markdownTableHeadNone">Launch file   </th><th class="markdownTableHeadNone">Use    </th></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><code>--mapping</code>   </td><td class="markdownTableBodyNone"><code><a class="el" href="mapping_8launch_8py.html">mapping.launch.py</a></code>   </td><td class="markdownTableBodyNone">Build a new map    </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone"><code>--gpsr</code>, <code>--ppc</code>, <code>--dlc</code>, <code>--hric</code>, <code>--safety</code>, <code>--finals</code>   </td><td class="markdownTableBodyNone"><code><a class="el" href="general__navigation_8launch_8py.html">general_navigation.launch.py</a></code>   </td><td class="markdownTableBodyNone">Localization + Nav2 on a saved map    </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><code>--restaurant</code>   </td><td class="markdownTableBodyNone"><code>restaurant.launch.py</code>   </td><td class="markdownTableBodyNone">Map an unknown place while serving    </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone"><code>--tagger</code>   </td><td class="markdownTableBodyNone">*(runs <code><a class="el" href="map__area__tagger_8py.html">map_area_tagger.py</a></code>)*   </td><td class="markdownTableBodyNone">Tag areas on a map    </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><code>--move</code>   </td><td class="markdownTableBodyNone"><code><a class="el" href="omni__basics_8launch_8py.html">omni_basics.launch.py</a></code>   </td><td class="markdownTableBodyNone">Base and lidars only   </td></tr>
+</table>
+<p>Inside the container: <code>ros2 launch <a class="el" href="namespacenav__main.html">nav_main</a> &lt;launch file&gt;</code>.</p>
+<p><code><a class="el" href="namespacenav__ui.html">nav_ui</a></code> opens with these launches (not with <code>--tagger</code> or <code>--move</code>). Use it to set the <b>initial pose</b>, which <code><a class="el" href="namespacenav__central.html">nav_central</a></code> waits for on a saved map, send goals, dock, and change or save maps.</p>
+<h2><a class="anchor" id="autotoc_md158"></a>
+Building a map</h2>
 <ol type="1">
-<li>Launch mapping: <code>ros2 launch <a class="el" href="namespacenav__main.html">nav_main</a> <a class="el" href="mapping_8launch_8py.html">mapping.launch.py</a></code> (or <code>./run.sh navigation --mapping</code>). This starts <code><a class="el" href="namespacenav__central.html">nav_central</a></code> in mapping mode, the SLAM backend and the **<code><a class="el" href="namespacenav__ui.html">nav_ui</a></code>** control panel.</li>
-<li>Drive the robot around the arena to cover the whole space.</li>
-<li>In <code><a class="el" href="namespacenav__ui.html">nav_ui</a></code>, use <b>Save Map</b> to persist it:<ul>
-<li><code>&lt;name&gt;.posegraph</code> + <code>&lt;name&gt;.data</code> + a <code>&lt;name&gt;.yaml</code>/<code>&lt;name&gt;.pgm</code> grid. Maps are written to <code>navigation/packages/map_context/maps/</code>.</li>
-</ul>
-</li>
+<li>Run <code>./run.sh navigation --mapping</code>.</li>
+<li>Drive the robot around the whole arena.</li>
+<li>Press <b>Save Map</b> in <code><a class="el" href="namespacenav__ui.html">nav_ui</a></code>. It writes the <code>.posegraph</code>, <code>.data</code>, <code>.yaml</code> and <code>.pgm</code> to <code>navigation/packages/map_context/maps/</code>.</li>
 </ol>
-<h2><a class="anchor" id="autotoc_md161"></a>
-Tagging areas (the tagger)</h2>
-<p>Semantic areas ("kitchen", "bedroom", locations like "sink", "shelf" …) are what <code><a class="el" href="namespacenav__central.html">nav_central</a></code> navigates to by name. Define them with the <b>map area tagger</b>:</p>
-<div class="fragment"><div class="line">ros2 run map_context map_area_tagger.py   # or: ./run.sh navigation --tagger</div>
-</div><!-- fragment --><p>The tagger loads a map image (<code>.pgm</code>/<code>.png</code>), lets you click to place named locations and draw polygon area boundaries (pre-seeded with the RoboCup @Home arena rooms/objects), and exports them to <code>map_context/maps/areas/areas_&lt;map&gt;.json</code>. Each location stores a full pose <code>[x, y, z, qx, qy, qz, qw]</code>. You can also hand-edit the <code>.pgm</code> to paint virtual obstacles or draw a keepout mask that Nav2 will respect.</p>
-<h2><a class="anchor" id="autotoc_md162"></a>
+<h2><a class="anchor" id="autotoc_md159"></a>
+Tagging areas</h2>
+<p>With <code>./run.sh navigation --tagger</code>, load the map image, click and drag to place each location (position and heading of the <b>robot</b>) and draw the polygon of each area. It exports <code>map_context/maps/areas/areas_&lt;map&gt;.json</code>. The tagger can also paint obstacles on the map.</p>
+<h2><a class="anchor" id="autotoc_md160"></a>
 Docking to a table / shelf</h2>
-<p><code><a class="el" href="table__docker_8py.html">table_docker.py</a></code> (started automatically by <code><a class="el" href="namespacegeneral__navigation.html">general_navigation</a></code> /<code>restaurant</code> on the omnibase) performs a <b>perpendicular approach</b> to a table or shelf: Nav2 brings the robot to a static "near" pose, then the docker detects the surface's front face from lidar/point-cloud (line for flat tables, circle for round ones), locks it, and closed-loop drives the holonomic base until the arm is <code>target_distance</code> from the surface.</p>
-<p>You can activate docking in three ways:</p>
-<ul>
-<li><b>From the <code><a class="el" href="namespacenav__ui.html">nav_ui</a></code> panel</b> — press the <b>Dock</b> button (optionally set a front offset). It calls <code><a class="el" href="namespacenav__central.html">nav_central</a></code>'s <code>DockTable</code> service so a per-call offset can be applied.</li>
-<li><b>From a service call</b> (see below).</li>
-<li><b>Automatically</b> — <code><a class="el" href="namespacenav__central.html">nav_central</a></code> calls the undock service before every new location goal so the robot backs off a docked surface before planning.</li>
-</ul>
-<div class="fragment"><div class="line"># Preview the detected face/orientation without moving</div>
+<p>Nav2 brings the robot near the surface, and <code><a class="el" href="table__docker_8py.html">table_docker.py</a></code> then leaves it square to it and close enough for the arm. It detects the front face once with the lidar and point cloud (a line, or a circle for round tables), locks it in <code>odom</code> and drives the base against it, with the lidar as safety stop.</p>
+<div class="fragment"><div class="line"># Detect the face without moving (shown in RViz)</div>
 <div class="line">ros2 service call /navigation/preview_dock std_srvs/srv/Trigger {}</div>
 <div class="line"> </div>
-<div class="line"># Dock (offset 0.0 uses the docker default)</div>
+<div class="line"># Dock. A larger offset stops further from the surface, 0.0 uses the default</div>
 <div class="line">ros2 service call /navigation/dock_table frida_interfaces/srv/DockTable &quot;{offset: 0.0}&quot;</div>
 <div class="line"> </div>
-<div class="line"># Undock / back off so Nav2 can plan the next goal</div>
+<div class="line"># Back off</div>
 <div class="line">ros2 service call /navigation/undock_from_surface std_srvs/srv/Trigger {}</div>
-</div><!-- fragment --><h1><a class="anchor" id="autotoc_md163"></a>
+</div><!-- fragment --><p><code><a class="el" href="namespacenav__ui.html">nav_ui</a></code> can also dock, with the same offset.</p>
+<h1><a class="anchor" id="autotoc_md161"></a>
 Navigation services</h1>
-<p><code><a class="el" href="namespacenav__central.html">nav_central</a></code> exposes the interface the rest of FRIDA uses. Names come from <a href="../frida_constants/frida_constants/navigation_constants.py"><code>frida_constants/navigation_constants.py</code></a>.</p>
 <table class="markdownTable">
 <tr class="markdownTableHead">
 <th class="markdownTableHeadNone">Service   </th><th class="markdownTableHeadNone">Type   </th><th class="markdownTableHeadNone">Purpose    </th></tr>
@@ -293,7 +213,7 @@ Navigation services</h1>
 <tr class="markdownTableRowEven">
 <td class="markdownTableBodyNone"><code>/navigation/plan_patrol</code>   </td><td class="markdownTableBodyNone"><code>PlanPatrol</code>   </td><td class="markdownTableBodyNone">Ordered route over the tagged furniture poses (no motion)   </td></tr>
 </table>
-<h2><a class="anchor" id="autotoc_md164"></a>
+<h2><a class="anchor" id="autotoc_md162"></a>
 Example service calls</h2>
 <div class="fragment"><div class="line"># Go to a named area</div>
 <div class="line">ros2 service call /navigation/go_to_map_area frida_interfaces/srv/MoveLocation \</div>
@@ -306,83 +226,71 @@ Example service calls</h2>
 <div class="line"># Start / stop following a person</div>
 <div class="line">ros2 service call /navigation/follow_person std_srvs/srv/SetBool &quot;{data: true}&quot;</div>
 <div class="line">ros2 service call /navigation/follow_person std_srvs/srv/SetBool &quot;{data: false}&quot;</div>
-</div><!-- fragment --><div class="fragment"><div class="line"># Which room / furniture is this point in? (the point may be in any TF frame)</div>
+<div class="line"> </div>
+<div class="line"># Which room / furniture is this point in? (the point may be in any TF frame)</div>
 <div class="line">ros2 service call /navigation/get_area_for_point frida_interfaces/srv/GetAreaForPoint \</div>
 <div class="line">  &quot;{point: {header: {frame_id: map}, point: {x: -0.4, y: -12.8, z: 0.75}}}&quot;</div>
 <div class="line"> </div>
 <div class="line"># Patrol route over every tagged piece of furniture (plans only, never drives)</div>
 <div class="line">ros2 service call /navigation/plan_patrol frida_interfaces/srv/PlanPatrol &quot;{mode: full}&quot;</div>
-</div><!-- fragment --><h1><a class="anchor" id="autotoc_md165"></a>
-Semantic navigation (patrol routes and area lookup)</h1>
-<p><code><a class="el" href="semantic__nav__node_8py.html">semantic_nav_node.py</a></code> turns the furniture already tagged in <code>areas_&lt;MAP_NAME&gt;.json</code> into a patrol route, and keeps track of when each surface was last looked at. It is the navigation half of the semantic map (issue #1268): vision owns the objects, navigation owns <em>where to stand to see them</em>.</p>
-<p><b>Why it exists.</b> The object detector only reaches <b>2.0 m</b>, so patrolling is not visiting rooms — it is parking in front of each piece of furniture. The exploration used until now drives to each area's <code>safe_place</code>, i.e. the middle of the room, where nothing on a tabletop is in range.</p>
-<p><b>The poses are not invented.</b> A sublocation entry in <code>areas_&lt;MAP_NAME&gt;.json</code> is already a <em>robot</em> pose: the tagger stores the operator's click as the base position and the drag as the heading, and <code>nav_central.go_to_area</code> sends it straight to Nav2. The node selects those poses, checks each one against the global costmap (relocating it around its furniture when something now blocks it), orders them in the shortest order (exact, grouped by room), and annotates each with an arm "stare" pose and a dwell time.</p>
-<p><b>Nav plans, the caller drives.</b> <code>PlanPatrol</code> returns a list; <a class="el" href="namespacetask__manager.html">task_manager</a> iterates it, navigates to each pose, asks manipulation for <code>arm_poses[i]</code> and waits <code>dwell_s[i]</code> so vision can confirm what is there. The node has no <code>cmd_vel</code> publisher and no action client — it cannot move the robot.</p>
-<p>Modes: <code>full</code> (every surface), <code>quick</code> (one per room), <code>revisit</code> (stalest first — what the robot has not looked at in a while, for Finals).</p>
-<p>A surface counts as scanned only when the robot <b>stops</b> at it: within <code>scan_radius</code> of the pose, facing it, without leaving a <code>scan_still_radius</code> circle for <code>scan_dwell_fraction</code> of its dwell. Driving past does not count, so <code>revisit</code> never skips a surface vision did not get to look at.</p>
-<p>Surface type, arm pose and dwell are inferred from the sublocation name (<code>table</code> → surface, <code>shelf</code>/<code>cabinet</code> → shelf, <code>refrigerator</code>/<code>sink</code> → appliance, <code>trash</code>/<code>basket</code> → floor, <code>bed</code>/<code>sofa</code> → low surface), and the sublocation pose is used as the viewpoint.</p>
-<h2><a class="anchor" id="autotoc_md166"></a>
-Topics</h2>
+</div><!-- fragment --><h1><a class="anchor" id="autotoc_md163"></a>
+Following a person</h1>
+<p><code>/navigation/follow_person</code> starts and stops it. <code><a class="el" href="person__goal__smoother_8py.html">person_goal_smoother.py</a></code> turns the person tracked by vision into Nav2 goals.</p>
+<ul>
+<li><code>/navigation/follow_status</code> goes <code>following</code> → <code>lost</code> (drives to the last known position) → <code>searching</code> (turns in place) → <code>gave_up</code>.</li>
+<li>Start tracking, then navigation, then the arm. Stop in the opposite order.</li>
+</ul>
+<h1><a class="anchor" id="autotoc_md164"></a>
+Patrol routes</h1>
+<p>The object detector only reaches 2 m, so the robot has to stop in front of each piece of furniture. <code>/navigation/plan_patrol</code> returns the tagged furniture poses in the shortest order, with an arm pose and a waiting time for each. It only plans: the task manager drives.</p>
 <table class="markdownTable">
 <tr class="markdownTableHead">
-<th class="markdownTableHeadNone">Topic   </th><th class="markdownTableHeadNone">Type   </th><th class="markdownTableHeadNone">Purpose    </th></tr>
+<th class="markdownTableHeadNone">Mode   </th><th class="markdownTableHeadNone">Route    </th></tr>
 <tr class="markdownTableRowOdd">
-<td class="markdownTableBodyNone"><code>/navigation/patrol/markers</code>   </td><td class="markdownTableBodyNone"><code>MarkerArray</code>   </td><td class="markdownTableBodyNone">Viewpoints in RViz, coloured by how recently each was scanned    </td></tr>
+<td class="markdownTableBodyNone"><code>full</code>   </td><td class="markdownTableBodyNone">Every surface    </td></tr>
 <tr class="markdownTableRowEven">
-<td class="markdownTableBodyNone"><code>/navigation/patrol/staleness</code>   </td><td class="markdownTableBodyNone"><code>String</code> (JSON)   </td><td class="markdownTableBodyNone">Age of the last scan per surface   </td></tr>
+<td class="markdownTableBodyNone"><code>quick</code>   </td><td class="markdownTableBodyNone">One per room    </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><code>revisit</code>   </td><td class="markdownTableBodyNone">The ones not seen for longest first   </td></tr>
 </table>
-<h2><a class="anchor" id="autotoc_md167"></a>
-Unit tests</h2>
-<p>Pure Python, no ROS: <code>python3 -m pytest <a class="el" href="test__semantic__nav_8py.html">navigation/packages/nav_main/test/test_semantic_nav.py</a></code></p>
-<h1><a class="anchor" id="autotoc_md168"></a>
+<p>A surface counts as scanned only when the robot stops in front of it. The route is on <code>/navigation/patrol/markers</code> and the age of each scan on <code>/navigation/patrol/staleness</code>.</p>
+<h1><a class="anchor" id="autotoc_md165"></a>
 Testing</h1>
-<p><a href="../task_manager/scripts/test/test_navigation_manager.py"><code>task_manager/scripts/test/test_navigation_manager.py</code></a> first checks the basics — ODrive axis errors and states, bus voltage, the merged <code>/scan</code>, the <code>map -&gt; base_link</code> TF and the <code><a class="el" href="namespacenav__central.html">nav_central</a></code> services — and then runs the <code>NavigationTasks</code> functions, which do move the robot.</p>
+<p>Unit tests, without ROS:</p>
+<div class="fragment"><div class="line">python3 -m pytest navigation/packages/nav_main/test</div>
+</div><!-- fragment --><p>On the robot, <code><a class="el" href="test__navigation__manager_8py.html">test_navigation_manager.py</a></code> checks the motors, voltage, <code>/scan</code>, TF and services, and then runs the <code>NavigationTasks</code> functions. <b>It moves the robot.</b></p>
 <div class="fragment"><div class="line">ros2 run task_manager test_navigation_manager.py</div>
-</div><!-- fragment --><p>Failures print the reason, and the values read (voltages, axis states, scan quality, how far <code>Explore Zone</code> moved and how close <code>Return to Origin</code> stopped) are listed at the end. <code>Explore Zone</code> fails if the robot reports the goal reached without advancing at least 0.5 m of its 1 m step.</p>
-<p><code>wheels:=true</code> spins the base in place while reading <code>/odrive/vel_est</code>, so it reports any wheel that does not turn or that turns the wrong way. It needs a clear floor and only <code><a class="el" href="omni__basics_8launch_8py.html">omni_basics.launch.py</a></code>:</p>
-<div class="fragment"><div class="line">ros2 run task_manager test_navigation_manager.py --ros-args -p wheels:=true</div>
-</div><!-- fragment --><p>In the Gazebo sim (<code>./run.sh simulation --nav</code>, see `simulation/frida_gz_sim`) there is no ODrive, so <code>sim:=true</code> skips the motor, voltage and wheel checks:</p>
-<div class="fragment"><div class="line">./run.sh simulation   # shell in the sim container</div>
-<div class="line">ros2 run task_manager test_navigation_manager.py --ros-args -p sim:=true</div>
 </div><!-- fragment --><table class="markdownTable">
 <tr class="markdownTableHead">
 <th class="markdownTableHeadNone">Parameter   </th><th class="markdownTableHeadNone">Default   </th><th class="markdownTableHeadNone"></th></tr>
 <tr class="markdownTableRowOdd">
 <td class="markdownTableBodyNone"><code>basics</code>   </td><td class="markdownTableBodyNone"><code>true</code>   </td><td class="markdownTableBodyNone">Run the base/lidar/TF/service checks    </td></tr>
 <tr class="markdownTableRowEven">
-<td class="markdownTableBodyNone"><code>sim</code>   </td><td class="markdownTableBodyNone"><code>false</code>   </td><td class="markdownTableBodyNone">Gazebo sim: skip the ODrive motor, voltage and wheel checks    </td></tr>
+<td class="markdownTableBodyNone"><code>sim</code>   </td><td class="markdownTableBodyNone"><code>false</code>   </td><td class="markdownTableBodyNone">Gazebo: skip the motor, voltage and wheel checks    </td></tr>
 <tr class="markdownTableRowOdd">
-<td class="markdownTableBodyNone"><code>wheels</code>   </td><td class="markdownTableBodyNone"><code>false</code>   </td><td class="markdownTableBodyNone">Spin the base to test each wheel    </td></tr>
+<td class="markdownTableBodyNone"><code>wheels</code>   </td><td class="markdownTableBodyNone"><code>false</code>   </td><td class="markdownTableBodyNone">Spin the base to test each wheel. Needs a clear floor and only <code><a class="el" href="omni__basics_8launch_8py.html">omni_basics.launch.py</a></code>    </td></tr>
 <tr class="markdownTableRowEven">
 <td class="markdownTableBodyNone"><code>dock</code>   </td><td class="markdownTableBodyNone"><code>false</code>   </td><td class="markdownTableBodyNone">Include <code>dock_table</code>    </td></tr>
 <tr class="markdownTableRowOdd">
-<td class="markdownTableBodyNone"><code>mocked</code>   </td><td class="markdownTableBodyNone"><code>false</code>   </td><td class="markdownTableBodyNone">Use the subtask manager mocks, skips the basics    </td></tr>
-<tr class="markdownTableRowEven">
-<td class="markdownTableBodyNone"><code>clear_logs</code>   </td><td class="markdownTableBodyNone"><code>true</code>   </td><td class="markdownTableBodyNone">Hide the ROS logs while each test runs    </td></tr>
-<tr class="markdownTableRowOdd">
-<td class="markdownTableBodyNone"><code>cmd_vel_topic</code> / <code>stamped_cmd_vel</code>   </td><td class="markdownTableBodyNone"><code>/cmd_vel</code> / <code>true</code>   </td><td class="markdownTableBodyNone">Where the base listens and whether it expects <code>TwistStamped</code>   </td></tr>
+<td class="markdownTableBodyNone"><code>mocked</code>   </td><td class="markdownTableBodyNone"><code>false</code>   </td><td class="markdownTableBodyNone">Use the subtask manager mocks   </td></tr>
 </table>
-<h1><a class="anchor" id="autotoc_md169"></a>
-Nav_ui — live monitor &amp; control panel</h1>
-<p><code><a class="el" href="nav__ui_8py.html">nav_ui.py</a></code> (launched automatically with mapping / general navigation) is the Qt panel used on the field. It renders the map, robot pose, costmaps and planned trajectories, and lets the operator:</p>
-<ul>
-<li>Set the <b>initial pose</b> (required before localized navigation starts — <code><a class="el" href="namespacenav__central.html">nav_central</a></code> waits for it).</li>
-<li>Send goals, change the active map, save maps, resume paused navigation.</li>
-<li>Trigger docking with a configurable offset.</li>
-</ul>
-<h1><a class="anchor" id="autotoc_md170"></a>
-Robot bases</h1>
+<p>To run navigation without the robot, see `frida_gz_sim`.</p>
+<h1><a class="anchor" id="autotoc_md166"></a>
+Where to change what</h1>
 <table class="markdownTable">
 <tr class="markdownTableHead">
-<th class="markdownTableHeadNone">Package   </th><th class="markdownTableHeadNone">Base   </th><th class="markdownTableHeadNone">Status   </th><th class="markdownTableHeadNone">Notes    </th></tr>
+<th class="markdownTableHeadNone">I want to…   </th><th class="markdownTableHeadNone">Touch    </th></tr>
 <tr class="markdownTableRowOdd">
-<td class="markdownTableBodyNone"><code>omnidriver</code>   </td><td class="markdownTableBodyNone">Holonomic ODrive base   </td><td class="markdownTableBodyNone">Current   </td><td class="markdownTableBodyNone"><code>odrive_serial_twist</code> (cmd_vel → wheels), <code>odrive_dashboard</code> web dashboard, <code>simple_rx</code>   </td></tr>
+<td class="markdownTableBodyNone">Tune speed or obstacle avoidance   </td><td class="markdownTableBodyNone"><code>config/omni_config/nav2_omni*.yaml</code>    </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone">Tune SLAM / localization   </td><td class="markdownTableBodyNone"><code>config/omni_config/mapper_params_*.yaml</code>    </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone">Change how it docks   </td><td class="markdownTableBodyNone"><code><a class="el" href="table__docker_8py.html">scripts/table_docker.py</a></code>    </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone">Add or move a place   </td><td class="markdownTableBodyNone">The tagger    </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone">Add a service for the task manager   </td><td class="markdownTableBodyNone"><code>frida_interfaces/navigation/</code>, <code><a class="el" href="navigation__constants_8py.html">navigation_constants.py</a></code>, <code><a class="el" href="nav__central_8py.html">nav_central.py</a></code> and <code><a class="el" href="nav__tasks_8py.html">nav_tasks.py</a></code>   </td></tr>
 </table>
-<h1><a class="anchor" id="autotoc_md171"></a>
-External repositories</h1>
-<ul>
-<li><b>Dashgo base driver &amp; launch files</b>: Moved to <a href="https://github.com/RoBorregos/Dashgo.git">RoBorregos/Dashgo</a> </li>
-</ul>
 </div></div><!-- contents -->
 </div><!-- PageDoc -->
 </div><!-- doc-content -->

@@ -94,7 +94,7 @@ $(document).ready(function(){initNavTree('md_task_manager_README.html',''); init
 </div><!--header-->
 <div class="contents">
 <div class="textblock"><p>New task managers are written as behaviour trees. Read this before writing or changing one; Pick and Place (<code><a class="el" href="pickandplace__task__manager_8py.html">scripts/pickandplace_task_manager.py</a></code>) is the reference. Paths are relative to this folder, and Python modules such as <code><a class="el" href="bt_8py.html">utils/bt.py</a></code> live in <code>task_manager/</code>.</p>
-<h1><a class="anchor" id="autotoc_md204"></a>
+<h1><a class="anchor" id="autotoc_md199"></a>
 Layers</h1>
 <div class="fragment"><div class="line">flowchart TD</div>
 <div class="line">    SPEC[&quot;Spec: config/tasks/&amp;lt;task&amp;gt;.json&lt;br/&gt;rules and venue names&quot;] --&gt; TM</div>
@@ -115,7 +115,7 @@ Layers</h1>
 <td class="markdownTableBodyNone">One service, action or topic of one area   </td><td class="markdownTableBodyNone">That area's <code>*_tasks.py</code>, with <code>@mockable</code>   </td></tr>
 </table>
 <p>Check <code>CompositeTasks</code> before writing a multi-area step. If a similar one exists, add a parameter to it instead of copying it into the task manager.</p>
-<h1><a class="anchor" id="autotoc_md205"></a>
+<h1><a class="anchor" id="autotoc_md200"></a>
 Runtime (&lt;tt&gt;utils/bt.py&lt;/tt&gt;)</h1>
 <p>A small layer over <code>py_trees</code>:</p>
 <table class="markdownTable">
@@ -141,7 +141,7 @@ Runtime (&lt;tt&gt;utils/bt.py&lt;/tt&gt;)</h1>
 <li>**<code>ForEach</code> succeeds even if an item fails.** <code>on_done(item, ok)</code> must change the item's status; otherwise <code>next_item()</code> returns the same item forever.</li>
 <li><b>Subtrees are built when their turn comes</b>, so <code>build(item)</code> can use the current state. For example, PPC adds the pour step only if the bowl was already placed.</li>
 </ul>
-<h1><a class="anchor" id="autotoc_md206"></a>
+<h1><a class="anchor" id="autotoc_md201"></a>
 Example: Pick and Place</h1>
 <div class="fragment"><div class="line">pick_and_place</div>
 <div class="line">├── wait_start                     # button, then door; starts the clock</div>
@@ -170,7 +170,7 @@ Example: Pick and Place</h1>
 <li><b>Node</b> (<code>PickAndPlaceTM</code>): ROS parameters, <code>SubtaskManager</code>, <code>RunLog</code> and <code>TreeRunner</code>.</li>
 <li><b>Spec</b> (<code>ppc.json</code>): the values that change with the rulebook or the venue.</li>
 </ol>
-<h1><a class="anchor" id="autotoc_md207"></a>
+<h1><a class="anchor" id="autotoc_md202"></a>
 Debugging</h1>
 <p><code>./run.sh --ppc</code> runs the whole task. To run only the task manager with other options:</p>
 <div class="fragment"><div class="line">ros2 run task_manager pickandplace_task_manager.py --ros-args \</div>
@@ -197,7 +197,7 @@ Debugging</h1>
 <li><code>state_&lt;n&gt;_&lt;leaf&gt;.json</code>: the state after that leaf, ready for <code>state_file</code>.</li>
 </ul>
 <p>To run the task in simulation, see the task simulator README.</p>
-<h1><a class="anchor" id="autotoc_md208"></a>
+<h1><a class="anchor" id="autotoc_md203"></a>
 Adding a task</h1>
 <ol type="1">
 <li>Write <code>config/tasks/&lt;task&gt;.json</code> with the rules and venue names.</li>
@@ -207,7 +207,7 @@ Adding a task</h1>
 <li>Add the node with the same parameters as PPC and rebuild; <code>CMakeLists.txt</code> installs every script in <code>scripts/</code>.</li>
 <li>Run it with every area mocked, then in simulation or by phase on the robot.</li>
 </ol>
-<h1><a class="anchor" id="autotoc_md209"></a>
+<h1><a class="anchor" id="autotoc_md204"></a>
 GPSR is different</h1>
 <p>GPSR also uses <code>py_trees</code>, but with its own code in <code>task_manager/gpsr/</code>. Its tree is built from the commands it hears, with retries, timeouts and a sequential fallback. Do not use it as the template for tasks with a fixed flow. </p>
 </div></div><!-- contents -->
