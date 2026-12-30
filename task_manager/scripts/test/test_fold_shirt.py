@@ -58,24 +58,28 @@ def hem_and_collar(outline: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     grid = np.zeros(size[::-1], np.uint8)
     cv2.fillPoly(grid, [np.int32(np.round((outline - origin) / cell))], 1)
     cells = np.argwhere(grid)[:, ::-1].astype(float)
-    best = (0, None, None)
+    best = (0.0,)
     for angle in np.radians(np.arange(0, 180, 2)):
         across = np.array([-np.sin(angle), np.cos(angle)])
         for shift in range(-6, 7):
             rel = cells - cells.mean(axis=0) - shift * across
-            mirrored = np.round(cells - 2 * (rel @ across)[:, None] * across)
+            offset = rel @ across
+            mirrored = np.round(cells - 2 * offset[:, None] * across)
             x, y = np.clip(mirrored, 0, size - 1).astype(int).T
-            overlap = int(grid[y, x].sum())
-            if overlap > best[0]:
-                best = (overlap, rel, across)
-    _, rel, across = best
-    along = rel @ [across[1], -across[0]]
-    width = np.abs(rel @ across)
-    middle = (along.min() + along.max()) / 2
-    halves = [np.percentile(width[side], 98) for side in (along < middle, along >= middle)]
-    axis = np.flatnonzero(width < 1.0)
+            along = rel @ [across[1], -across[0]]
+            middle = (along.min() + along.max()) / 2
+            low, high = (
+                np.percentile(np.abs(offset[side]), 98)
+                for side in (along < middle, along >= middle)
+            )
+            # The body alone is symmetric both ways; only the right axis has one end wider
+            score = grid[y, x].mean() * min(max(low, high) / min(low, high), 1.2)
+            if score > best[0]:
+                best = (score, along, offset, high > low)
+    _, along, offset, collar_last = best
+    axis = np.flatnonzero(np.abs(offset) < 1.0)
     ends = [origin + cells[axis[pick(along[axis])]] * cell for pick in (np.argmin, np.argmax)]
-    return (ends[0], ends[1]) if halves[1] > halves[0] else (ends[1], ends[0])
+    return (ends[0], ends[1]) if collar_last else (ends[1], ends[0])
 
 
 def longest_ends(outline: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -195,8 +199,14 @@ class FoldTest(Node):
         if not future.result().success:
             raise RuntimeError("no shirt in the camera image")
         pixels = np.array([(p.x, p.y) for p in future.result().points])
+        # Saved before the checks, to see what went wrong when one fails
+        self.frame = CvBridge().imgmsg_to_cv2(self.image, "bgr8").copy()
+        cv2.polylines(self.frame, [np.int32(pixels)], True, (0, 255, 255), 2)
+        cv2.imwrite("/tmp/shirt_outline.png", self.frame)
         width, height = self.image.width, self.image.height
-        if (pixels <= 1).any() or (pixels >= [width - 2, height - 2]).any():
+        cut = (pixels <= 1) | (pixels >= [width - 2, height - 2])
+        # A sleeve tip on the border does not move the fold points
+        if cut.any(axis=1).mean() > 0.05:
             raise RuntimeError("the shirt leaves the camera image")
         tf = self.tf_buffer.lookup_transform("base_link", CAMERA_FRAME, Time())
         t, q = tf.transform.translation, tf.transform.rotation
@@ -208,22 +218,19 @@ class FoldTest(Node):
         depth = np.frombuffer(self.depth.data, np.float32).reshape(self.depth.height, -1)
         u, v = pixels.astype(int).T
         self.table_z = t.z + float(np.nanmedian(depth[v, u] * rays[:, 2]))
-        self.pixels = pixels
         reach = (self.table_z - t.z) / rays[:, 2]
         return self.camera[:2] + rays[:, :2] * reach[:, None]
 
     def draw(self, index: int, a: np.ndarray, b: np.ndarray):
         """Save the camera image with the outline and the two points of the fold."""
-        frame = CvBridge().imgmsg_to_cv2(self.image, "bgr8").copy()
         ends = np.array([[*a, self.table_z], [*b, self.table_z]])
         ends = self.rotation.inv().apply(ends - self.camera) @ self.k.T
         start, end = np.int32(np.round(ends[:, :2] / ends[:, 2:])).tolist()
-        cv2.polylines(frame, [np.int32(self.pixels)], True, (0, 255, 255), 2)
-        cv2.arrowedLine(frame, start, end, (255, 80, 0), 3, cv2.LINE_AA)
-        cv2.circle(frame, start, 7, (0, 200, 0), -1)
-        cv2.circle(frame, end, 7, (0, 0, 230), -1)
+        cv2.arrowedLine(self.frame, start, end, (255, 80, 0), 3, cv2.LINE_AA)
+        cv2.circle(self.frame, start, 7, (0, 200, 0), -1)
+        cv2.circle(self.frame, end, 7, (0, 0, 230), -1)
         path = f"/tmp/fold_{index + 1}.png"
-        cv2.imwrite(path, frame)
+        cv2.imwrite(path, self.frame)
         self.get_logger().info(f"Points saved in {path} (green: grasp, red: release)")
 
     def find_points(self, index: int, move) -> tuple[np.ndarray, np.ndarray]:
@@ -239,6 +246,9 @@ class FoldTest(Node):
             if index == 1 or np.linalg.norm(inset(a, b)[1]) > MAX_REACH:
                 a, b = b, a
         a, b = inset(a, b)
+        # A release just out of reach is pulled in; the fold ends a little short
+        if MAX_REACH < np.linalg.norm(b) < MAX_REACH + 0.05:
+            b = b * MAX_REACH / np.linalg.norm(b)
         self.get_logger().info(
             f"Fold {index + 1}: {np.round(a, 3)} -> {np.round(b, 3)}, table at {self.table_z:.3f} m"
         )

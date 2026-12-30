@@ -71,6 +71,7 @@ class ShirtOutlineNode(Node):
         image = self.bridge.imgmsg_to_cv2(self.image, "bgr8")
         depth = self.bridge.imgmsg_to_cv2(self.depth, "32FC1")
         k = np.array(self.info.k).reshape(3, 3)
+        thin = np.ones((image.shape[1] // 200 | 1,) * 2, np.uint8)
         shirts = []
         for found in model.detect(image):
             if len(found.mask) < 3:
@@ -78,7 +79,7 @@ class ShirtOutlineNode(Node):
             mask = np.zeros(image.shape[:2], np.uint8)
             cv2.fillPoly(mask, [np.int32(found.mask)], 1)
             # YOLOE joins separate pieces of a mask with thin lines; keep the main one
-            mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((7, 7), np.uint8))
+            mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, thin)
             pieces, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
             if not pieces:
                 continue
