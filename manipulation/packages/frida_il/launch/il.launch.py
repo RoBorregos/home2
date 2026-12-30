@@ -1,4 +1,4 @@
-"""Arm driver, demo recorder and panel on the robot, without the pick pipeline (./run.sh --il)."""
+"""Arm driver, demo recorder and panel on the robot, without the pick pipeline (./run.sh manipulation --il)."""
 
 from launch import LaunchDescription
 from launch.actions import IncludeLaunchDescription

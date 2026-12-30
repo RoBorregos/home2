@@ -55,10 +55,6 @@ Competition Tasks:
   --safety           Runs the safety routine (nav + manipulation/hric + hri/ppc +
                      zed + ppc display + safety task manager; vision is not started).
 
-Robot Learning:
-  --il               Records imitation-learning demos: ZED + arm driver + recorder and its
-                     web panel on port 8090 (no pick pipeline). Ctrl+C stops the arm driver.
-
 Control Commands:
   --stop             Stops the running containers without removing them.
   --down             Stops and removes all containers, networks, and volumes.
@@ -68,6 +64,10 @@ Additional Flags:
   --build-image      Builds the Docker image for the specified area or task.
   --recreate         Forces the recreation of containers (useful for network or .env changes).
   --clean            Deletes the build/, log/, and install/ folders and frida_interfaces_cache/.
+
+manipulation Flags:
+  --il               Records imitation-learning demos: arm driver + recorder and its web
+                     panel on port 8090 (no pick pipeline). Start the ZED first.
 
 frida_interfaces Module Flags (optional, default is all modules):
   --hri              Build hri (+ its dependencies).
@@ -83,6 +83,7 @@ Examples:
   ./run.sh hri --receptionist
   ./run.sh simulation --nav
   ./run.sh vision --build
+  ./run.sh manipulation --il
   ./run.sh --gpsr --recreate
   ./run.sh --down
   ./run.sh frida_interfaces --vision --hri
@@ -103,12 +104,6 @@ case $INPUT in
     ;;
   --hric|--ppc|--gpsr|--dlc|--restaurant|--finals|--safety)
     run_task "$@"
-    ;;
-  --il)
-    INPUT=zed
-    run_area zed -d || exit 1
-    INPUT=manipulation
-    run_area manipulation --il "${@:2}"
     ;;
   vision|manipulation|navigation|integration|hri|zed|display|roudi|simulation)
     run_area "$@"
