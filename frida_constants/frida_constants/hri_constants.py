@@ -16,6 +16,7 @@ RAW_AUDIO_TOPIC = "/hri/rawAudioChunk"
 PROCESSED_AUDIO_TOPIC = "/hri/processedAudioChunk"
 VAD_AUDIO_TOPIC = "/hri/vadAudioChunk"
 VOICE_ACTIVITY_TOPIC = "/hri/voice_activity"
+VAD_SILENCE_LIMIT = 1.5  # s of silence before voice_detection ends an utterance
 COMMAND_INTERPRETER_SERVICE = "/hri/nlp/command_interpreter"
 LLM_WRAPPER_SERVICE = "/hri/nlp/llm"
 EXTRACT_DATA_SERVICE = "/hri/nlp/data_extractor"
@@ -100,10 +101,6 @@ DEFAULT_HOTWORDS = "Frida, RoBorregos"
 # Finals command phase: biases STT towards the command verbs
 FINALS_HOTWORDS = "where is bring find look stop"
 
-
-# Fundamental frequency range for human voice (Hz)
-VOWEL_FREQ_LOW = 85
-VOWEL_FREQ_HIGH = 255
 
 # HRI Subtask Manager
 SKIP_CONFIRMATION_SIMILARITY_THRESHOLD = 0.7

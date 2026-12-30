@@ -8,6 +8,7 @@ import numpy as np
 
 class ServeClientBase(object):
     RATE = 16000
+    NO_SPEECH_KEEP_S = 1.0
     SERVER_READY = "SERVER_READY"
     DISCONNECT = "DISCONNECT"
 
@@ -86,7 +87,8 @@ class ServeClientBase(object):
                 result = self.transcribe_audio(input_sample)
 
                 if result is None or self.language is None:
-                    self.timestamp_offset += duration
+                    # Keep the last second: a word may be starting at the end of this window
+                    self.timestamp_offset += max(0.0, duration - self.NO_SPEECH_KEEP_S)
                     time.sleep(
                         0.25
                     )  # wait for voice activity, result is None when no voice activity

@@ -24,6 +24,7 @@ echo "  4) nomic-embed-text (embeddings via Ollama)"
 echo "  5) DeepFilterNet3"
 echo "  6) ei-door          (Door detection)"
 echo "  7) ei-kws           (Keyword detection)"
+echo "  8) silero-vad       (Silero VAD v5 for voice_detection)"
 echo "  a) all"
 echo "  n) none"
 printf "Enter choices separated by spaces [default: all]: "
@@ -191,6 +192,12 @@ download_ei_model() {
 }
 
 FAILED_MODELS=""
+
+SILERO_URL="https://github.com/snakers4/silero-vad/raw/v5.1.2/src/silero_vad/data/silero_vad.onnx"
+if ask_for_model silero-vad 8; then
+    mkdir -p "$DF_MODEL_DIR"
+    download_gguf "silero-vad" "$SILERO_URL" "$DF_MODEL_DIR/silero_vad.onnx" || FAILED_MODELS="$FAILED_MODELS silero-vad"
+fi
 
 if ask_for_model ei-door 6; then
     download_ei_model "door" "${EI_API_KEY_DOOR:-}" "1337" || FAILED_MODELS="$FAILED_MODELS ei-door"

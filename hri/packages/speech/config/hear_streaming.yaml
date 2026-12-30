@@ -4,3 +4,9 @@ hear_streaming:
     STT_ACTION_SERVER_NAME: REPLACE
     VAD_AUDIO_TOPIC: REPLACE
     DEFAULT_HOTWORDS: REPLACE
+    VOICE_ACTIVITY_TOPIC: REPLACE
+    VAD_SILENCE_LIMIT: REPLACE
+    # Stop if the transcript stays the same this long while voice continues (background talk)
+    TRANSCRIPT_STALL: 3.0
+    # Wait this long for the server's final pass over the whole utterance
+    FINAL_TIMEOUT: 5.0

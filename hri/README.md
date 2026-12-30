@@ -123,7 +123,11 @@ Captures raw audio in chunks and publishes it.
 
 ### noise_cancellation.py
 
-Handles real-time neural noise suppression (DeepFilterNet).
+Handles real-time neural noise suppression (DeepFilterNet) for the keyword spotters. The STT path does not use it: per-chunk DeepFilterNet removed speech that Whisper needed.
+
+### voice_detection.py
+
+Silero VAD on the raw audio. Forwards speech to `/hri/vadAudioChunk` with 0.5 s of pre-roll, publishes `/hri/voice_activity` True at the start and False after `VAD_SILENCE_LIMIT` (1.5 s) of silence. Muted while the robot talks (`/saying`).
 
 ### kws_oww.py
 
@@ -131,18 +135,24 @@ Uses Open Wake Word to detect keywords such as "Frida".
 
 ### hear_streaming.py
 
-Takes audio, performs STT with gRPC service and publishes it.
+Streams the VAD audio to the gRPC STT service and publishes partial transcripts. A goal ends on the first of: end of speech (`/hri/voice_activity` False, plus any extra `silence_time`), no speech within `start_silence_time`, transcript unchanged for `TRANSCRIPT_STALL` while background voice continues, or the goal timeout. On a normal end it half-closes the stream and returns the server's final pass.
 
 ### faster-whisper-streaming.py
 
-Serves gRPC server and defines Transcribe function which performs STT using faster-whisper and returns feedback live.
+Serves gRPC server and defines Transcribe function which performs STT using faster-whisper and returns feedback live. When the client half-closes, it transcribes the whole utterance once more and sends that as the last response. `--vad_threshold` sets the Silero filter before Whisper (default 0.5).
 
 ```mermaid
 flowchart TD
     ad[audio_capturer] -->|publish| rac(/hri/rawAudioChunk)
-    rac -->|subscribe| kws[kws_oww]
+    rac -->|subscribe| nc[noise_cancellation]
+    nc -->|publish| pac(/hri/processedAudioChunk)
+    pac -->|subscribe| kws[kws_oww]
     kws -->|publish| oww(/speech/oww)
-    rac -->|subscribe| hs[hear_streaming]
+    rac -->|subscribe| vd[voice_detection]
+    vd -->|publish| vac(/hri/vadAudioChunk)
+    vd -->|publish| va(/hri/voice_activity)
+    vac -->|subscribe| hs[hear_streaming]
+    va -->|subscribe| hs
     hs -->|publish| rc(/speech/raw_command)
     hs -->|SpeechStream| stt[faster-whisper-streaming]
     stt -->|Feedback & Result| hs

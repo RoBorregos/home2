@@ -1,12 +1,20 @@
 voice_detection:
   ros__parameters:
-    PROCESSED_AUDIO_TOPIC: REPLACE
+    RAW_AUDIO_TOPIC: REPLACE
     VAD_AUDIO_TOPIC: REPLACE
     VOICE_ACTIVITY_TOPIC: REPLACE
+    SAYING_TOPIC: /saying
     ENABLE_VAD: true
-    ENERGY_THRESHOLD: 600.0
-    CORRELATION_THRESHOLD: 0.6
-    SIMILARITY_THRESHOLD: 0.70
-    SILENCE_LIMIT: 2.0
+    SILERO_MODEL: ""
+    # Silero probability that opens an utterance, and the one that keeps it open
+    START_THRESHOLD: 0.5
+    END_THRESHOLD: 0.35
+    # Audio kept from before the speech starts, so the first word is not lost
+    PRE_ROLL: 0.5
+    VAD_SILENCE_LIMIT: REPLACE
+    # Reset Silero after this long without speech: its state adapts to the background
+    STATE_RESET: 3.0
+    # Stay muted this long after the robot stops talking
+    TTS_TAIL: 0.3
     SAMPLE_RATE: 16000
     DEBUG: false
