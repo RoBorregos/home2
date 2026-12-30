@@ -137,16 +137,18 @@ def _segment_xy(seg: _Segment, locator: Locator) -> Optional[Tuple[float, float]
 
 def _build_holding_after(
     segments_per_cmd: Sequence[Sequence[_Segment]],
+    holder: Optional[int] = None,
 ) -> List[List[bool]]:
     """For each command c, ``holding_after[c][p]`` is True iff scheduling
     ``p`` segments of cmd c (in source order) leaves the gripper held.
 
-    p ranges 0..len(segments_per_cmd[c]).
+    p ranges 0..len(segments_per_cmd[c]). ``holder`` is the command whose
+    object is already in the gripper at planning time.
     """
     result: List[List[bool]] = []
-    for segs in segments_per_cmd:
-        held = False
-        ha = [False]
+    for c, segs in enumerate(segments_per_cmd):
+        held = c == holder
+        ha = [held]
         for seg in segs:
             # Order within the segment matters: "place, pick" ends held.
             if seg.ends_holding is not None:
@@ -219,8 +221,11 @@ def _optimal_schedule(
     f = [[INF] * M for _ in range(1 << M)]
     parent = [[-1] * M for _ in range(1 << M)]
 
+    first_holder = _gripper_holder(0, n_cmds, cmd_seg_mask, holding_after)
     for u in range(M):
         if seg_pos[u] != 0:
+            continue
+        if first_holder not in (None, seg_cmd[u]) and segments[u].ends_holding is not None:
             continue
         seed = 0.0 if origin is None else _euclidean(origin, seg_xy[u])
         f[1 << u][u] = seed + _TIEBREAK_EPSILON * seg_cmd[u]
@@ -263,7 +268,7 @@ def _optimal_schedule(
     if best_last < 0:
         # Pathological — DP could not realise the full schedule.
         # Per-command sequential order is always feasible.
-        return _sequential_schedule(seg_cmd, seg_pos)
+        return _sequential_schedule(seg_cmd, seg_pos, first_holder)
 
     schedule: List[int] = []
     S = full
@@ -277,16 +282,20 @@ def _optimal_schedule(
     return schedule
 
 
-def _sequential_schedule(seg_cmd: Sequence[int], seg_pos: Sequence[int]) -> List[int]:
+def _sequential_schedule(
+    seg_cmd: Sequence[int], seg_pos: Sequence[int], holder: Optional[int] = None
+) -> List[int]:
     """Per-command sequential order — feasible by construction (preserves
-    each command's prefix and never interleaves across atomic blocks)."""
-    return sorted(range(len(seg_cmd)), key=lambda u: (seg_cmd[u], seg_pos[u]))
+    each command's prefix and never interleaves across atomic blocks). The
+    command that already holds an object goes first."""
+    return sorted(range(len(seg_cmd)), key=lambda u: (seg_cmd[u] != holder, seg_cmd[u], seg_pos[u]))
 
 
 def merge(
     commands: Sequence[Any],
     locator: Optional[Locator] = None,
     origin: Optional[Tuple[float, float]] = None,
+    holder: Optional[int] = None,
 ) -> InterleavedPlan:
     """Merge N parsed commands into one interleaved plan.
 
@@ -296,6 +305,8 @@ def merge(
     ``origin`` is the robot's current ``(x, y)`` at planning time; pass
     ``None`` to seed the DP with no origin edge (avoids the misleading
     bias toward the SLAM map origin when the real pose is unavailable).
+    ``holder`` is the command whose object is already in the gripper, when
+    replanning mid-run.
     """
     loc_fn: Locator = locator if locator is not None else (lambda _: None)
 
@@ -324,10 +335,10 @@ def merge(
             cmd_seg_mask[c] |= 1 << gi
             gi += 1
 
-    holding_after = _build_holding_after(segments_per_cmd)
+    holding_after = _build_holding_after(segments_per_cmd, holder)
 
     if M > _M_CAP:
-        schedule = _sequential_schedule(seg_cmd, seg_pos)
+        schedule = _sequential_schedule(seg_cmd, seg_pos, holder)
     else:
         schedule = _optimal_schedule(
             flat_segments,
