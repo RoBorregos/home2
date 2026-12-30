@@ -159,6 +159,7 @@ set(vision_files
   "vision/srv/EmbedText.srv"
   "vision/srv/EmbedCrops.srv"
   "vision/srv/DetectPose.srv"
+  "vision/srv/ObjectAxis.srv"
 )
 
 set(frida_interfaces_valid_modules hri manipulation navigation task_manager vision)

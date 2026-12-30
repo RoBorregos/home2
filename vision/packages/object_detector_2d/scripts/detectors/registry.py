@@ -29,6 +29,12 @@ MODEL_CONFIGS: dict[str, dict] = {
         "conf": 0.5,
         "use_trt": True,
     },
+    "utensil_parts": {
+        "filename": "utensil_parts.pt",
+        "type": "utensil_parts",
+        "conf": 0.25,
+        "imgsz": 320,
+    },
     "zero_shot": {"filename": "yoloe-11l-seg.pt", "type": "yolo_e", "conf": 0.25},
     "embedding_box_proposer": {
         "filename": "yoloe-11l-seg-pf.pt",

@@ -157,6 +157,9 @@ YOLO_DETECTIONS_PUBLISHER_TOPIC = "/vision/yolo_detections_image"
 # Shared pose model (ObjectDetect2D)
 POSE_DETECTION_SERVICE = "/vision/pose/detect"
 
+# Utensil grasp point and axis (ObjectDetect2D)
+OBJECT_AXIS_SERVICE = "/vision/object_axis"
+
 # Chair removal
 CHAIRS_TO_REMOVE_SERVICE = "/vision/chairs_to_remove"
 CHAIR_REMOVAL_IMAGE_TOPIC = "/vision/chair_removal_image"

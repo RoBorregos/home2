@@ -37,6 +37,7 @@ URL_MODELS = {
 # Custom weights that cannot be downloaded — verify presence, warn if missing.
 CUSTOM_MODELS = [
     "tmr2026.pt",
+    "utensil_parts.pt",
     "dishwasher_layout.pt",
     "dishwasher_rack.pt",
     "dishwasher_tablet.pt",
@@ -48,6 +49,7 @@ DETECTOR_MODELS = [
     "yoloe-11l-seg.pt",
     "yoloe-11l-seg-pf.pt",
     "tmr2026.pt",
+    "utensil_parts.pt",
 ]
 
 # HF-hub models (the DINOv2 embedder). Multi-file artifacts, so they are checked
