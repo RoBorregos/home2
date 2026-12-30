@@ -77,6 +77,7 @@ class CompositeTasks:
 
         With room and an empty place it goes to the room's safe place.
         """
+        self.nav.prepare_nav()
         self.manipulation.move_to_position("nav_pose")
         self._shelf = None  # the scan only holds while the base stays put
         if say:
