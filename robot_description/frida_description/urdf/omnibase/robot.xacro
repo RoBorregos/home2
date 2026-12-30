@@ -219,4 +219,12 @@
     <axis xyz="0 0 0" />
   </joint>
 
+  <!-- PLACEHOLDER =================== realsense =================== -->
+  <link name="realsense_link" />
+  <joint name="realsense_joint" type="fixed">
+    <origin xyz="0 0 0" rpy="0 0 0" />
+    <parent link="base_link" />
+    <child link="realsense_link" />
+  </joint>
+
 </robot>

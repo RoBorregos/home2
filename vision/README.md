@@ -94,7 +94,10 @@ home2/
 │   └── embedding_gallery/                 # Benchmark behind the few-shot gallery (see its README)
 │
 ├── scripts/
-│   └── fetch_models.py                    # Offline model provisioning + TRT warmup
+│   ├── fetch_models.py                    # Offline model provisioning + TRT warmup
+│   ├── train_tshirt.sh                    # Laptop, one line: label T-shirts (live, folder or rosbag), then train on the Orin
+│   ├── label_tshirt_keypoints.py          # Its labelling window
+│   └── train_tshirt_keypoints.py          # Its training, runs in the vision container
 │
 └── README.md                              # This file
 │
@@ -245,6 +248,7 @@ The benchmark behind the defaults: [`benchmarks/embedding_gallery/`](benchmarks/
 | `face_recognition` | Learns and recognizes faces; drives the arm's face following | srvs `SaveName`@`new_name`, `SaveName`@`follow_by_name`; pubs `/vision/follow_face`, `/vision/person_list` | InsightFace `buffalo_sc` |
 | `restaurant_commands` | Maps waving customers onto table positions | srv `CustomerTables` | — (delegates) |
 | `customer_node` | Finds seated / waving customers in the full frame | srv `Customer` | pose via `DetectPose` |
+| `tshirt_keypoints_node` | Draws the 12 T-shirt keypoints seen by the fixed RealSense (points check only, no 3D yet) | pub `/vision/tshirt_keypoints_image` | MaxViT-UNet `tshirt_keypoints_7tb7b4bv.pt` |
 | `image_orienter` | The single camera-rotation point (see Concepts) | pub `/vision/camera/image_oriented` | — |
 | `zed_simulator` | Publishes a plain webcam onto the ZED topics for laptop dev | params `video_id`, `use_zed`, `visualize` | — |
 
@@ -349,6 +353,8 @@ On the Orin, start the ZED container (or the wrapper directly):
 ./run.sh zed
 ros2 launch zed_wrapper zed_camera.launch.py camera_model:=zed2 publish_tf:=false
 ```
+
+The fixed RealSense D435 also runs on the Orin, with `./run.sh realsense`; its topics are the `REALSENSE_*` constants, but its `realsense_link` pose in the URDF is still a placeholder.
 
 Anywhere else, publish a webcam onto the same topics. `video_id` is the `/dev/videoN` index:
 

@@ -12,6 +12,14 @@ CAMERA_INFO_TOPIC = "/zed/zed_node/depth/camera_info"
 CAMERA_FRAME = "zed_left_camera_frame_optical"
 RIGHT_CAMERA_FRAME = "zed_right_camera_frame_optical"
 
+# FIXED REALSENSE D435 (depth in meters and aligned to color, like the ZED)
+REALSENSE_CAMERA_TOPIC = "/realsense/realsense_node/color/image_raw"
+REALSENSE_DEPTH_IMAGE_TOPIC = "/realsense/realsense_node/depth/depth_registered"
+REALSENSE_CAMERA_INFO_TOPIC = (
+    "/realsense/realsense_node/aligned_depth_to_color/camera_info"
+)
+REALSENSE_CAMERA_FRAME = "realsense_color_optical_frame"
+
 # OBJECT 2D TOPICS
 DETECTIONS_TOPIC = "/vision/detections"
 DETECTIONS_IMAGE_TOPIC = "/vision/detections_image"
@@ -156,6 +164,10 @@ YOLO_DETECTIONS_PUBLISHER_TOPIC = "/vision/yolo_detections_image"
 
 # Shared pose model (ObjectDetect2D)
 POSE_DETECTION_SERVICE = "/vision/pose/detect"
+
+# T-shirt keypoints (weights go in docker/vision/trt_cache)
+TSHIRT_KEYPOINTS_IMAGE_TOPIC = "/vision/tshirt_keypoints_image"
+TSHIRT_KEYPOINTS_MODEL = "tshirt_keypoints_7tb7b4bv.pt"
 
 # Chair removal
 CHAIRS_TO_REMOVE_SERVICE = "/vision/chairs_to_remove"

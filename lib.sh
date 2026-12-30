@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-AREAS="vision manipulation navigation integration hri zed display"
+AREAS="vision manipulation navigation integration hri zed realsense display"
 ORIN_SERVER_AREAS="hri"
 
 # --- guard against multiple sourcing ---
@@ -326,7 +326,7 @@ ensure_frida_modules() {
 
 run_area() {
   # simulation builds frida_interfaces itself inside its own workspace
-  if [ "$INPUT" != "zed" ] && [ "$INPUT" != "simulation" ]; then
+  if [ "$INPUT" != "zed" ] && [ "$INPUT" != "realsense" ] && [ "$INPUT" != "simulation" ]; then
     ensure_frida_modules "$INPUT" || { echo "frida_interfaces cache build failed" >&2; return 1; }
   fi
 
