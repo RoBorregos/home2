@@ -160,8 +160,8 @@ function armState() {
   if (s.err) return ['fault', `Error C${s.err}`, 'The xArm is in error. Clear it on the arm before going on.'];
   if (s.replaying) return ['auto', 'Moving by itself', 'Stay away from the arm.'];
   if (s.ended) return ['locked', 'Demo ended', 'Save it or discard it.'];
-  if (s.recording) return ['rec', `Recording ${(s.frames / s.rate).toFixed(0)} s`, s.xbox ? 'Move it with the controller. Turning it off ends the demo.' : s.teach_mode ? 'Move the arm by hand. Hold it before saving.' : 'Teach mode is off.'];
-  if (s.xbox && s.mode === 5) return ['free', 'Xbox on', 'LB: gripper. Hold Menu: table_stare. Hold View + Menu: off. Not recording yet.'];
+  if (s.recording) return ['rec', `Recording ${(s.frames / s.rate).toFixed(0)} s`, s.xbox ? 'Move it with the controller. Saving turns the controller off.' : s.teach_mode ? 'Move the arm by hand. Hold it before saving.' : 'Teach mode is off.'];
+  if (s.xbox && s.mode === 5) return ['free', 'Xbox on', 'LB: gripper. D-pad: slow moves. Tap B: D-pad mode. Hold Menu: table_stare. Hold View + Menu: off. Not recording yet.'];
   if (s.mode === 2) return ['free', 'Free', 'You can move it by hand. Not recording yet.'];
   if (s.mode === 1) return ['locked', 'Locked', s.xbox ? 'Hold View + Menu for half a second to take control.' : 'It holds its position.'];
   return ['fault', s.mode == null ? 'No xArm data' : `Mode ${s.mode}`, 'The arm is not in a known mode. Check the driver.'];
@@ -259,7 +259,7 @@ $('start').onclick = async () => {
   run('start', {}, 'Recording');
 };
 $('stop').onclick = () => run('stop', {}, 'Demo saved');
-$('discard').onclick = async () => { if (await ask('Discard this demo?', s.xbox ? 'This recording is lost.' : 'This recording is lost and the arm locks where it is.', 'Discard demo')) run('discard', {}, 'Demo discarded'); };
+$('discard').onclick = async () => { if (await ask('Discard this demo?', s.xbox ? 'This recording is lost and the controller turns off.' : 'This recording is lost and the arm locks where it is.', 'Discard demo')) run('discard', {}, 'Demo discarded'); };
 $('open').onclick = () => run('gripper', {close: false}, '');
 $('close').onclick = () => run('gripper', {close: true}, '');
 $('manual').onclick = async () => {

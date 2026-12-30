@@ -40,7 +40,10 @@ def main():
     for meta in sorted(args.root.glob("episode_*/meta.json")):
         folder = meta.parent
         photos = sorted((folder / "fixed").glob("*.jpg"))
-        if not photos or json.loads(meta.read_text())["instruction"].strip() != args.task:
+        if (
+            not photos
+            or json.loads(meta.read_text())["instruction"].strip() != args.task
+        ):
             continue
         points = np.full((len(photos), len(names), 2), np.nan, np.float32)
         for i, photo in enumerate(photos):
@@ -55,7 +58,9 @@ def main():
         if never:
             print(f"  never seen: {', '.join(never)}")
     if not done:
-        sys.exit(f"No episodes with RealSense frames and task '{args.task}' in {args.root}")
+        sys.exit(
+            f"No episodes with RealSense frames and task '{args.task}' in {args.root}"
+        )
 
 
 if __name__ == "__main__":

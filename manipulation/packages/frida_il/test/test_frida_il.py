@@ -251,6 +251,7 @@ def test_xbox_demo_records_both_cameras_and_the_gripper(recorder, tmp_path):
     node = recording(recorder(xbox=True, realsense=True))
     assert call(node._set_gripper_service, data=True).message == "closed"
     node._sample()
+    node.arm(mode=1)  # the teleop lets go when the demo ends
     assert call(node._stop).success
     _, state, meta = episode_io.load(str(tmp_path), 0)
     assert state[:, 6].tolist() == [0, 0, 1]
@@ -332,6 +333,7 @@ def test_turning_the_teleop_off_ends_the_demo_but_keeps_it(recorder, tmp_path):
     node = recording(recorder(xbox=True, realsense=True))
     node.arm(mode=0), node._sample()
     node.arm(mode=5), node._sample()  # back on: no jump is added
+    node.arm(mode=1)
     assert call(node._stop).success
     assert len(episode_io.load(str(tmp_path), 0)[1]) == 2
 
@@ -355,6 +357,14 @@ def test_a_recorder_that_cannot_keep_up_says_so_on_save(recorder, monkeypatch):
     reply = call(node._stop)
     assert not reply.success and "uneven timing" in reply.message
     assert node.episode is None and node.modes() == [0, 2, 0, 1]
+
+
+def test_saving_says_when_the_teleop_did_not_let_go(recorder, monkeypatch):
+    monkeypatch.setattr("frida_il.demo_recorder.TELEOP_RELEASE", 0.01)
+    node = recording(recorder(xbox=True, realsense=True))
+    reply = call(node._stop)
+    assert not reply.success and "MODE 1" in reply.message
+    assert node.modes() == []
 
 
 # --- replay ------------------------------------------------------------------
@@ -424,14 +434,112 @@ def test_a_goal_accepted_too_late_is_cancelled(recorder, monkeypatch):
 
 
 # --- teleop ------------------------------------------------------------------
-def test_lb_goes_through_the_recorder_and_follows_its_state(recorder, monkeypatch):
+@pytest.fixture
+def xbox_teleop(monkeypatch):
+    pytest.importorskip("rclpy")
     pytest.importorskip("uf_teleop_core")
-    from rclpy.executors import MultiThreadedExecutor
-
     monkeypatch.syspath_prepend(
         str(PACKAGE.parent / "frida_motion_planning" / "examples")
     )
     import xbox_teleop
+
+    return xbox_teleop
+
+
+@pytest.fixture
+def pad(xbox_teleop):
+    """Teleop that is on; press() runs one cycle and returns the speeds sent."""
+    import rclpy
+
+    rclpy.init()
+    device = MagicMock()
+    node = xbox_teleop.XboxTeleop(device)
+    node.modes, node.sent = [], []
+    node._call = lambda *a: SimpleNamespace(ret=0)
+    node._enter_mode = lambda *modes: node.modes.extend(modes) or True
+    node.send_velocity = lambda speeds: node.sent.append(list(speeds))
+    node.tip_height = lambda: 2.0
+    node.active = True
+
+    def press(axes=(), delta=(0,) * 6, **buttons):
+        names = ("START", "SELECT", "LB", "B", "DPAD_X", "DPAD_Y")
+        device.get_data.return_value = SimpleNamespace(
+            axes={
+                **dict.fromkeys(("X", "Y", "Z", "RX", "RY", "RZ"), 0.0),
+                **dict(axes),
+            },
+            delta=np.array(delta, float),
+            buttons={**dict.fromkeys(names, 0), **buttons},
+        )
+        node._on_robot(SimpleNamespace(mode=5, err=0))
+        node.step()
+        return node.sent[-1] if node.sent else None
+
+    node.press = press
+    yield node
+    node.destroy_node()
+    rclpy.shutdown()
+
+
+def test_the_dpad_moves_the_arm_only_while_pressed(pad, xbox_teleop):
+    jog = xbox_teleop.JOG_SPEED
+    assert pad.press(DPAD_Y=-1) == [0, 0, jog, 0, 0, 0]  # up
+    assert pad.press(DPAD_Y=1) == [0, 0, -jog, 0, 0, 0]
+    assert pad.press(DPAD_X=1) == [-jog, 0, 0, 0, 0, 0]  # right: link_base +x is left
+    assert pad.press() == [0] * 6
+
+
+def test_the_dpad_does_not_go_below_min_height(pad):
+    pad.tip_height = lambda: pad.get_parameter("min_height").value
+    assert pad.press(DPAD_Y=1)[2] == 0
+
+
+def test_with_a_trigger_the_dpad_still_only_picks_its_direction(pad):
+    assert pad.press({"Z": 1.0}, (0, 0, 200, 0, 0, 0), DPAD_Y=1)[2] == -200
+    turning = pad.press({"RZ": 1.0}, (0, 0, 0, 0, 0, 30), DPAD_Y=1)
+    assert turning[2] == 0 and turning[5] < 0
+
+
+def test_tapping_b_gives_the_dpad_the_plane_and_the_right_stick_the_height(
+    pad, xbox_teleop
+):
+    jog, full = xbox_teleop.JOG_SPEED, xbox_teleop.MAX_SPEEDS[2]
+    pad.press(B=1), pad.press()
+    assert pad.press(DPAD_Y=-1) == [0, -jog, 0, 0, 0, 0]  # forward: the arm's -y
+    assert pad.press(DPAD_Y=1) == [0, jog, 0, 0, 0, 0]
+    assert pad.press(DPAD_X=1) == [-jog, 0, 0, 0, 0, 0]
+    both = pad.press({"RY": 0.5}, (0, 0, 0, 15, 0, 0), DPAD_X=-1)
+    assert both == [jog, 0, full / 2, 0, 0, 0]  # up, without tilting
+    assert pad.press({"Y": 1.0}, (0, -200, 0, 0, 0, 0)) == [0] * 6  # left stick off
+    pad.tip_height = lambda: pad.get_parameter("min_height").value
+    assert pad.press({"RY": -1.0})[2] == 0
+    pad.press(B=1), pad.press()
+    assert pad.press({"Y": 1.0}, (0, -200, 0, 0, 0, 0))[1] == -200
+
+
+def test_holding_b_to_tilt_does_not_change_the_mode(pad):
+    pad.press(B=1), pad.press({"RY": 1.0}, (0, 0, 0, 0, 30, 0), B=1)
+    pad.press(B=1), pad.press()
+    assert not pad.dpad_mode
+
+
+def test_the_arm_goes_back_to_moveit_when_the_demo_ends(pad):
+    def status(recording):
+        text = json.dumps({"gripper": 0, "recording": recording})
+        pad._on_recorder(SimpleNamespace(data=text))
+
+    status(""), pad.press()
+    status("demo"), pad.press()
+    assert pad.active and pad.modes == []
+    status(""), pad.press()
+    assert not pad.active and pad.modes == [0, 1]
+    pad.active = True  # turned on again for the next demo
+    status(""), pad.press()
+    assert pad.active
+
+
+def test_lb_goes_through_the_recorder_and_follows_its_state(recorder, xbox_teleop):
+    from rclpy.executors import MultiThreadedExecutor
 
     node = recorder(xbox=True)
     executor = MultiThreadedExecutor(2)

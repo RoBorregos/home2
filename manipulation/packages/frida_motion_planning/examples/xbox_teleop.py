@@ -34,6 +34,7 @@ WATCHDOG = 0.2  # s without commands until the arm stops itself (firmware >= 1.8
 LONG_PRESS = 0.5  # s
 STALE = 1.0  # s without robot_states before teleop turns off
 MAX_SPEEDS = (200, 200, 200, 30, 30, 30)  # mm/s and deg/s at full stick
+JOG_SPEED = 50  # mm/s while the D-pad is pressed
 DIRECTION = 90  # FRIDA's front is the arm's -y
 HOME_SPEED = math.radians(45)
 GRIPPER_IO = 1  # tool digital output: 1 closes, 0 opens
@@ -65,10 +66,13 @@ class XboxTeleop(Node):
         # The demo recorder moves the gripper itself, so the demo stores it
         self.recorder_gripper = self.create_client(SetBool, "/il/gripper")
         self.create_subscription(String, "/il/status", self._on_recorder, 1)
+        self.recording = self.demo_over = False
         self.active = False
         self.homing = False
         self.combo_done = False  # one toggle per View + Menu press
         self.z_sign = 1
+        self.dpad_mode = False  # tap B: D-pad = plane, right stick = height
+        self.b_used = False  # B held to lock an axis is not a tap
         self.closed = 0
         self.last = {}  # buttons of the previous cycle
         self.pressed_at = {}
@@ -78,9 +82,12 @@ class XboxTeleop(Node):
         self.robot, self.robot_time = msg, time.monotonic()
 
     def _on_recorder(self, msg):
-        gripper = json.loads(msg.data)["gripper"]
-        if gripper is not None:  # the panel can move it too
-            self.closed = gripper
+        status = json.loads(msg.data)
+        if status["gripper"] is not None:  # the panel can move it too
+            self.closed = status["gripper"]
+        if self.recording and not status["recording"]:
+            self.demo_over = True  # step() lets go: a callback cannot call services
+        self.recording = bool(status["recording"])
 
     # --- arm --------------------------------------------------------------
     def _wait(self, done, seconds):
@@ -128,6 +135,7 @@ class XboxTeleop(Node):
         # Otherwise every mode switch resets the tool output and opens the gripper
         if self._call(self.tgpio_reset, SetInt16.Request(data=0)) is None:
             return
+        self.dpad_mode = False
         self.active, self.z_sign = True, 1  # before the switch: Ctrl+C has to undo it
         if not self._enter_mode(XARM_POSITION_MODE, CARTESIAN_VELOCITY_MODE):
             self.deactivate("could not enter velocity mode")
@@ -214,6 +222,10 @@ class XboxTeleop(Node):
         return time.monotonic() - self.pressed_at.setdefault(name, time.monotonic())
 
     def step(self):
+        if self.demo_over:
+            self.demo_over = False
+            if self.active:
+                self.deactivate("demo saved or discarded")
         data = self.device.get_data()
         fresh = time.monotonic() - self.robot_time < STALE
         if data is None or not fresh or self.robot.err != 0:
@@ -239,8 +251,8 @@ class XboxTeleop(Node):
             self.combo_done = True
             if self.active:
                 self.deactivate("View + Menu")
-            elif any(data.axes.values()):
-                self.get_logger().warn("Release the sticks and triggers first")
+            elif any(data.axes.values()) or buttons["DPAD_X"] or buttons["DPAD_Y"]:
+                self.get_logger().warn("Release the sticks, triggers and D-pad first")
             else:
                 self.activate()
             return
@@ -267,9 +279,36 @@ class XboxTeleop(Node):
             self.z_sign = -self.z_sign
             self.get_logger().warn(f"Z/yaw {'up' if self.z_sign > 0 else 'down'}")
 
+        idle = not any(data.axes.values()) and not (
+            buttons["DPAD_X"] or buttons["DPAD_Y"]
+        )
+        if buttons["B"]:
+            self.b_used = (self.b_used and bool(last.get("B"))) or not idle
+        elif last.get("B") and idle and not self.b_used:
+            self.dpad_mode = not self.dpad_mode
+            self.get_logger().warn(
+                "D-pad mode: D-pad = forward / back / left / right, right stick = up / down"
+                if self.dpad_mode
+                else "Stick mode"
+            )
+        if self.dpad_mode:
+            speeds = [0.0] * 6
+            speeds[0] = -buttons["DPAD_X"] * JOG_SPEED
+            speeds[1] = (
+                buttons["DPAD_Y"] * JOG_SPEED
+            )  # up is -1, forward is the arm's -y
+            speeds[2] = self.limit_descent(data.axes["RY"] * MAX_SPEEDS[2])
+            self.send_velocity(speeds)
+            return
+
         speeds = list(data.delta)  # MAX_SPEEDS stand in for the max distances
         z_sign = -buttons["DPAD_Y"] or self.z_sign  # D-pad up is -1
-        speeds[2] = self.limit_descent(speeds[2] * z_sign)
+        speeds[2] *= z_sign
+        # D-pad: slow moves; with a trigger pulled, up / down only picks its direction
+        speeds[0] -= buttons["DPAD_X"] * JOG_SPEED  # right is +1, the arm's +x is left
+        if not data.axes["Z"] and not data.axes["RZ"]:
+            speeds[2] -= buttons["DPAD_Y"] * JOG_SPEED
+        speeds[2] = self.limit_descent(speeds[2])
         speeds[3:] = [math.radians(s) for s in speeds[3:]]
         speeds[5] *= z_sign
         self.send_velocity(speeds)

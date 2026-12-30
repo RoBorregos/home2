@@ -53,6 +53,7 @@ XBOX_MODE = 5  # Cartesian velocity, while xbox_teleop.py is on
 GRIPPER_IO = 1  # tool digital output of the gripper (0 open, 1 closed)
 CONTROLLER_RESTART = 1.0  # s to restart the controller after mode 1, as the pick code
 APPROACH_SPEED = 0.3  # rad/s of the joint farthest from the replay start
+TELEOP_RELEASE = 5.0  # s xbox_teleop.py gets to put the arm back in mode 1
 GOAL_TIMEOUT = 5.0  # s the controller gets to accept a trajectory
 STALE = 0.5  # s without images or joints before the demo is dropped
 ROBOT_STALE = 1.0  # s, robot_states is slower
@@ -370,6 +371,10 @@ class DemoRecorder(Node):
 
     def _back_to_moveit(self) -> bool:
         """Mode 0 then 1 so the trajectory controller and MoveIt take the arm again."""
+        if (
+            self.xbox
+        ):  # the teleop does it when it sees in /il/status that the demo is over
+            return self._wait(lambda: self.robot_mode == MOVEIT_MODE, TELEOP_RELEASE)
         if not self.teach_mode:
             return True
         self._keep_gripper()  # locking the arm matters more: go on if it fails
