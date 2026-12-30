@@ -1573,13 +1573,60 @@ def test_a_missing_service_is_never_called():
 # ============================================================================
 
 
-def fold(arm, strategies, start=(0.4, 0.0), end=(0.7, 0.0)):
+def fold_points(start=(0.4, 0.0), end=(0.7, 0.0)):
     point = PointStamped()
     point.header.frame_id = "base_link"
     point.point.x, point.point.y, point.point.z = *start, 0.75
     target = make_pose(x=end[0], y=end[1], z=0.75)
     target.header.frame_id = "base_link"
-    return fold_pipeline.execute(arm, point, target, strategies[PICK_STRATEGY_FLAT])
+    return SimpleNamespace(grasp=point, release=target)
+
+
+def fold(arm, strategies):
+    points = fold_points()
+    flat = strategies[PICK_STRATEGY_FLAT]
+    return fold_pipeline._fold(arm, points.grasp, points.release, flat)
+
+
+def fold_task(arm, perception, strategies, step=0, look_only=False):
+    params = SimpleNamespace(step=step, look_only=look_only)
+    flat = strategies[PICK_STRATEGY_FLAT]
+    return fold_pipeline.execute(arm, perception, params, flat)
+
+
+def test_a_shirt_takes_four_folds_and_looks_before_each(strategies):
+    arm = FakeArm(link_pose=make_pose(x=0.4, z=1.07))
+    perception = FakePerception(folds=[fold_points()] * 4)
+
+    assert fold_task(arm, perception, strategies)
+    assert perception.fold_steps == [1, 2, 3, 4]
+    assert arm.calls.count("close_gripper") == 4
+
+
+def test_a_failed_fold_looks_again_before_the_retry(strategies):
+    # retract and lift succeed, the first waypoint does not
+    arm = FakeArm(
+        link_pose=make_pose(x=0.4, z=1.07), move_to_pose_results=[True, True, False]
+    )
+    perception = FakePerception(folds=[fold_points()] * 2)
+
+    assert fold_task(arm, perception, strategies, step=2)
+    assert perception.fold_steps == [2, 2]
+
+
+def test_no_shirt_stops_the_fold(strategies):
+    arm = FakeArm()
+
+    assert not fold_task(arm, FakePerception(), strategies)
+    assert "close_gripper" not in arm.calls
+
+
+def test_look_only_never_touches_the_cloth(strategies):
+    arm = FakeArm()
+    perception = FakePerception(folds=[fold_points()])
+
+    assert fold_task(arm, perception, strategies, step=1, look_only=True)
+    assert "move_to_pose" not in arm.calls and "close_gripper" not in arm.calls
 
 
 def test_a_fold_grasps_carries_over_an_arc_and_releases_low(strategies):

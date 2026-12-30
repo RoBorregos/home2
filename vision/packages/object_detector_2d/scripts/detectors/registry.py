@@ -35,6 +35,12 @@ MODEL_CONFIGS: dict[str, dict] = {
         "type": "yolo_e",
         "conf": 0.25,
     },
+    # Low conf: a folded shirt looks like nothing it knows, the caller filters by size
+    "segmenter": {
+        "filename": "yoloe-11l-seg-pf.pt",
+        "type": "yolo_e",
+        "conf": 0.05,
+    },
     "embedding_gallery": {
         "type": "embedding",
         "backbone": "vit_base_patch14_dinov2.lvd142m",

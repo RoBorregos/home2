@@ -25,7 +25,6 @@ ZERO_SHOT_DETECTIONS_POSES_TOPIC = "/vision/zero_shot_detections_poses"
 ZERO_SHOT_DETECTIONS_3D_TOPIC = "/vision/zero_shot_detections_3d"
 ZERO_SHOT_DETECTIONS_ACTIVE_TOPIC = "/vision/zero_shot_detections_active"
 SET_DETECTOR_CLASSES_SERVICE = "/vision/set_detector_classes"
-SHIRT_OUTLINE_SERVICE = "/vision/shirt_outline"
 
 # EMBEDDING GALLERY OBJECT DETECTOR TOPICS
 GALLERY_DETECTIONS_TOPIC = "/vision/gallery_detections"
@@ -157,6 +156,8 @@ YOLO_DETECTIONS_PUBLISHER_TOPIC = "/vision/yolo_detections_image"
 
 # Shared pose model (ObjectDetect2D)
 POSE_DETECTION_SERVICE = "/vision/pose/detect"
+# Class-free segmentation (ObjectDetect2D)
+SEGMENT_OBJECTS_SERVICE = "/vision/segment_objects"
 
 # Chair removal
 CHAIRS_TO_REMOVE_SERVICE = "/vision/chairs_to_remove"

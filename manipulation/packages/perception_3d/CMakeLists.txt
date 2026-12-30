@@ -40,6 +40,7 @@ if(BUILD_TESTING)
   set(ament_cmake_cpplint_FOUND TRUE)
   ament_lint_auto_find_test_dependencies()
   ament_add_pytest_test(shelf_geometry_tests test/test_shelf_geometry.py)
+  ament_add_pytest_test(fold_geometry_tests test/test_fold_geometry.py)
 endif()
 
 include_directories(

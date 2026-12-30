@@ -123,7 +123,7 @@ ros2 topic pub -r 10 /sim/cmd_vel geometry_msgs/msg/Twist '{linear: {x: 0.2}}'
 
 ### Folding a T-shirt
 
-A T-shirt lies flat on the dining table and the arm folds it with four `FOLD` goals of two points
+A T-shirt lies flat on the dining table and one `FOLD` goal folds it in four moves of two points
 each: hem to collar, side to side, sleeve in, in half. Start each command in its own
 `./run.sh simulation` shell and wait for the log line before the next one. The Gazebo window needs
 `xhost +local:` on the host first (`--manip` does it for you); leave out `gui:=true` to run without it:
@@ -132,13 +132,13 @@ each: hem to collar, side to side, sleeve in, in half. Start each command in its
 ros2 launch frida_gz_sim sim.launch.py grasp_assist:=false gui:=true
 ros2 launch frida_gz_sim sim_manipulation.launch.py   # "Manipulation core started"
 ros2 run frida_gz_sim cloth_sim.py                    # "Cloth sim ready"
-ros2 run object_detector_2d shirt_outline_node.py     # YOLOE, "Shirt outline ready"
-ros2 run task_manager test_fold_shirt.py --ros-args -p sim:=true                            # add -p runs:=10 for more
-ros2 run task_manager test_fold_shirt.py --ros-args -p sim:=true -p x:=0.56 -p yaw:=0.0   # shirt sideways
+ros2 launch frida_gz_sim sim_vision.launch.py         # "Loaded models"
+ros2 run frida_gz_sim sim_fold_test.py                # one run, add --ros-args -p runs:=10 for more
+ros2 run frida_gz_sim sim_fold_test.py --ros-args -p x:=0.56 -p yaw:=0.0   # shirt sideways
 ```
 
 Each run lays the shirt out with a small random offset and ends with a JSON line. `complete` means
-four folds with cloth in the gripper, ending at under 40% of the flat area with nothing past the
+the four folds succeeded, ending at under 40% of the flat area with nothing past the
 edge of the table.
 
 - `cloth_sim.py` computes the cloth, because Gazebo has none, and draws it as tiles without

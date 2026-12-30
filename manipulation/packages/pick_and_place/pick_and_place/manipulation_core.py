@@ -399,8 +399,8 @@ class ManipulationCore(Node):
         self.arm.remove_all_collision_objects(attached=True)
         return fold_pipeline.execute(
             self.arm,
-            request.pick_params.object_point,
-            request.place_params.forced_pose,
+            self.perception,
+            request.fold_params,
             self.strategies[PICK_STRATEGY_FLAT],
         )
 

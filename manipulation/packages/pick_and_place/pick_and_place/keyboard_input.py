@@ -4,7 +4,7 @@ import rclpy
 from rclpy.node import Node
 from rclpy.action import ActionClient
 from frida_interfaces.action import ManipulationAction
-from frida_interfaces.msg import ManipulationTask
+from frida_interfaces.msg import FoldParams, ManipulationTask
 import time
 from geometry_msgs.msg import PointStamped, PoseStamped
 from frida_interfaces.msg import ObjectDetectionArray
@@ -140,13 +140,18 @@ class KeyboardInput(Node):
                 f"x[{level.front_x:.2f},{level.back_x:.2f}] objects={list(level.objects)}"
             )
 
-    def _run_task(self, task_type, timeout=120.0):
+    def fold_shirt(self, step, look_only):
+        """FOLD: one of the four folds, or only its points."""
+        params = FoldParams(step=step, look_only=look_only)
+        result = self._run_task(ManipulationTask.FOLD, fold_params=params)
+        print(f"Fold {step}: {'done' if result and result.success else 'FAILED'}")
+
+    def _run_task(self, task_type, timeout=120.0, **params):
         """Send a ManipulationAction goal and wait for its result; None on failure."""
         if not self._action_client.wait_for_server(timeout_sec=5.0):
             self.get_logger().error("Manipulation action server not available!")
             return None
-        goal = ManipulationAction.Goal()
-        goal.task_type = task_type
+        goal = ManipulationAction.Goal(task_type=task_type, **params)
         future = self._action_client.send_goal_async(
             goal, feedback_callback=self.feedback_callback
         )
@@ -336,6 +341,7 @@ def main(args=None):
             print("-11. Pick from shelf (after -12)")
             print("-12. Scan the shelf in front (MOVES THE ARM)")
             print("-13. Preview grasp candidates (no motion)")
+            print("-14. Fold a T-shirt (MOVES THE ARM)")
             print("q. Quit")
 
             choice = input("\nEnter your choice: ")
@@ -452,6 +458,14 @@ def main(args=None):
                     node.preview_grasps(node.objects[int(number) - 1])
                 else:
                     print("Invalid choice. Please try again.")
+
+            elif choice == "-14":
+                step = input("Fold 1-4, in order: ").strip()
+                if step in ("1", "2", "3", "4"):
+                    look = input("Only look for the points? [Y/n]: ").strip().lower()
+                    node.fold_shirt(int(step), look != "n")
+                else:
+                    print("Invalid fold.")
 
             elif choice.isdigit():
                 try:

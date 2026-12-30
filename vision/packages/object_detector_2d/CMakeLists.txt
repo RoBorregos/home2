@@ -38,7 +38,7 @@ install(DIRECTORY launch config
 ament_python_install_package(${PROJECT_NAME})
 
 # Node entry-points (object_detector_node.py, zero_shot_object_detector_node.py, etc.)
-file(GLOB PYTHON_SCRIPTS CONFIGURE_DEPENDS scripts/*.py)
+file(GLOB PYTHON_SCRIPTS scripts/*.py)
 install(PROGRAMS ${PYTHON_SCRIPTS}
   DESTINATION lib/${PROJECT_NAME}
 )

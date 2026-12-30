@@ -204,9 +204,8 @@ handles projection and visualization. `vision_general` has the same pattern in
 
 | Node | Purpose | Key interfaces |
 | --- | --- | --- |
-| `ObjectDetect2D` | Runs the models listed under `models:` in `config/parameters.yaml` continuously and IoU-dedupes across them | pubs `/vision/detections`, `/vision/detections_3d`, `/vision/detections_image`; srvs `DetectionHandler`, `YoloDetect`, `SetTrashCategory`, `DetectPose`@`/vision/pose/detect` (the shared yolo11m-pose) |
+| `ObjectDetect2D` | Runs the models listed under `models:` in `config/parameters.yaml` continuously and IoU-dedupes across them | pubs `/vision/detections`, `/vision/detections_3d`, `/vision/detections_image`; srvs `DetectionHandler`, `YoloDetect`, `SetTrashCategory`, `DetectPose`@`/vision/pose/detect` (the shared yolo11m-pose), `SegmentObjects`@`/vision/segment_objects` (outlines from prompt-free YOLOE, loaded on the first call) |
 | `ZeroShotDetect2D` | YOLOE open-vocabulary detection for classes not in the finetuned model | pubs `/vision/zero_shot_detections*`; srv `SetDetectorClasses` |
-| `shirt_outline` | Outline of the T-shirt on the table for folding, with prompt-free YOLOE. Started by `--dlc`; loads the model on the first call | srv `ObjectPoints`@`/vision/shirt_outline` |
 
 Each node has a fixed activation topic (`/vision/object_detector/active`,
 `/vision/zero_shot_detector/active`) so a task manager can idle the GPU between steps.

@@ -59,12 +59,14 @@ set(manipulation_files
   "manipulation/msg/PlaceParams.msg"
   "manipulation/msg/GripperGraspState.msg"
   "manipulation/msg/PourParams.msg"
+  "manipulation/msg/FoldParams.msg"
   "manipulation/msg/ShelfLevel.msg"
   "manipulation/srv/AddCollisionObjects.srv"
   "manipulation/srv/AddPickPrimitives.srv"
   "manipulation/srv/AttachCollisionObject.srv"
   "manipulation/srv/ClusterObjectFromPoint.srv"
   "manipulation/srv/DetectShelf.srv"
+  "manipulation/srv/GenerateFold.srv"
   "manipulation/srv/GetCollisionObjects.srv"
   "manipulation/srv/GetJoints.srv"
   "manipulation/srv/GetOptimalPositionForPlane.srv"
@@ -124,6 +126,7 @@ set(vision_files
   "vision/msg/ShelfDetection.msg"
   "vision/msg/Detection.msg"
   "vision/msg/PersonPose.msg"
+  "vision/msg/ObjectMask.msg"
   "vision/srv/BeverageLocation.srv"
   "vision/srv/CountByColor.srv"
   "vision/srv/CountByPose.srv"
@@ -159,6 +162,7 @@ set(vision_files
   "vision/srv/EmbedText.srv"
   "vision/srv/EmbedCrops.srv"
   "vision/srv/DetectPose.srv"
+  "vision/srv/SegmentObjects.srv"
 )
 
 set(frida_interfaces_valid_modules hri manipulation navigation task_manager vision)

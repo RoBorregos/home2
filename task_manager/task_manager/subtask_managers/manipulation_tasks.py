@@ -60,6 +60,7 @@ TIMEOUT = 5.0
 CANCEL_WAIT = 15.0
 SHELF_PICK_TIMEOUT = 150.0
 SHELF_SCAN_TIMEOUT = 60.0
+FOLD_TIMEOUT = 400.0
 
 RAD_TO_DEG = 180 / 3.14159265359
 DEG_TO_RAD = 3.14159265359 / 180
@@ -854,6 +855,25 @@ class ManipulationTasks:
         levels = [(float(lv.height), list(lv.objects)) for lv in result.shelf_levels]
         Logger.success(self.node, f"Shelf levels: {[(round(h, 3), o) for h, o in levels]}")
         return Status.EXECUTION_SUCCESS, levels
+
+    @mockable(return_value=Status.EXECUTION_SUCCESS)
+    @service_check(
+        client="_manipulation_action_client", return_value=Status.EXECUTION_ERROR, timeout=TIMEOUT
+    )
+    def fold_shirt(self) -> int:
+        """Fold the T-shirt that lies flat on the table in front of the robot."""
+        goal_msg = ManipulationAction.Goal(task_type=ManipulationTask.FOLD)
+        future = self._manipulation_action_client.send_goal_async(goal_msg)
+        rclpy.spin_until_future_complete(self.node, future, timeout_sec=TIMEOUT)
+        if future.result() is None or not future.result().accepted:
+            Logger.error(self.node, "Failed to send the fold request")
+            return Status.EXECUTION_ERROR
+        result = self._wait_result(future.result(), FOLD_TIMEOUT)
+        if result is None or not result.success:
+            Logger.error(self.node, "Fold failed")
+            return Status.EXECUTION_ERROR
+        Logger.success(self.node, "T-shirt folded")
+        return Status.EXECUTION_SUCCESS
 
     @mockable(return_value=lambda self: PoseStamped())
     def get_optimal_pose_for_plane(

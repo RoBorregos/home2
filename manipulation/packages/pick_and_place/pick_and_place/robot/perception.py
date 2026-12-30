@@ -9,6 +9,7 @@ from typing import List, Optional, Tuple
 import numpy as np
 from frida_constants.manipulation_constants import (
     DETECT_SHELF_SERVICE,
+    GENERATE_FOLD_SERVICE,
     GENERATE_GRASPS_SERVICE,
     GRASP_DETECTION_SERVICE,
     HEATMAP_PLACE_SERVICE,
@@ -21,6 +22,7 @@ from frida_motion_planning.utils.ros_utils import wait_for_future
 from frida_interfaces.srv import (
     DetectionHandler,
     DetectShelf,
+    GenerateFold,
     GenerateGrasps,
     GraspDetection,
     HeatmapPlace,
@@ -44,6 +46,7 @@ DETECT_TIMEOUT = 2.0
 CLUSTER_TIMEOUT = 60.0
 SURFACE_TIMEOUT = 2.0
 DETECT_SHELF_TIMEOUT = 30.0
+GENERATE_FOLD_TIMEOUT = 30.0  # the first call loads the vision model
 SERVICE_WAIT = 5.0  # longest wait for a service to appear
 
 
@@ -75,6 +78,9 @@ class Perception:
         )
         self.detect_shelf_client = node.create_client(
             DetectShelf, DETECT_SHELF_SERVICE, callback_group=group
+        )
+        self.generate_fold_client = node.create_client(
+            GenerateFold, GENERATE_FOLD_SERVICE, callback_group=group
         )
         self.remove_plane_client = node.create_client(
             RemovePlane, REMOVE_PLANE_SERVICE, callback_group=group
@@ -109,6 +115,16 @@ class Perception:
         if response is None or not response.success:
             reason = response.message if response is not None else "no answer"
             self._log.warn(f"detect_shelf: {reason}")
+            return None
+        return response
+
+    def generate_fold(self, step: int, timeout: float = GENERATE_FOLD_TIMEOUT):
+        """The two points of one T-shirt fold: the response, or None (logged)."""
+        request = GenerateFold.Request(step=step)
+        response = self._call(self.generate_fold_client, request, timeout)
+        if response is None or not response.success:
+            reason = response.message if response is not None else "no answer"
+            self._log.error(f"generate_fold: {reason}")
             return None
         return response
 

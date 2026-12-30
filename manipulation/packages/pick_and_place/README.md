@@ -11,7 +11,7 @@ nothing else here is public.
 
 | Interface | Type | Used by |
 |---|---|---|
-| `/manipulation/manipulation_action_server` | `ManipulationAction` | `task_manager` (pick / place / pour / scan_shelf / place_on_shelf / place_in_point), `test_fold_shirt.py` (fold), `keyboard_input.py`, `pick_benchmark.py`, `manipulation_client.py` |
+| `/manipulation/manipulation_action_server` | `ManipulationAction` | `task_manager` (pick / place / pour / scan_shelf / place_on_shelf / place_in_point / fold_shirt), `keyboard_input.py`, `pick_benchmark.py`, `manipulation_client.py` |
 | `/manipulation/go_to_hand_action_server` | `GoToHand` | `task_manager` (handover) |
 | `/manipulation/fixed_distance_move` | `FixedDistanceMove` | `task_manager` (`move_arm_vertical`) |
 | `/follow_face`, `/follow_person` | `FollowFace` | `task_manager` (`follow_face`, `follow_person`) |
@@ -99,7 +99,7 @@ pick_and_place/
 │   │   ├── pour.py              find container -> grasp source -> tilt -> return
 │   │   ├── shelf.py             SCAN_SHELF survey, the scan the core keeps, face a level
 │   │   ├── strategies.py        the 4 grasp motions + the STRATEGIES table
-│   │   ├── fold.py              grasp a cloth -> arc to the other point -> release
+│   │   ├── fold.py              T-shirt: look -> grasp -> arc to the other point -> release
 │   │   ├── follow.py            face / person tracking velocity commands
 │   │   ├── classification.py    object_name -> strategy key
 │   │   ├── profiles.py          YAML loading and validation
@@ -207,9 +207,17 @@ Rim and peak are one algorithm with two parameter sets. The descent distance is 
 
 ### Fold
 
-`fold.py` lays a cloth from one point onto another. The caller chooses both points; the grasp is the
-`flat` strategy, and the carry is a chain of straight MoveIt moves over an arc, so the cloth is lifted
-instead of dragged. The gripper opens even when the carry fails.
+`fold.py` folds a T-shirt that lies flat on the table with four folds of two points: hem to collar,
+side to side, sleeve in, in half. Before each one it looks from `table_stare` and asks
+`grasp_generator` for the points (`Perception.generate_fold`), which come from the outline that
+vision's `SegmentObjects` returns. The grasp is the `flat` strategy, and the carry is a chain of
+straight MoveIt moves over an arc, so the cloth is lifted instead of dragged. The gripper opens even
+when the carry fails, and a failed fold is retried once.
+
+To try it on the robot, park facing the table with its edge about 16 cm in front of `base_link`, lay
+the shirt flat and use option `-14` of `keyboard_input.py`: it does one fold at a time, or only looks
+for the points. Both move the arm to `table_stare`. The points are drawn on `/manipulation/fold_points`.
+Nothing checks that the cloth is in the gripper, so look before the next fold.
 
 Straight down, the gripper reaches about 0.68 m from the robot. Farther out the hand leans back up to
 `MAX_LEAN`, with the fingers closing across the reach so both tips touch the table together.

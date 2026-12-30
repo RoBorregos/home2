@@ -46,7 +46,7 @@ The contract with the rest of the robot is exactly one action:
 | `PLACE` | 2 | Put down what is held |
 | `POUR` | 3 | Pour a held/grasped container into another |
 | `SCAN_SHELF` | 4 | Survey the shelf in front: its levels and what is on each. Then `PICK` with `pick_params.from_shelf` and `PLACE` with `place_params.shelf_level` use it ([shelf](packages/pick_and_place/SHELF.md)) |
-| `FOLD` | 5 | Take a cloth on a table at `pick_params.object_point` and lay it on `place_params.forced_pose` |
+| `FOLD` | 5 | Fold the T-shirt that lies flat on the table in front, with four two-point folds (`fold_params.step` does only one) |
 
 A `place` is only meaningful after a `pick` or `pour` **in the same process**: the node remembers the
 last pick outcome and uses its measured object height to decide the drop height.
@@ -63,7 +63,7 @@ Only what the pick-and-place path uses.
 |---|---|---|
 | **`pick_and_place`** | `manipulation_core`, `keyboard_input`, `fix_position_to_plane` | The pipelines. Decides *what* to do |
 | **`frida_motion_planning`** | `motion_planning_server` | The only node that commands the arm. Decides *how* to move |
-| **`perception_3d`** | `test_only_orchestrator`, `pick_primitives`, `plane_service`, `grasp_generator`, `downsample_pc` | Segments objects and surfaces from the point cloud; `grasp_generator` fits flat objects and solids, ranks their grasps and measures shelves (`detect_shelf`) |
+| **`perception_3d`** | `test_only_orchestrator`, `pick_primitives`, `plane_service`, `grasp_generator`, `downsample_pc` | Segments objects and surfaces from the point cloud; `grasp_generator` fits flat objects and solids, ranks their grasps, measures shelves (`detect_shelf`) and picks the points of a fold (`generate_fold`) |
 | **`place`** | `heatmapPlace_Server` | Scores a surface and returns the best free spot |
 | **`arm_pkg`** | `gpd_service` | Wraps the GPD library; also owns the MoveIt launch files |
 | **`manipulation_general`** | `manipulation_safeguard` | Task launch files (`ppc`, `gpsr`, …); watches the xArm state and clears errors / re-enables motion |
@@ -249,6 +249,7 @@ plus two lines. Only a genuinely new motion needs a new class.
 | `/manipulation/place_perception_service` | `test_only_orchestrator` | Place surface cloud |
 | `/manipulation/generate_grasps` | `grasp_generator` | Ranked grasp poses, plus the fitted shape of a solid |
 | `/manipulation/detect_shelf` | `grasp_generator` | Internal to `SCAN_SHELF`: shelf levels, walls and their collision boxes, which only `manipulation_core` puts in the scene |
+| `/manipulation/generate_fold` | `grasp_generator` | Internal to `FOLD`: grasp and release points of one fold, from the outline that vision's `/vision/segment_objects` returns |
 | `/manipulation/detect_grasps` | `gpd_service` | GPD grasp candidates |
 | `/manipulation/heatmap_place_service` | `heatmapPlace_Server` | Best free spot on a surface |
 | `/manipulation/estop` | *(topic)* | Aborts any motion in progress |
@@ -278,6 +279,7 @@ Face following also needs `face_recognition` enabled (it starts paused). If the 
 | Change object/surface segmentation | `perception_3d/` |
 | Change how flat objects and solids are grasped (geometry) | `perception_3d/perception_3d/geometric_grasps.py` |
 | Change how shelves are measured | `perception_3d/perception_3d/shelf_geometry.py` (see [`SHELF.md`](packages/pick_and_place/SHELF.md)) |
+| Change where a T-shirt is folded | `perception_3d/perception_3d/fold_geometry.py` |
 | Change the gripper dimensions | `frida_constants/manipulation_constants.py` |
 | Add a named arm pose | `frida_constants/xarm_configurations.py` |
 | Tune face / person following | `pick_and_place/pipelines/follow.py` (person gains: `follow_person.*` parameters); face speed and tolerance are `FOLLOW_FACE_*` in `manipulation_constants.py` |
@@ -311,7 +313,7 @@ Other entry points in `manipulation_general/launch/`: `gpsr`, `restaurant`, `rec
 ros2 run pick_and_place keyboard_input.py
 ```
 
-A menu for pick / place / pour and the shelf helpers — the fastest way to test one behaviour without
+A menu for pick / place / pour / fold and the shelf helpers — the fastest way to test one behaviour without
 the task manager.
 
 ### Tests

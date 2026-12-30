@@ -1,6 +1,6 @@
-"""The fold pipeline: take a cloth on a table at one point and lay it on another.
+"""The fold pipeline: fold a T-shirt that lies flat on a table with four two-point folds.
 
-grasp with the flat strategy -> arc to the release point -> open -> rise -> return
+each fold: look -> grasp with the flat strategy -> arc to the release point -> open -> return
 """
 
 import copy
@@ -24,6 +24,10 @@ from pick_and_place.robot.geometry import (
 )
 
 BASE_FRAME = "base_link"
+STARE_POSE = "table_stare"
+SETTLE = 1.0  # s for the arm and the cloth to stop before looking
+STEPS = 4
+ATTEMPTS = 2  # per fold, looking again each time
 # Peak of the arc, as a fraction of the distance between the two points.
 ARC_HEIGHT_RATIO = 0.2
 ARC_WAYPOINTS = 5
@@ -40,10 +44,33 @@ MAX_LEAN = 1.0  # rad
 FLIP_SWEEP = 0.5  # rad
 
 
-def execute(arm, point: PointStamped, target: PoseStamped, strategy) -> bool:
-    """Fold the cloth from ``point`` onto ``target``. True on success."""
-    log = arm.logger
+def execute(arm, perception, params, strategy) -> bool:
+    """Do one fold, or all four with ``params.step`` 0. True on success."""
     arm.set_context("fold")
+    for step in [params.step] if params.step else range(1, STEPS + 1):
+        for _ in range(ATTEMPTS):
+            arm.check_abort()
+            if not pick_pipeline._already_at(arm, STARE_POSE):
+                with arm.phase(f"stare/{STARE_POSE}"):
+                    if not arm.move_to_named_position(STARE_POSE):
+                        return False
+            arm.clock.sleep(SETTLE)
+            points = perception.generate_fold(step)
+            if points is None:
+                return False
+            if params.look_only:
+                break
+            if _fold(arm, points.grasp, points.release, strategy):
+                break
+            arm.logger.warn(f"Fold {step} failed")
+        else:
+            return False
+    return True
+
+
+def _fold(arm, point: PointStamped, target: PoseStamped, strategy) -> bool:
+    """Take the cloth at ``point`` and lay it on ``target``. True on success."""
+    log = arm.logger
     start = arm.to_frame(point, BASE_FRAME)
     end = arm.to_frame(target, BASE_FRAME)
     if start is None or end is None:
