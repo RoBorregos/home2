@@ -219,6 +219,8 @@ class HRITasks:
         self._stop_keywords = ()
         # TimeBudget set by the task manager; None = no deadline, nothing is ever skipped
         self.budget = None
+        # Messages already said, so a repeated instruction can switch to its short form
+        self.said = set()
         self.speak_service = self.node.create_client(Speak, SPEAK_SERVICE)
         self.stop_speaking_service = self.node.create_client(Trigger, STOP_SPEAKING_SERVICE)
         self.extract_data_service = self.node.create_client(ExtractInfo, EXTRACT_DATA_SERVICE)
@@ -359,10 +361,19 @@ class HRITasks:
     @mockable(return_value=Status.EXECUTION_SUCCESS)
     @service_check("speak_service", Status.SERVICE_CHECK, TIMEOUT)
     def say(
-        self, text: str, wait: bool = True, speed: float = 1.15, priority: Priority = Priority.MUST
+        self,
+        text: str,
+        wait: bool = True,
+        speed: float = 1.15,
+        priority: Priority = Priority.MUST,
+        short: str = "",
     ) -> Status:
         """Method to publish directly text to the speech node. Non-MUST messages are dropped
-        when the time budget can no longer afford them (~15 chars per second of speech)."""
+        when the time budget can no longer afford them (~15 chars per second of speech).
+        short: said instead of text once text was already said (a repeated instruction)."""
+        if short and text in self.said:
+            text = short
+        self.said.add(text)
         if self.budget and not self.budget.allows(priority, len(text) / 15):
             Logger.warn(self.node, f"Out of time, skipping {priority.name} message: {text}")
             return Status.EXECUTION_SUCCESS
