@@ -381,6 +381,10 @@ def load_profiles(path: Optional[Path] = None) -> Dict[str, PickProfile]:
     for name, body in raw_profiles.items():
         if not isinstance(body, dict):
             raise ProfileError(f"Profile '{name}' must be a mapping, got {body!r}")
+        if isinstance(body.get("shelf"), dict):
+            wedge = body["shelf"].pop("wedge", {})
+            if os.environ.get("FRIDA_ARM_WEDGE") == "true":
+                body["shelf"].update(wedge)
 
     profiles = {}
     for name, body in raw_profiles.items():

@@ -308,7 +308,22 @@ WEDGE_SHELF_SURVEY_LOW = {
     "degrees": True,
 }
 
+# Forearm vertical, so joint4 pans the camera level (pipelines/follow.py)
+WEDGE_FOLLOW_POSE = {
+    "joints": {
+        "joint1": -90.0,
+        "joint2": -107.5,
+        "joint3": -117.5,
+        "joint4": 0.0,
+        "joint5": 50.8,
+        "joint6": 45.0,
+    },
+    "degrees": True,
+}
+
 if os.environ.get("FRIDA_ARM_WEDGE") == "true":
+    XARM_CONFIGURATIONS["front_stare"] = WEDGE_FOLLOW_POSE
+    XARM_CONFIGURATIONS["carry_pose"] = WEDGE_FOLLOW_POSE
     XARM_CONFIGURATIONS["table_stare"] = WEDGE_TABLE_STARE
     XARM_CONFIGURATIONS["floor_stare"] = WEDGE_FLOOR_STARE
     XARM_CONFIGURATIONS["nav_pose"] = WEDGE_NAV_POSE

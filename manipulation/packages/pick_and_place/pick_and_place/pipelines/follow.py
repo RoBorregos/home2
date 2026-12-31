@@ -1,3 +1,4 @@
+import os
 from dataclasses import dataclass
 from typing import Optional
 
@@ -33,6 +34,11 @@ PERSON_BASE_YAW_ENABLED = False
 PERSON_BASE_YAW_KP = 0.5
 PERSON_JOINT1_NEUTRAL = -1.5707
 PERSON_BASE_YAW_MAX = 0.25
+
+# On the 45 deg wedge joint1 would roll the camera; joint4 pans it level instead.
+if os.environ.get("FRIDA_ARM_WEDGE") == "true":
+    TARGET_JOINT = "joint4"
+    PERSON_JOINT1_MIN, PERSON_JOINT1_MAX, PERSON_JOINT1_NEUTRAL = -1.4, 1.4, 0.0
 
 
 # ======================================================================
@@ -127,7 +133,15 @@ def face_speeds(x_vel: float, y_vel: float):
     """Clamps to MAX_VELOCITY and applies speed multiplier."""
     x_vel = max(-MAX_VELOCITY, min(MAX_VELOCITY, -x_vel)) * FOLLOW_FACE_SPEED
     y_vel = max(-MAX_VELOCITY, min(MAX_VELOCITY, y_vel)) * FOLLOW_FACE_SPEED
-    return [x_vel, 0.0, 0.0, 0.0, y_vel, 0.0, 0.0]
+    return _pan_speeds(x_vel, y_vel)
+
+
+def _pan_speeds(pan: float, tilt: float = 0.0):
+    """Joint speeds with ``pan`` on TARGET_JOINT and ``tilt`` on joint5."""
+    speeds = [0.0] * 7
+    speeds[int(TARGET_JOINT[-1]) - 1] = pan
+    speeds[4] = tilt
+    return speeds
 
 
 def _get_face_position(arm, state: FaceState):
@@ -220,7 +234,7 @@ def _joint1(arm) -> Optional[float]:
     if msg is None or TARGET_JOINT not in msg.name:
         return None
     position = msg.position[msg.name.index(TARGET_JOINT)]
-    arm.logger.info(f"Joint states received (joint1={position:.3f})", once=True)
+    arm.logger.info(f"Joint states received ({TARGET_JOINT}={position:.3f})", once=True)
     return position
 
 
@@ -335,8 +349,8 @@ def _recenter_or_stop(arm, current_j1: float):
 
 
 def _send_joint_velocity(arm, velocity: float):
-    """Send joint velocity command — only joint1, all others 0."""
+    """Send joint velocity command — only TARGET_JOINT, all others 0."""
     try:
-        arm.send_joint_velocity([-velocity, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+        arm.send_joint_velocity(_pan_speeds(-velocity))
     except Exception as e:
         arm.logger.error(f"Velocity command failed: {e}")
