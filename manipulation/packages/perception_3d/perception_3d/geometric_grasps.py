@@ -117,6 +117,7 @@ PEAK_GRID_RES = 0.05
 PEAK_NBR = 3
 
 TOP_DOWN = np.array([0.0, 0.0, -1.0])
+FLOOR_MAX_Z = 0.05  # m, a support lower than this is the floor: top-down grasps only
 DEFAULT_CLOSING_AXIS = np.array([1.0, 0.0, 0.0])
 
 TILT_NAMES = {0: "top", 45: "diagonal", 90: "front"}
@@ -540,6 +541,7 @@ def solid(scene: Scene, grasp_class: str, segmented: tuple) -> tuple:
     above_tip = GRIPPER_FINGER_LENGTH
 
     height = top_z - support_z
+    on_floor = support_z < FLOOR_MAX_Z
     yaw = np.arctan2(long_axis[1], long_axis[0])
     if grasp_class == GRASP_CLASS_ROUND:
         fit = Fit("sphere", middle, yaw, (height / 2,) * 3)
@@ -548,7 +550,9 @@ def solid(scene: Scene, grasp_class: str, segmented: tuple) -> tuple:
     elif grasp_class == GRASP_CLASS_CYLINDRICAL:
         fit = Fit("cylinder", middle, yaw, (long / 2, long / 2, height))
         bottom, span = support_z, height
-        top_tip_z = max(top_z - CYLINDER_TOP_DEPTH, support_z + TABLE_CLEARANCE)
+        # From above only the lid is seen: keep it within the fingers' length.
+        if not on_floor:
+            top_tip_z = max(top_z - CYLINDER_TOP_DEPTH, support_z + TABLE_CLEARANCE)
         above_tip = PALM_ABOVE_TIP
     else:
         fit = Fit("box", middle, yaw, (long, short, height))
@@ -573,9 +577,12 @@ def solid(scene: Scene, grasp_class: str, segmented: tuple) -> tuple:
         else GRASP_PAST_CENTER
     )
     grasps, costs, rejected = [], [], Counter()
+    diagonal = scene.cylinder_diagonal and not on_floor
     for label, tilt, side, closing in approaches(
-        grasp_class, away, short_axis, long_axis, scene.cylinder_diagonal
+        grasp_class, away, short_axis, long_axis, diagonal
     ):
+        if on_floor and tilt:
+            continue
         if not sees_top and abs(closing @ view) > np.sin(np.radians(20)):
             rejected["top hidden, closing across unseen depth"] += 1
             continue

@@ -429,15 +429,16 @@ WEDGE_LOOK_SIDE_STARE = {
     "degrees": True,
 }
 
-# Gripper straight down on the right, fingertips 0.92 m high to clear a table in front
+# Same place beside the robot as without the wedge. Joint1 swings the elbow over the front:
+# with a table there, its edge must be 0.42 m or more from base_link
 WEDGE_LOOK_SIDE_LOW_STARE = {
     "joints": {
-        "joint1": -31.0,
-        "joint2": -95.0,
-        "joint3": -107.0,
-        "joint4": -80.0,
-        "joint5": 139.0,
-        "joint6": 16.0,
+        "joint1": -195.0,
+        "joint2": 31.0,
+        "joint3": -59.0,
+        "joint4": 58.0,
+        "joint5": 55.0,
+        "joint6": -14.0,
     },
     "degrees": True,
 }

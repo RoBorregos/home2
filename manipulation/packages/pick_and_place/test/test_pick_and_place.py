@@ -43,7 +43,7 @@ from frida_interfaces.msg import ManipulationTask, PlaceParams
 from geometry_msgs.msg import PointStamped
 from pathlib import Path
 from rclpy.action import GoalResponse
-from perception_3d.geometric_grasps import approaches, compartment_band
+from perception_3d.geometric_grasps import Scene, approaches, compartment_band, solid
 from frida_pymoveit2.robots import xarm6
 from pick_and_place.manipulation_core import ManipulationCore
 from pick_and_place.pipelines import shelf as shelf_pipeline
@@ -234,6 +234,30 @@ def test_diagonal_cylinders_close_across_the_approach():
     found = approaches("cylindrical", away, tangent, away, True)
     assert [label for label, *_ in found] == ["diagonal"]
     assert found[0][2] @ found[0][3] == pytest.approx(0.0)
+
+
+@pytest.mark.parametrize("support_z, label", [(-0.04, "top"), (0.75, "diagonal")])
+def test_floor_cylinders_are_grasped_top_down_only(support_z, label):
+    """On the floor the camera sees little more than the lid; tables keep the diagonal."""
+    turns = np.linspace(0, 2 * np.pi, 60)
+    ring = 0.032 * np.column_stack((np.cos(turns), np.sin(turns))) + [0.5, 0.0]
+    lid = [
+        np.column_stack((k * (ring - [0.5, 0]) + [0.5, 0], np.full(60, 0.10)))
+        for k in np.linspace(0, 1, 9)
+    ]
+    side = (
+        []
+        if label == "top"
+        else [
+            np.column_stack((ring, np.full(60, z))) for z in np.linspace(0.02, 0.10, 9)
+        ]
+    )
+    points = np.vstack(lid + side) + [0.0, 0.0, support_z]
+    camera = np.eye(4)
+    camera[:3, 3] = [0.45, 0.0, support_z + 0.8]
+    scene = Scene(None, None, camera, camera, (1, 1, 2, 2), cylinder_diagonal=True)
+    _, grasps = solid(scene, "cylindrical", (support_z, points, np.empty((0, 3))))
+    assert grasps and all(g.approach.startswith(label) for g in grasps)
 
 
 def test_gpd_still_reports_the_pick_when_attaching_fails(strategies):
