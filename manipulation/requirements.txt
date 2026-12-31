@@ -12,3 +12,6 @@ ftfy
 regex
 tqdm
 clip @ git+https://github.com/openai/CLIP.git
+# ufactory_teleop submodule (Xbox gamepad only)
+inputs
+evdev

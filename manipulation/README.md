@@ -73,11 +73,13 @@ Only what the pick-and-place path uses.
 
 ### Submodules — pull before building
 
-`gpd` · `pymoveit2` · `vamp` · `xarm_ros2`
+`gpd` · `pymoveit2` · `ufactory_teleop` · `vamp` · `xarm_ros2`
 
 ```bash
 git submodule update --init --recursive manipulation/packages/
 ```
+
+Xbox teleop: `./run.sh manipulation --teleop` (View + Menu: on/off, Menu: `table_stare`, LB: gripper). Set `min_height` on `/xbox_teleop` to your table height; run the IL recorder with `teach_mode:=false`.
 
 ### Shared, outside `manipulation/`
 

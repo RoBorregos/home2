@@ -17,6 +17,9 @@ _run_sh_autocomplete() {
         display)
             flags="$flags --backup"
             ;;
+        manipulation)
+            flags="$flags --il"
+            ;;
         integration)
             # TODO: add other important scripts
             flags="$flags --test-hri --demo-becas --demo-roborregosday"
