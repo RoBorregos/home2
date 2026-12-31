@@ -34,7 +34,7 @@ from xarm_msgs.srv import MoveJoint, MoveVelocity, SetDigitalIO, SetInt16
 PERIOD = 1 / 30  # s
 WATCHDOG = 0.2  # s without commands until the arm stops itself (firmware >= 1.8)
 LONG_PRESS = 0.5  # s
-DISCARD_PRESS = 1.0  # s holding A
+DISCARD_PRESS = 1.0  # s holding A + B; one alone is held to tilt
 STALE = 1.0  # s without robot_states before teleop turns off
 MAX_SPEEDS = (200, 200, 200, 30, 30, 30)  # mm/s and deg/s at full stick
 JOG_SPEED = 50  # mm/s while the D-pad is pressed
@@ -193,19 +193,44 @@ class XboxTeleop(Node):
             self.closed = 1 - self.closed
 
     # --- minimum height ---------------------------------------------------
-    def tip_height(self):
-        """Fingertip height over base_link (m); None without a fresh TF."""
+    def _fresh_tf(self, target, source):
         try:
-            tf = self.tf_buffer.lookup_transform(
-                "base_link", GRASP_LINK_FRAME, rclpy.time.Time()
-            )
+            tf = self.tf_buffer.lookup_transform(target, source, rclpy.time.Time())
         except TransformException:
             return None
         age = self.get_clock().now() - rclpy.time.Time.from_msg(tf.header.stamp)
-        if age.nanoseconds / 1e9 > STALE:
+        return None if age.nanoseconds / 1e9 > STALE else tf.transform
+
+    def tip_height(self):
+        """Fingertip height over base_link (m); None without a fresh TF."""
+        tf = self._fresh_tf("base_link", GRASP_LINK_FRAME)
+        if tf is None:
             return None
-        q = tf.transform.rotation
-        return tf.transform.translation.z + GRIPPER_REACH * (1 - 2 * (q.x**2 + q.y**2))
+        q = tf.rotation
+        return tf.translation.z + GRIPPER_REACH * (1 - 2 * (q.x**2 + q.y**2))
+
+    def tilt_lift(self, wx, wy):
+        """Vertical fingertip speed (mm/s) that tilting (rad/s) adds; None without a fresh TF."""
+        if not wx and not wy:
+            return 0.0
+        tf = self._fresh_tf("link_base", "link_eef")
+        if tf is None:
+            return None
+        # The arm turns about the TCP saved in its controller, not about the fingertips
+        x, y, z = (-o for o in self.robot.offset[:3])
+        z += GRIPPER_REACH * 1000
+        q = tf.rotation
+        arm_x = (
+            (1 - 2 * (q.y**2 + q.z**2)) * x
+            + 2 * (q.x * q.y - q.w * q.z) * y
+            + 2 * (q.x * q.z + q.w * q.y) * z
+        )
+        arm_y = (
+            2 * (q.x * q.y + q.w * q.z) * x
+            + (1 - 2 * (q.x**2 + q.z**2)) * y
+            + 2 * (q.y * q.z - q.w * q.x) * z
+        )
+        return wx * arm_y - wy * arm_x
 
     def limit_descent(self, vz):
         """Slow the descent (mm/s) near min_height; without a height, no descent at all."""
@@ -246,7 +271,9 @@ class XboxTeleop(Node):
         if self.command is not None:
             log.warn(f"Wait, the recorder is still busy with {self.command[0]}")
         elif not client.service_is_ready():
-            log.error("The demo recorder is not running: ./run.sh --il --xbox")
+            log.error(
+                "The demo recorder is not running: ./run.sh manipulation --il --xbox"
+            )
         elif name == "start" and not self.task:
             log.error("Write the task in the panel first")
         else:
@@ -298,8 +325,14 @@ class XboxTeleop(Node):
         tap_b = self._tap("B", buttons, last, idle)
         if self._tap("A", buttons, last, idle):
             self.ask_recorder("stop" if self.recording else "start")
-        elif self._held("A", buttons) >= DISCARD_PRESS and "A" not in self.used:
-            self.used.add("A")
+        both = buttons["A"] and buttons["B"]
+        if both:
+            self.used |= {"A", "B"}  # releasing them is not a tap
+        else:
+            self.used.discard("A+B")
+        held = self._held("A+B", {"A+B": both and idle})
+        if held >= DISCARD_PRESS and "A+B" not in self.used:
+            self.used.add("A+B")  # once per press
             if self.recording:
                 self.ask_recorder("discard")
 
@@ -359,9 +392,13 @@ class XboxTeleop(Node):
         speeds[0] -= buttons["DPAD_X"] * JOG_SPEED  # right is +1, the arm's +x is left
         if not data.axes["Z"] and not data.axes["RZ"]:
             speeds[2] -= buttons["DPAD_Y"] * JOG_SPEED
-        speeds[2] = self.limit_descent(speeds[2])
         speeds[3:] = [math.radians(s) for s in speeds[3:]]
         speeds[5] *= z_sign
+        lift = self.tilt_lift(speeds[3], speeds[4])
+        if lift is None:  # how much it lowers the fingertips is unknown
+            speeds[3] = speeds[4] = lift = 0.0
+        # Limits the fingertips, not the TCP: near min_height the arm rises as they tilt down
+        speeds[2] = self.limit_descent(speeds[2] + lift) - lift
         self.send_velocity(speeds)
 
 

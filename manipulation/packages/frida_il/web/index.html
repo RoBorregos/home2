@@ -78,11 +78,11 @@
     <div class="view">
       <img id="cam" alt="Arm camera">
       <img id="cam2" alt="Fixed RealSense" hidden>
-      <p id="nocam">No ZED image. Check that its container is running.</p>
+      <p id="nocam">No image from the ZED. Check that its container is running.</p>
     </div>
     <div class="player" id="player" hidden>
       <span id="playing"></span>
-      <input type="range" id="scrub" min="0" value="0" aria-label="Frame of the recording">
+      <input type="range" id="scrub" min="0" value="0" aria-label="Recording frame">
       <button id="live">Back to live</button>
     </div>
     <div class="joints" id="joints"></div>
@@ -92,7 +92,7 @@
     <div class="state" role="status"><strong id="arm">Connecting</strong><span id="hint"></span></div>
     <div class="controls">
       <button class="halt" id="cancel" hidden>Stop replay</button>
-      <div id="task"><label for="instruction">Task you will teach</label>
+      <div id="task"><label for="instruction">Task you are going to teach</label>
         <input type="text" id="instruction" placeholder="pick the cup and place it on the table" autocomplete="off"></div>
       <button class="record" id="start">Record demo</button>
       <p id="why" hidden></p>
@@ -107,7 +107,7 @@
   <section class="below">
     <div class="tools"><h2>Recordings</h2>
       <label>Replay speed <select id="speed"><option value="0.25">25%</option><option value="0.5" selected>50%</option><option value="1">100% (to_lerobot --speed 1)</option></select></label></div>
-    <div class="scroll"><table><thead><tr><th>Episode</th><th>Type</th><th>Task</th><th>Length</th><th>Joints that moved</th><th>Gripper</th><th></th></tr></thead><tbody id="episodes"></tbody></table></div>
+    <div class="scroll"><table><thead><tr><th>Episode</th><th>Type</th><th>Task</th><th>Duration</th><th>Joints that moved</th><th>Gripper</th><th></th></tr></thead><tbody id="episodes"></tbody></table></div>
     <p id="empty" hidden>No recordings yet. Write the task and record the first demo.</p>
   </section>
 </main>
@@ -139,7 +139,7 @@ async function run(name, body, done) {
   const r = await send(name, body);
   waiting = false;
   const stopped = r.message === 'replay stopped';
-  notice(r.ok ? done : stopped ? 'Replay stopped, not saved.' : `Failed: ${r.message}`, !r.ok && !stopped);
+  notice(r.ok ? done : stopped ? 'Replay stopped. Not saved.' : `Failed: ${r.message}`, !r.ok && !stopped);
   await poll(); loadEpisodes();
   return r.ok;
 }
@@ -156,14 +156,14 @@ function ask(title, text, yes) {
 }
 
 function armState() {
-  if (!s.online) return ['fault', 'Offline', 'The recorder does not answer. Do not touch the arm until it is back.'];
-  if (s.err) return ['fault', `Error C${s.err}`, 'The xArm is in error. Clear it on the arm before going on.'];
-  if (s.replaying) return ['auto', 'Moving by itself', 'Stay away from the arm.'];
-  if (s.ended) return ['locked', 'Demo ended', 'Save it or discard it.'];
-  if (s.recording) return ['rec', `Recording ${(s.frames / s.rate).toFixed(0)} s`, s.xbox ? 'Move it with the controller. Tap A saves, hold A discards.' : s.teach_mode ? 'Move the arm by hand. Hold it before saving.' : 'Teach mode is off.'];
-  if (s.xbox && s.mode === 5) return ['free', 'Xbox on', 'LB: gripper. D-pad: slow moves. Tap B: D-pad mode. Tap A: record. Hold Menu: table_stare. Hold View + Menu: off. Not recording yet.'];
-  if (s.mode === 2) return ['free', 'Free', 'You can move it by hand. Not recording yet.'];
-  if (s.mode === 1) return ['locked', 'Locked', s.xbox ? 'Hold View + Menu for half a second to take control.' : 'It holds its position.'];
+  const unsaved = s.ended ? ' The demo ended: save it or discard it.' : '';
+  if (!s.online) return ['fault', 'Offline', 'The recorder is not answering. Do not touch the arm until it is back.'];
+  if (s.err) return ['fault', `Error C${s.err}`, 'The xArm has an error. Clear it on the arm before going on.' + unsaved];
+  if (s.replaying) return ['auto', 'Moving on its own', 'Stay away from the arm.'];
+  if (s.recording && !s.ended) return ['rec', `Recording ${(s.frames / s.rate).toFixed(0)} s`, s.xbox ? 'Move it with the controller. Tap A saves, hold A + B discards.' : s.teach_mode ? 'Move the arm by hand. Hold it before saving.' : 'Teach mode is off.'];
+  if (s.xbox && s.mode === 5) return ['free', 'Xbox on', unsaved ? 'The controller still moves the arm.' + unsaved : 'LB: gripper. D-pad: slow moves. Tap B: D-pad mode. Tap A: record. Hold Menu: table_stare. Hold View + Menu: off. Not recording yet.'];
+  if (s.mode === 2) return ['free', 'Free', 'You can move it by hand.' + (unsaved || ' Not recording yet.')];
+  if (s.mode === 1) return ['locked', 'Locked', (s.xbox ? 'Hold View + Menu for half a second to take control.' : 'Holding its position.') + unsaved];
   return ['fault', s.mode == null ? 'No xArm data' : `Mode ${s.mode}`, 'The arm is not in a known mode. Check the driver.'];
 }
 
@@ -174,7 +174,7 @@ function draw() {
   $('cancel').hidden = !s.replaying;
   $('start').hidden = rec || s.replaying; $('stop').hidden = $('discard').hidden = !rec;
   $('task').hidden = s.replaying; $('instruction').disabled = rec;
-  const why = !s.online ? 'the recorder does not answer' : s.err ? 'the xArm is in error' : !s.camera ? 'no ZED image' : s.realsense === false ? 'no RealSense image'
+  const why = !s.online ? 'the recorder is not answering' : s.err ? 'the xArm has an error' : !s.camera ? 'no image from the ZED' : s.realsense === false ? 'no image from the RealSense'
     : s.xbox && s.mode !== 5 ? 'turn the Xbox controller on' : s.gripper == null ? 'open or close the gripper first, its state is unknown' : '';
   $('start').disabled = blocked || !!why; $('open').disabled = blocked || s.gripper === 0; $('close').disabled = blocked || s.gripper === 1;
   $('manual').hidden = !!s.xbox;
@@ -217,7 +217,7 @@ async function loadEpisodes() {
     for (const text of [e.index, e.kind === 'demo' ? `Demo (${e.control || 'hand'})` : `Replay of ${e.source}`, e.instruction || 'No task', `${e.seconds} s`, moved || 'None', e.grips ? `${e.grips} ${e.grips === 1 ? 'change' : 'changes'}` : 'No changes'])
       tr.insertCell().textContent = text;
     const last = tr.insertCell(), add = (label, act, cls) => { const b = document.createElement('button'); b.textContent = label; b.onclick = act; if (cls) b.className = cls; last.append(b); };
-    add('Watch', () => play(e));
+    add('View', () => play(e));
     if (e.kind === 'demo') add('Replay', () => replay(e), 'replay');
     return tr;
   }));
@@ -245,7 +245,7 @@ async function live() {
 }
 
 async function replay(e) {
-  if (!await ask(`Replay episode ${e.index}?`, 'Take any object out of the gripper: if the demo started with it open, the arm drops it. Put the objects back where the demo started. The arm goes straight to that start without avoiding obstacles, so stay away with the e-stop at hand.', 'Move the arm')) return;
+  if (!await ask(`Replay episode ${e.index}?`, 'The arm goes straight to the start of the demo and then repeats it. It does not avoid obstacles: clear the table, step back and keep the e-stop at hand. If the gripper is holding something, take it out first: it may open and drop it.', 'Move the arm')) return;
   if (player) $('live').click();
   run('replay', {index: e.index, speed: +$('speed').value}, 'Replay saved');
 }
@@ -257,19 +257,19 @@ async function saveTask() {
 }
 $('instruction').oninput = () => typed = true; $('instruction').onchange = saveTask;
 $('start').onclick = async () => {
-  if (!$('instruction').value.trim() && !await ask('Record without a task?', 'Fine to test the arm, but not to train: the dataset is chosen by that text.', 'Record without a task')) { $('instruction').focus(); return; }
+  if (!$('instruction').value.trim() && !await ask('Record without a task?', 'Fine to test the arm, but not to train: the model learns from that text.', 'Record without a task')) { $('instruction').focus(); return; }
   if (!await saveTask()) return;
-  if (s.mode !== 2 && s.teach_mode && !await ask('Hold the arm', 'Recording frees the arm, and it may sink under its weight.', 'I am holding it, record')) return;
+  if (s.mode !== 2 && s.teach_mode && !await ask('Hold the arm', 'It goes loose when the recording starts and can drop under its own weight.', 'I am holding it, record')) return;
   if (player) $('live').click();
   run('start', {}, 'Recording');
 };
 $('stop').onclick = () => run('stop', {}, 'Demo saved');
-$('discard').onclick = async () => { if (await ask('Discard this demo?', s.xbox ? 'This recording is lost.' : 'This recording is lost and the arm locks where it is.', 'Discard demo')) run('discard', {}, 'Demo discarded'); };
+$('discard').onclick = async () => { if (await ask('Discard this demo?', s.xbox ? 'The current recording is lost.' : 'The current recording is lost and the arm locks where it is.', 'Discard demo')) run('discard', {}, 'Demo discarded'); };
 $('open').onclick = () => run('gripper', {close: false}, '');
 $('close').onclick = () => run('gripper', {close: true}, '');
 $('manual').onclick = async () => {
   const free = s.mode !== 2;
-  if (free && !await ask('Hold the arm', 'Once free it may sink under its weight.', 'I am holding it, free it')) return;
+  if (free && !await ask('Hold the arm', 'It can drop under its own weight when freed.', 'I am holding it, free it')) return;
   run('manual', {free}, free ? 'Arm free' : 'Arm locked');
 };
 $('cancel').onclick = async () => { const r = await send('cancel'); notice(r.ok ? 'Stopping the replay' : `Failed: ${r.message}. Use the e-stop.`, !r.ok); };

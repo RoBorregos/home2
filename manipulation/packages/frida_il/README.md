@@ -7,7 +7,7 @@ Imitation-learning demos for FRIDA's xArm: move the arm by hand (teach mode), re
 On the robot, everything at once (ZED, arm driver, recorder and panel; it builds itself when needed, logs in `docker/manipulation/log/il`):
 
 ```bash
-./run.sh --il
+./run.sh manipulation --il
 ```
 
 Lock the arm in the panel before Ctrl+C: stopping the recorder does not leave manual mode.
@@ -15,10 +15,10 @@ Lock the arm in the panel before Ctrl+C: stopping the recorder does not leave ma
 With the Xbox controller (USB, on the Orin) instead of your hands, also recording the fixed RealSense:
 
 ```bash
-./run.sh --il --xbox
+./run.sh manipulation --il --xbox
 ```
 
-Hold View + Menu to take control ([buttons and `min_height`](../../README.md#submodules--pull-before-building)). Write the task in the panel, then tap A to record and again to save, or hold it 1 s to discard. Control stays on between demos: **turn it off (View + Menu) before reaching in**. That also ends the running demo, and a demo dropped for bad data turns it off by itself. Ctrl+C loses a demo that is not saved yet. These demos have no hands in view, so they need no replay.
+Hold View + Menu to take control ([buttons and `min_height`](../../README.md#submodules--pull-before-building)). Write the task in the panel, then tap A to record and again to save, or hold A + B 1 s to discard. Control stays on between demos: **turn it off (View + Menu) before reaching in**. That also ends the running demo, and a demo dropped for bad data turns it off by itself. Ctrl+C loses a demo that is not saved yet. These demos have no hands in view, so they need no replay.
 
 Or each part on its own:
 
@@ -43,14 +43,13 @@ A replay does not avoid obstacles: it goes straight to the demo start first. "St
 | Key | Does |
 |---|---|
 | `i` | Set the task instruction saved with the next demos |
-| `s` | Teach mode (xArm mode 2) and start recording; asks first |
-| `o` / `c` | Open / close the gripper (recorded as part of the action); needed once before the first demo, since its state cannot be read |
+| `s` | Teach mode (xArm mode 2) and start recording, asks first |
+| `c` / `o` | Close / open the gripper (recorded as part of the action); needed once before the first demo, since its state cannot be read |
 | `e` | Stop, save, back to mode 1 |
 | `d` | Drop the running demo, back to mode 1 |
-| `r` | Replay the last demo in mode 1 and record it as a `replay` episode; asks first |
-| `x` | Cancel the replay |
+| `r` | Replay the last demo in mode 1 and record it as a `replay` episode, asks first; any key stops it |
 
-Nothing else may command the arm while recording: stop the pick pipeline first. A demo is dropped if the images, the joints or the arm state stop, or the arm has an error.
+Nothing else may command the arm while recording: stop the pick pipeline first. A recording is dropped on its own if the images, the joints or the arm state stop arriving, the xArm reports an error or it leaves its mode. The arm then locks where it is, except after an error or without its state: lock it from the panel or with `d`.
 
 ## Data
 
@@ -71,7 +70,7 @@ Needs Python 3.12 and no ROS; `uv` installs LeRobot the first time.
 uv run manipulation/packages/frida_il/training/to_lerobot.py il_data il_data/lerobot_apple --task "pick apple"
 ```
 
-It takes the replays of that exact task, brings 25% and 50% replays to the same speed (`--speed`, default 0.5; 100% ones need `--speed 1`), cuts the still start and end, and skips broken or unevenly timed episodes. Leave out failed ones with `--exclude 8 10`.
+It takes the replays of that exact task, brings 25% and 50% replays to the same speed (`--speed`, default 0.5 like the recorder's `replay_speed`; faster replays are skipped, so use `--speed 1` for 100% ones), cuts the still start and end, and skips broken or unevenly timed episodes. Leave out failed ones with `--exclude 8 10`.
 
 For T-shirt folds, one task text per fold, first add the 12 points in the vision container (again after training better weights), then convert:
 

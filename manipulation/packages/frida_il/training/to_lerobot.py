@@ -98,7 +98,7 @@ def select(root: str, kind: str, task: str, speed: float, control: str):
             try:
                 demo_t, _, _ = episode_io.load(root, meta["source"])
             except episode_io.UNREADABLE:
-                print(f"skip {index}: its demo {meta['source']} is missing")
+                print(f"skip {index}: its demo {meta['source']} is missing or broken")
                 continue
             ratio = speed * t[-1] / demo_t[-1]
             step = round(ratio)
@@ -136,6 +136,8 @@ def main():
         choices=["xbox", "hand", "none"],
         help="how the demos of --kind demo were recorded",
     )
+    # Same default as replay_speed in demo_recorder. Frames can be dropped but not
+    # invented, so replays faster than this are skipped
     parser.add_argument(
         "--speed", type=float, default=0.5, help="replay speed of the dataset"
     )

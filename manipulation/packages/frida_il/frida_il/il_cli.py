@@ -1,23 +1,24 @@
 #!/usr/bin/env python3
-"""Keyboard client of demo_recorder; the panel shows more. Moving or freeing the arm asks first."""
+"""Keyboard client of demo_recorder: s start, e stop, d discard, c/o close/open gripper, r replay last, i instruction, q quit."""
 
+import json
 import os
 import select
 import sys
 import termios
+import time
 import tty
 
 import rclpy
 from rcl_interfaces.srv import SetParameters
 from rclpy.node import Node
 from rclpy.parameter import Parameter
+from rclpy.signals import SignalHandlerOptions
+from std_msgs.msg import String
 from std_srvs.srv import SetBool, Trigger
 from xarm_msgs.srv import SetInt16
 
-HELP = (
-    "[s] start  [e] stop+save  [d] discard  [o] open  [c] close gripper"
-    "  [r] replay last  [x] cancel replay  [i] instruction  [q] quit"
-)
+HELP = "[s] start  [e] stop+save  [d] discard  [c] close  [o] open gripper  [r] replay last  [i] instruction  [q] quit"
 
 
 class Cli(Node):
@@ -29,12 +30,20 @@ class Cli(Node):
                 ("s", "/il/start"),
                 ("e", "/il/stop"),
                 ("d", "/il/discard"),
-                ("x", "/il/cancel"),
             )
         }
         self.gripper = self.create_client(SetBool, "/il/gripper")
+        self.cancel = self.create_client(Trigger, "/il/cancel")
+        self.problem = ""
+        self.create_subscription(String, "/il/status", self._on_status, 1)
         self.replay = self.create_client(SetInt16, "/il/replay")
         self.params = self.create_client(SetParameters, "/demo_recorder/set_parameters")
+
+    def _on_status(self, msg: String):
+        problem = json.loads(msg.data).get("problem", "")
+        if problem and problem != self.problem:
+            print(f"DROPPED: {problem}. If the arm is still loose, [d] locks it")
+        self.problem = problem
 
     def call(self, client, request, timeout: float = 120.0) -> str:
         if not client.wait_for_service(timeout_sec=2.0):
@@ -51,6 +60,26 @@ class Cli(Node):
             return f"{'ok' if result.ret == 0 else 'FAILED'}: {result.message}"
         return "ok" if all(r.successful for r in result.results) else "FAILED"
 
+    def run_replay(self, fd) -> str:
+        """Replays the last demo; any key, or Ctrl+C, stops it."""
+        if not self.replay.wait_for_service(timeout_sec=2.0):
+            return "/il/replay unavailable (is demo_recorder running?)"
+        print("replaying the last demo, ANY KEY STOPS IT...")
+        future = self.replay.call_async(SetInt16.Request(data=-1))
+        end = time.monotonic() + 1800.0
+        while not future.done():
+            try:
+                rclpy.spin_once(self, timeout_sec=0.0)
+                stop = pressed(fd)
+            except KeyboardInterrupt:
+                stop = True
+            if time.monotonic() > end:
+                return f"no answer, stopping: {self.call(self.cancel, Trigger.Request(), 5.0)}"
+            if stop:
+                reply = self.call(self.cancel, Trigger.Request(), 5.0)
+                print(reply if reply.startswith("ok") else f"{reply}. USE THE E-STOP")
+        return self.describe(future.result())
+
     def set_instruction(self, text: str) -> str:
         request = SetParameters.Request(
             parameters=[Parameter("instruction", value=text).to_parameter_msg()]
@@ -58,60 +87,67 @@ class Cli(Node):
         return self.call(self.params, request, 5.0)
 
 
-def read_key(fd, timeout: float = 0.1) -> str:
-    """One key without Enter; returns '' after the timeout so the node can spin."""
-    ready, _, _ = select.select([fd], [], [], timeout)
-    return os.read(fd, 1).decode(errors="ignore").lower() if ready else ""
+def pressed(fd) -> bytes:
+    """Whatever was typed in the last 0.1 s, so the node can spin in between."""
+    ready, _, _ = select.select([fd], [], [], 0.1)
+    return os.read(fd, 64) if ready else b""
 
 
-def confirm(fd, question: str) -> bool:
-    print(f"{question} [y/N]")
+def read_key(fd) -> str:
+    """One key without Enter; arrows and pasted text are ignored."""
+    typed = pressed(fd)
+    return typed.decode(errors="ignore").lower() if len(typed) == 1 else ""
+
+
+def confirm(fd, text: str) -> bool:
+    print(f"{text} [y] yes, any other key no")
     termios.tcflush(fd, termios.TCIFLUSH)
-    return read_key(fd, 10.0) == "y"
+    while not (typed := pressed(fd)):
+        pass
+    if typed.lower() == b"y":
+        return True
+    print("nothing done")
+    return False
 
 
 def main(args=None):
-    rclpy.init(args=args)
+    # Ctrl+C must leave ROS up, or a running replay could not be cancelled
+    rclpy.init(args=args, signal_handler_options=SignalHandlerOptions.NO)
     cli = Cli()
     fd = sys.stdin.fileno()
     saved = termios.tcgetattr(fd)
-    replay = None  # future of the running replay
     print(HELP)
     try:
         tty.setcbreak(fd)
         while rclpy.ok():
             rclpy.spin_once(cli, timeout_sec=0.0)
-            if replay is not None and replay.done():
-                print(cli.describe(replay.result()))
-                replay = None
             key = read_key(fd)
-            if not key:
+            if key == "s" and not confirm(
+                fd, "The arm goes loose and can drop: hold it. Start?"
+            ):
                 continue
-            if key == "q":
-                break
-            if replay is not None and key != "x":
-                print("replay running: [x] cancels it")
-            elif key == "s" and not confirm(fd, "Free the arm and record? Hold it"):
-                print("not started")
-            elif key in cli.triggers:
+            if key in cli.triggers:
                 print(cli.call(cli.triggers[key], Trigger.Request()))
-            elif key in "oc":
+            elif key in ("c", "o"):
                 print(cli.call(cli.gripper, SetBool.Request(data=key == "c")))
             elif key == "r":
-                if not cli.replay.wait_for_service(timeout_sec=2.0):
-                    print("/il/replay unavailable (is demo_recorder running?)")
-                elif confirm(fd, "The arm will move and drop what it holds. Clear?"):
-                    print("replaying the last demo, [x] cancels")
-                    replay = cli.replay.call_async(SetInt16.Request(data=-1))
+                if confirm(
+                    fd,
+                    "The arm moves on its own, does not avoid obstacles and may drop"
+                    " what it holds. Clear the table and step back. Replay?",
+                ):
+                    print(cli.run_replay(fd))
             elif key == "i":
                 termios.tcsetattr(fd, termios.TCSADRAIN, saved)
                 text = input("instruction: ").strip()
                 tty.setcbreak(fd)
                 print(cli.set_instruction(text))
-            else:
+            elif key == "q":
+                break
+            elif key:
                 print(HELP)
-            # Keys typed while a command ran must not run after it
-            termios.tcflush(fd, termios.TCIFLUSH)
+            if key:  # keys typed during a command must not run after it
+                termios.tcflush(fd, termios.TCIFLUSH)
     except KeyboardInterrupt:
         pass
     finally:

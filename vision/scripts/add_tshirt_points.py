@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Adds the 12 T-shirt points to the recorded episodes of one task (./run.sh --il --xbox), for to_lerobot.py.
+"""Adds the 12 T-shirt points to the recorded episodes of one task (./run.sh manipulation --il --xbox), for to_lerobot.py.
 
 Run it in the vision container, and again with --weights after training better ones:
 

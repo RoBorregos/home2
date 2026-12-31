@@ -8,7 +8,7 @@ import zipfile
 import cv2
 import numpy as np
 
-# What a missing, half copied or truncated episode raises in load()
+# What load() raises on a missing, truncated or empty episode
 UNREADABLE = (OSError, ValueError, KeyError, EOFError, zipfile.BadZipFile)
 MAX_GAP = 0.3  # s between frames; LeRobot assumes they are evenly spaced
 
@@ -82,7 +82,10 @@ def load(root: str, index: int):
     data = np.load(os.path.join(path, "data.npz"))
     with open(os.path.join(path, "meta.json")) as f:
         meta = json.load(f)
-    return data["t"], data["state"], meta
+    t, state = data["t"], data["state"]
+    if len(t) < 2 or len(t) != len(state):
+        raise ValueError("data.npz has no usable rows")
+    return t, state, meta
 
 
 def save_points(path: str, points, names: list[str], weights: str):

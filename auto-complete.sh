@@ -6,7 +6,7 @@ _run_sh_autocomplete() {
 
     local areas="manipulation navigation hri vision integration frida_interfaces display realsense roudi"
     local inputs="--stop --down"
-    local tasks="--hric --ppc --gpsr --dlc --restaurant --finals --safety --il"
+    local tasks="--hric --ppc --gpsr --dlc --restaurant --finals --safety"
     local flags="--build --build-image --recreate --down --stop --help -h -d --upload-image --clean --clean-interfaces"
     
     # Add area specific flags
@@ -18,10 +18,7 @@ _run_sh_autocomplete() {
             flags="$flags --backup"
             ;;
         manipulation)
-            flags="$flags --teleop"
-            ;;
-        --il)
-            flags="$flags --xbox"
+            flags="$flags --teleop --il --xbox"
             ;;
         integration)
             # TODO: add other important scripts

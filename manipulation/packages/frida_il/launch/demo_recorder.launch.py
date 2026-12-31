@@ -14,7 +14,7 @@ def generate_launch_description():
         "data_dir": "/workspace/src/il_data",
         "joint_topic": "/xarm/joint_states",  # sim: /joint_states
         "rate": "15.0",
-        "replay_speed": "0.5",  # as --speed of to_lerobot.py
+        "replay_speed": "0.5",  # same as --speed in to_lerobot.py
         "xbox": "false",
         "realsense": "false",
     }

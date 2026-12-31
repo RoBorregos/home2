@@ -2,7 +2,7 @@
 """Records xArm demos for imitation learning: ZED frames + joints + gripper at a fixed rate.
 
 /il/start   teach mode (mode 2) and start an episode     /il/stop     save it, back to mode 1
-/il/discard drop the running episode, back to mode 1      /il/gripper  true closes, false opens
+/il/discard drop the running episode, back to mode 1      /il/gripper  data true: close, false: open
 /il/replay  (data = demo index, -1 = last) replays it in mode 1 and records the clean ZED view
 /il/cancel  stop a running replay                         /il/manual   free or lock the arm without recording
 /il/status  JSON at 5 Hz for il_ui.py
@@ -52,11 +52,12 @@ from xarm_msgs.srv import SetDigitalIO, SetInt16
 from frida_il import episode_io
 
 JOINTS = [f"joint{i}" for i in range(1, 7)]
-CONTROLLER_RESTART = 1.0  # s to restart the controller after mode 1, as the pick code
+READY_STATES = (0, 2)  # robot_states values of an idle arm
+CONTROLLER_RESTART = 1.0  # s, same as MODE1_MIN_WAIT in pick_and_place
 APPROACH_SPEED = 0.3  # rad/s of the joint farthest from the replay start
 GOAL_TIMEOUT = 5.0  # s the controller gets to accept a trajectory
 STALE = 0.5  # s without images or joints before the demo is dropped
-ROBOT_STALE = 1.0  # s, robot_states is slower
+ROBOT_STALE = 1.0  # s, robot_states only comes at 5 Hz
 
 
 def exclusive(handler):
@@ -92,12 +93,13 @@ class DemoRecorder(Node):
         self.control = "xbox" if self.xbox else "hand" if self.teach_mode else "none"
         self.realsense = self.declare_parameter("realsense", False).value
         self.declare_parameter("instruction", "")  # task text saved with each demo
-        # As to_lerobot.py; read at each replay
+        # Read at each replay; same default as --speed in to_lerobot.py
         self.declare_parameter("replay_speed", 0.5)
         controller = self.declare_parameter(
             "trajectory_action", "/xarm6_traj_controller/follow_joint_trajectory"
         ).value
 
+        # 150 Hz from the driver; /joint_states is only 10 Hz and would repeat values
         joint_topic = self.declare_parameter("joint_topic", "/xarm/joint_states").value
 
         self.bridge = CvBridge()
@@ -352,7 +354,7 @@ class DemoRecorder(Node):
         return ok
 
     def _keep_gripper(self) -> bool:
-        """Mode switches reset the tool output and open the gripper unless this is off."""
+        """Mode switches and arm stops reset the tool IO, opening the gripper, unless this is off."""
         reply = self._call(self.tgpio_reset, SetInt16.Request(data=0))
         if reply is None or reply.ret != 0:
             self.get_logger().error("the gripper may open during mode switches")
@@ -379,6 +381,7 @@ class DemoRecorder(Node):
             return False
         # A goal sent before the controller is back is rejected or aborted
         self._wait(lambda: False, CONTROLLER_RESTART)
+        self._wait(lambda: self.robot.state in READY_STATES, 2.0)
         return self.robot_mode == MOVEIT_MODE
 
     def _set_gripper(self, closed: int) -> bool:
@@ -525,12 +528,16 @@ class DemoRecorder(Node):
             self._goal.cancel_goal_async()
 
     def _set_gripper_service(self, request, response):
-        """data true: close; false: open. The message says the state it is left in."""
+        """data true: close, false: open."""
         if self.busy:
             response.message = "replay running"
             return response
         response.success = self._set_gripper(request.data)
-        response.message = {None: "unknown", 0: "open", 1: "closed"}[self.gripper]
+        response.message = (
+            ("closed" if request.data else "open")
+            if response.success
+            else "the gripper did not answer"
+        )
         return response
 
     # --- replay ---------------------------------------------------------
@@ -592,8 +599,8 @@ class DemoRecorder(Node):
         index = episode_io.last_index(self.root) if request.data < 0 else request.data
         try:
             t, state, meta = episode_io.load(self.root, index)
-        except episode_io.UNREADABLE:
-            response.ret, response.message = 1, f"no episode {index}"
+        except episode_io.UNREADABLE as error:
+            response.ret, response.message = 1, f"cannot read episode {index}: {error}"
             return response
         if meta.get("kind") != "demo":
             response.ret, response.message = 1, f"episode {index} is not a demo"
@@ -602,14 +609,17 @@ class DemoRecorder(Node):
         if problem:
             response.ret, response.message = 1, problem
             return response
-        if self.robot_mode not in (None, MOVEIT_MODE) and not (
-            self.teach_mode and self._back_to_moveit()
-        ):
-            response.ret, response.message = 1, "ARM NOT IN MODE 1"
-            return response
+        # Before the mode switch, so /il/cancel already works during it
         self.cancelled, self._goal, self.busy = False, None, True
         self.problem = ""
         try:
+            if self.robot_mode not in (None, MOVEIT_MODE) and not (
+                self.teach_mode and self._back_to_moveit()
+            ):
+                response.ret, response.message = 1, "ARM NOT IN MODE 1"
+                return response
+            if self.teach_mode:
+                self._keep_gripper()
             response.ret, response.message = self._run_replay(index, t, state, meta)
         finally:
             self.busy = False
@@ -619,6 +629,9 @@ class DemoRecorder(Node):
 
     def _run_replay(self, index, t, state, meta):
         """Approach the first pose, then stream the demo while recording a clean episode."""
+        problem = self._data_problem()  # the mode switch took a while
+        if self.cancelled or problem:
+            return 1, "replay stopped" if self.cancelled else problem
         with self.lock:
             current = [self.joints.get(j) for j in JOINTS]
         speed = self.get_parameter("replay_speed").value
@@ -647,13 +660,20 @@ class DemoRecorder(Node):
         self.episode["instruction"] = meta.get("instruction", "")
         if not self._send_trajectory(points):
             self.episode = None
-            return 1, "replay trajectory rejected"
+            return 1, self.problem or "replay trajectory rejected"
         # Gripper changes at their recorded times while the arm moves
-        began = self._now()
+        began, result = self._now(), self._goal.get_result_async()
+
+        def stopped() -> bool:
+            failed = (
+                result.done() and result.result().status != GoalStatus.STATUS_SUCCEEDED
+            )
+            return self.cancelled or failed
+
         for k in range(1, len(state)):
             if state[k, 6] != state[k - 1, 6]:
-                self._wait(lambda: self.cancelled, began + times[k] - self._now())
-                if self.cancelled:
+                # If the arm stopped before its time, leave the gripper as it is
+                if self._wait(stopped, began + times[k] - self._now()):
                     break
                 if not self._set_gripper(int(state[k, 6])):
                     self.problem = "the gripper did not answer"

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Xbox teleop, run inside the manipulation container by: ./run.sh manipulation --teleop
-# Arguments: the launch that starts the arm driver, if not the plain one (./run.sh --il --xbox)
+# Arguments: the launch that starts the arm driver, if not the plain one (./run.sh manipulation --il --xbox)
 PACKAGES=/workspace/src/manipulation/packages
 
 if ! python3 -c "import evdev, inputs"; then

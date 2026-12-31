@@ -1,4 +1,4 @@
-"""Arm driver, demo recorder and panel on the robot, without the pick pipeline (./run.sh --il [--xbox], where teleop.sh runs the Xbox node)."""
+"""Arm driver, demo recorder and panel on the robot, without the pick pipeline (./run.sh manipulation --il [--xbox], where teleop.sh runs the Xbox node)."""
 
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription

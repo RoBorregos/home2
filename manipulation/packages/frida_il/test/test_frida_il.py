@@ -418,6 +418,40 @@ def test_replay_is_dropped_when_the_gripper_fails(recorder, tmp_path):
     assert node.trajectory.goals == []  # not even the approach
 
 
+def test_cancel_works_while_the_arm_goes_back_to_mode_1(recorder, tmp_path):
+    node = replaying(recorder(), tmp_path)
+    node.arm(mode=2)
+    back = node._back_to_moveit
+
+    def cancelled_meanwhile():
+        assert call(node._cancel).success
+        return back()
+
+    node._back_to_moveit = cancelled_meanwhile
+    reply = call(node._replay, data=0)
+    assert reply.ret == 1 and reply.message == "replay stopped"
+    assert node.trajectory.goals == [] and not node.busy
+
+
+def test_the_gripper_stays_when_the_trajectory_is_aborted(recorder, tmp_path):
+    from action_msgs.msg import GoalStatus
+
+    node = replaying(recorder(), tmp_path, closes=True)
+    send = node.trajectory.send_goal_async
+
+    def abort_the_demo(goal):
+        future = send(goal)
+        if len(node.trajectory.goals) == 2:
+            result = future.result().get_result_async.return_value.result.return_value
+            result.status = GoalStatus.STATUS_ABORTED
+        return future
+
+    node.trajectory.send_goal_async = abort_the_demo
+    assert call(node._replay, data=0).ret == 1
+    assert [v for name, v in node.sent if name == "set_tgpio_digital"] == [0]
+    assert episode_io.next_index(str(tmp_path)) == 1
+
+
 def test_a_goal_accepted_too_late_is_cancelled(recorder, monkeypatch):
     from rclpy.task import Future
 
@@ -458,7 +492,7 @@ def pad(xbox_teleop):
     node._enter_mode = lambda *modes: node.modes.extend(modes) or True
     node.send_velocity = lambda speeds: node.sent.append(list(speeds))
     node.tip_height = lambda: 2.0
-    node.active = True
+    node.active, node.offset = True, [0.0] * 6
 
     def press(axes=(), delta=(0,) * 6, **buttons):
         names = ("START", "SELECT", "LB", "A", "B", "DPAD_X", "DPAD_Y")
@@ -470,7 +504,7 @@ def pad(xbox_teleop):
             delta=np.array(delta, float),
             buttons={**dict.fromkeys(names, 0), **buttons},
         )
-        node._on_robot(SimpleNamespace(mode=5, err=0))
+        node._on_robot(SimpleNamespace(mode=5, err=0, offset=node.offset))
         node.step()
         return node.sent[-1] if node.sent else None
 
@@ -574,27 +608,55 @@ def test_a_does_not_record_without_a_task(pad):
     assert pad.asked == []
 
 
-def test_holding_a_discards_once_and_does_not_save(pad, xbox_teleop, monkeypatch):
+def test_holding_a_and_b_discards_once_and_does_nothing_else(
+    pad, xbox_teleop, monkeypatch
+):
     monkeypatch.setattr(xbox_teleop, "DISCARD_PRESS", 0.05)
     pad.status("demo")
-    pad.press(A=1)
+    pad.press(A=1), pad.press(A=1, B=1)
     time.sleep(0.06)
-    pad.press(A=1), pad.press(A=1), pad.press()
+    pad.press(A=1, B=1), pad.press(A=1, B=1), pad.press(B=1), pad.press()
+    assert pad.asked == ["discard"] and not pad.dpad_mode
+    pad.press(A=1, B=1), pad.press(A=1), pad.press()  # too short
     assert pad.asked == ["discard"]
     pad.status("")
-    pad.press(A=1)
+    pad.press(A=1, B=1)
     time.sleep(0.06)
-    pad.press(A=1), pad.press()
-    assert pad.asked == ["discard"]  # a long press with nothing to discard
+    pad.press(A=1, B=1), pad.press()
+    assert pad.asked == ["discard"]  # nothing to discard
 
 
-def test_holding_a_to_tilt_does_not_touch_the_demo(pad, xbox_teleop, monkeypatch):
+def test_holding_a_before_tilting_does_not_touch_the_demo(
+    pad, xbox_teleop, monkeypatch
+):
     monkeypatch.setattr(xbox_teleop, "DISCARD_PRESS", 0.05)
     pad.status("demo")
-    pad.press(A=1), pad.press({"RY": 1.0}, (0, 0, 0, 30, 0, 0), A=1)
+    pad.press(A=1)
     time.sleep(0.06)
+    pad.press(A=1), pad.press({"RY": 1.0}, (0, 0, 0, 30, 0, 0), A=1)
     pad.press(A=1), pad.press()
     assert pad.asked == []
+
+
+@pytest.mark.parametrize("tcp", [0.0, 100.0, 170.0])  # mm from the flange
+def test_tilting_does_not_lower_the_fingertips_under_min_height(pad, tcp):
+    half = np.radians(120) / 2  # gripper 60 degrees from straight down
+    rotation = SimpleNamespace(x=np.sin(half), y=0.0, z=0.0, w=np.cos(half))
+    pad._fresh_tf = lambda *frames: SimpleNamespace(rotation=rotation)
+    pad.offset = [0.0, 0.0, tcp, 0.0, 0.0, 0.0]
+    limit = pad.get_parameter("min_height").value
+    drop = np.radians(30) * (170 - tcp) * np.sin(np.radians(120))  # of the tips, mm/s
+    down, up = (0, 0, 0, 30, 0, 0), (0, 0, 0, -30, 0, 0)
+    tilt = {"RY": 1.0}
+    assert pad.press(tilt, down)[2] == pytest.approx(0)  # far above: as asked
+    pad.tip_height = lambda: limit
+    assert pad.press(tilt, down)[2] == pytest.approx(drop)
+    assert pad.press(tilt, up)[2] == pytest.approx(0)
+
+
+def test_no_tilt_without_a_tf(pad):
+    pad._fresh_tf = lambda *frames: None
+    assert pad.press({"RY": 1.0}, (0, 0, 0, 30, 30, 10))[3:5] == [0, 0]
 
 
 def test_a_waits_for_the_previous_command(pad):
