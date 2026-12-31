@@ -9,6 +9,7 @@ Read this file top to bottom and you have the whole pick.
 import copy
 import time
 from dataclasses import dataclass, field, replace
+from itertools import chain
 from typing import Iterator, List, Optional, Tuple
 
 import numpy as np
@@ -35,7 +36,7 @@ from pick_and_place.pipelines.classification import (
     PICK_STRATEGY_RIM,
     resolve_pick_strategy,
 )
-from pick_and_place.pipelines.errors import PickAttemptFailed
+from pick_and_place.pipelines.errors import DriveTooFast, PickAttemptFailed
 from pick_and_place.pipelines.strategies import GraspCandidate, PickOutcome
 from pick_and_place.robot.geometry import (
     approach_axis,
@@ -579,8 +580,9 @@ def _run_strategy(arm, strategy, grasp_set: GraspSet):
         f"from {grasp_set.source}"
     )
 
-    failures = []
-    for candidate in _candidates(arm, profile, grasp_set):
+    failures, too_fast = [], []
+    # Second round, only for drives rejected as too fast: search other arm positions.
+    for candidate in chain(_candidates(arm, profile, grasp_set), too_fast):
         arm.check_abort()
         arm.set_context(f"{strategy.name} {candidate.label()}")
         try:
@@ -588,6 +590,8 @@ def _run_strategy(arm, strategy, grasp_set: GraspSet):
         except PickAttemptFailed as exc:
             log.warn(f"[{strategy.name} {candidate.label()}] {exc}")
             failures.append(f"{candidate.label()}: {exc}")
+            if isinstance(exc, DriveTooFast) and not candidate.search_arm_position:
+                too_fast.append(replace(candidate, search_arm_position=True))
 
     # One line carrying every attempt, so a failed pick is diagnosable without
     # scrolling back through the whole run.

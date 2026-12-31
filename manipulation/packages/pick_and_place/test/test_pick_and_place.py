@@ -47,6 +47,7 @@ from perception_3d.geometric_grasps import approaches, compartment_band
 from frida_pymoveit2.robots import xarm6
 from pick_and_place.manipulation_core import ManipulationCore
 from pick_and_place.pipelines import shelf as shelf_pipeline
+from pick_and_place.utils import self_collision_utils
 from pick_and_place.pipelines import (
     follow as follow_pipeline,
     pick as pick_pipeline,
@@ -174,6 +175,46 @@ def test_cartesian_approach_skips_a_drive_through_the_wrist_singularity(rate):
     with pytest.raises(PickAttemptFailed, match="singularity|no IK"):
         CartesianApproachPick(profile).attempt(arm, candidate())
     assert "move_to_pregrasp" not in arm.calls
+
+
+def test_other_arm_positions_are_only_tried_after_every_grasp_was_rejected():
+    strategy = build_strategies(load_profiles(PROFILES_PATH))[PICK_STRATEGY_GEOMETRIC]
+    grasps = pick_pipeline.GraspSet(poses=[make_pose(z=0.3)] * 2, scores=[0.9, 0.8])
+
+    arm = FakeArm(drive_rates=[1000.0])  # only the first grasp is too fast
+    assert pick_pipeline._run_strategy(arm, strategy, grasps)
+    assert "find_drive_start" not in arm.calls
+
+    # Both too fast, then 25 rad/m (twice the limit) from the arm position found.
+    arm = FakeArm(drive_rates=[1000.0, 1000.0, 25.0])
+    assert pick_pipeline._run_strategy(arm, strategy, grasps)
+    assert arm.calls.count("find_drive_start") == 1
+    assert arm.approaches[0][2] == pytest.approx(20.0)
+
+
+@pytest.mark.parametrize("others, found", [(5.0, 5.0), (25.0, 25.0), (999.0, None)])
+def test_find_drive_start_searches_other_arm_positions(monkeypatch, others, found):
+    """Fake IK: joint 6 holds how many rad/m joint 1 turns from that arm position."""
+
+    def compute_ik(client, pose, avoid_collisions, seed_joint_state, timeout_sec):
+        joints = list(seed_joint_state.position)
+        if avoid_collisions and joints[5] not in (30.0, others):
+            joints = [0.0] * 5 + [others if any(joints) else 30.0]
+        joints[0] = joints[5] * (0.5 - pose.pose.position.z)
+        return SimpleNamespace(
+            error_code=SimpleNamespace(val=1, SUCCESS=1),
+            solution=SimpleNamespace(
+                joint_state=SimpleNamespace(name=xarm6.joint_names(), position=joints)
+            ),
+        )
+
+    monkeypatch.setattr(self_collision_utils, "compute_ik", compute_ik)
+    now = SimpleNamespace(name=xarm6.joint_names(), position=[0.0] * 6)
+    max_rate = 28.0
+    start = self_collision_utils.find_drive_start(
+        None, make_pose(z=0.5), (0.0, 0.0, -1.0), 0.06, now, 12.5, max_rate
+    )
+    assert (start.position[5] if start else None) == found
 
 
 @pytest.mark.parametrize("mode1_restored", [True, False])

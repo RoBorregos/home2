@@ -5,10 +5,13 @@ from moveit_msgs.srv import GetPositionIK, GetStateValidity
 from moveit_msgs.msg import ContactInformation
 from frida_constants.manipulation_constants import GRASP_LINK_FRAME
 from frida_motion_planning.utils.ros_utils import wait_for_future
-from frida_pymoveit2.robots.xarm6 import MOVE_GROUP_ARM
+from frida_pymoveit2.robots.xarm6 import MOVE_GROUP_ARM, joint_names
+from sensor_msgs.msg import JointState
 
 IK_TIMEOUT_SEC = 0.2
 DRIVE_STEP = 0.005
+SEARCH_IK_TIMEOUT_SEC = 0.05
+SEARCH_TRIES = 12
 
 
 def compute_ik(
@@ -16,6 +19,7 @@ def compute_ik(
     pose_stamped,
     avoid_collisions: bool,
     seed_joint_state=None,
+    timeout_sec: float = IK_TIMEOUT_SEC,
 ):
     """
     Solve inverse kinematics for `pose_stamped`
@@ -39,7 +43,7 @@ def compute_ik(
     req.ik_request.pose_stamped = pose_stamped
     req.ik_request.avoid_collisions = avoid_collisions
     req.ik_request.timeout.sec = 0
-    req.ik_request.timeout.nanosec = int(IK_TIMEOUT_SEC * 1e9)
+    req.ik_request.timeout.nanosec = int(timeout_sec * 1e9)
     if seed_joint_state is not None:
         req.ik_request.robot_state.joint_state = seed_joint_state
 
@@ -130,7 +134,13 @@ def endpoint_self_collides(
 
 
 def drive_joint_rate(
-    compute_ik_client, pose_stamped: PoseStamped, direction, distance: float, seed=None
+    compute_ik_client,
+    pose_stamped: PoseStamped,
+    direction,
+    distance: float,
+    seed=None,
+    check_start: bool = True,
+    timeout_sec: float = IK_TIMEOUT_SEC,
 ):
     """Largest rad/m any joint needs along the drive (xArm C24 check); None without IK."""
     steps = int(np.ceil(distance / DRIVE_STEP - 1e-6))
@@ -142,7 +152,11 @@ def drive_joint_rate(
         pose.pose.position.y += float(direction[1]) * travelled
         pose.pose.position.z += float(direction[2]) * travelled
         response = compute_ik(
-            compute_ik_client, pose, avoid_collisions=step == 0, seed_joint_state=seed
+            compute_ik_client,
+            pose,
+            avoid_collisions=check_start and step == 0,
+            seed_joint_state=seed,
+            timeout_sec=timeout_sec,
         )
         if response is None or response.error_code.val != response.error_code.SUCCESS:
             return None
@@ -154,3 +168,45 @@ def drive_joint_rate(
             )
         previous = (travelled, joints)
     return rate
+
+
+def find_drive_start(
+    compute_ik_client,
+    pose_stamped,
+    direction,
+    distance: float,
+    current,
+    good_rate: float,
+    max_rate: float,
+):
+    """Joints at the pose whose drive needs the least rad/m; None if all exceed max_rate.
+
+    IK gives one arm position per seed, so it is seeded around the current joints,
+    nearest first, until a drive needs no more than ``good_rate``.
+    """
+    now = dict(zip(current.name, current.position))
+    now = np.array([now[name] for name in joint_names()])
+    offsets = np.random.default_rng(0).normal(0.0, 1.0, (SEARCH_TRIES, len(now)))
+    offsets[0] = 0.0
+    best, best_rate = None, max_rate
+    for offset in sorted(offsets, key=np.linalg.norm):
+        seed = JointState(name=joint_names(), position=(now + offset).tolist())
+        response = compute_ik(
+            compute_ik_client, pose_stamped, True, seed, SEARCH_IK_TIMEOUT_SEC
+        )
+        if response is None or response.error_code.val != response.error_code.SUCCESS:
+            continue
+        start = response.solution.joint_state
+        rate = drive_joint_rate(
+            compute_ik_client,
+            pose_stamped,
+            direction,
+            distance,
+            start,
+            timeout_sec=SEARCH_IK_TIMEOUT_SEC,
+        )
+        if rate is not None and rate <= best_rate:
+            best, best_rate = start, rate
+            if rate <= good_rate:
+                break
+    return best

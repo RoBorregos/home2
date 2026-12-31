@@ -151,7 +151,7 @@ class FakeArm:
         self.move_kwargs.append(kwargs)
         return self._next(self._move_to_pose_results, True)
 
-    def move_to_pregrasp(self, pose, velocity=None, allow_pose_goal=True):
+    def move_to_pregrasp(self, pose, velocity=None, allow_pose_goal=True, seed=None):
         self.calls.append("move_to_pregrasp")
         self.poses["move_to_pregrasp"].append(pose)
         return self._next(self._pregrasp_results, True)
@@ -247,9 +247,13 @@ class FakeArm:
         self.poses["endpoint_self_collides"].append(pose)
         return self._next(self._self_collides, False)
 
-    def drive_joint_rate(self, pose, direction, distance, seed=None):
+    def drive_joint_rate(self, pose, direction, distance, check_start=True):
         self.calls.append("drive_joint_rate")
         return self._next(self._drive_rates, 0.0)
+
+    def find_drive_start(self, pose, direction, distance, good_rate, max_rate):
+        self.calls.append("find_drive_start")
+        return object()
 
     # --- gripper and scene --------------------------------------------------
 

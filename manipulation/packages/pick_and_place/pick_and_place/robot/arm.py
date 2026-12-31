@@ -78,6 +78,7 @@ from pick_and_place.utils.grasp_utils import move_to_pregrasp_nearest_ik
 from pick_and_place.utils.self_collision_utils import (
     drive_joint_rate,
     endpoint_self_collides,
+    find_drive_start,
 )
 
 # xArm mode-machine timing. These describe the controller, not any particular
@@ -431,7 +432,11 @@ class RobotArm:
         return bool(goal_handle.get_result().result.success)
 
     def move_to_pregrasp(
-        self, pose, velocity: float = PICK_VELOCITY, allow_pose_goal: bool = True
+        self,
+        pose,
+        velocity: float = PICK_VELOCITY,
+        allow_pose_goal: bool = True,
+        seed=None,
     ) -> bool:
         """Move to a pre-grasp via the nearest IK solution.
 
@@ -442,7 +447,7 @@ class RobotArm:
             self._compute_ik_client,
             self._move_joints_client,
             pose,
-            latest_joint_state=self._latest_joint_state,
+            latest_joint_state=self._latest_joint_state if seed is None else seed,
             velocity=velocity,
             fallback_move_to_pose=self._move_to_pose_pair if allow_pose_goal else None,
             logger=self._log,
@@ -518,7 +523,7 @@ class RobotArm:
         )
 
     def drive_joint_rate(
-        self, pose, direction, distance: float, seed=None
+        self, pose, direction, distance: float, check_start: bool = True
     ) -> Optional[float]:
         """Largest rad/m any joint needs on the drive from ``pose``; None without IK."""
         return drive_joint_rate(
@@ -526,7 +531,22 @@ class RobotArm:
             pose,
             direction,
             distance,
-            self._latest_joint_state if seed is None else seed,
+            self._latest_joint_state,
+            check_start,
+        )
+
+    def find_drive_start(
+        self, pose, direction, distance: float, good_rate: float, max_rate: float
+    ) -> Optional[JointState]:
+        """Arm position at ``pose`` whose drive needs the least joint speed."""
+        return find_drive_start(
+            self._compute_ik_client,
+            pose,
+            direction,
+            distance,
+            self._latest_joint_state,
+            good_rate,
+            max_rate,
         )
 
     # ==================================================================
