@@ -191,6 +191,31 @@ def test_cartesian_approach_fails_when_the_gripper_never_closed(mode1_restored):
     assert closes == ([0.0] if mode1_restored else [])
 
 
+def test_cartesian_motion_is_in_base_link_on_a_tilted_mount():
+    """45 deg wedge: "down" must stay vertical, whatever way the arm's base points."""
+    mount = Rotation.from_euler("y", 45, degrees=True) * Rotation.from_euler(
+        "z", 90, degrees=True
+    )
+    sent = []
+    arm = RobotArm.__new__(RobotArm)
+    arm._mount = (mount, np.array([0.1, 0.0, 0.6]))
+    arm._cartesian_velocity_client = SimpleNamespace(
+        wait_for_service=lambda timeout_sec: True,
+        call_async=lambda request: (
+            sent.append(request) or SimpleNamespace(result=lambda: True)
+        ),
+    )
+    arm.wait_for_future = lambda future, timeout: True
+
+    arm._send_cartesian_velocity(20.0, "test", (0.0, 0.0, -1.0))
+    in_base = mount.apply(list(sent[0].speeds)[:3])
+    assert in_base == pytest.approx([0.0, 0.0, -20.0], abs=1e-4)
+
+    in_arm = mount.inv().apply([0.4, 0.1, 0.2]) * 1000.0
+    arm._latest_robot_state = SimpleNamespace(pose=[*in_arm, 0.0, 0.0, 0.0])
+    assert arm.tcp_xyz() == pytest.approx([0.5, 0.1, 0.8])
+
+
 def test_cylinders_stay_top_down_by_default():
     away, tangent = np.array([1.0, 0.0]), np.array([0.0, 1.0])
     found = approaches("cylindrical", away, tangent, away)
@@ -386,7 +411,7 @@ def test_a_shelf_pick_tries_the_frontal_grasp_and_backs_out(strategies):
     )
     assert success
     assert "detect_grasps" not in perception.calls  # GPD never needed
-    assert outcome.pick_pose.header.frame_id == "link_base"
+    assert outcome.pick_pose.header.frame_id == "base_link"
     # pre-grasp, straight in along the (tilted) approach, then a MoveIt path out
     ((direction, _, _),) = arm.approaches
     tilt = np.radians(SHELF_TUNING.pitches[0])

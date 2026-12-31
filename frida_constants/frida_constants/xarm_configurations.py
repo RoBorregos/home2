@@ -1,3 +1,5 @@
+import os
+
 FRONT_STARE = {
     "joints": {
         "joint1": -90.0,
@@ -240,3 +242,33 @@ XARM_CONFIGURATIONS = {
     "shelf_survey_high": SHELF_SURVEY_HIGH,
     "shelf_survey_low": SHELF_SURVEY_LOW,
 }
+
+# 45 deg arm wedge (FRIDA_ARM_WEDGE=true, see urdf/omnibase/robot.xacro). Only these two are
+# taught: every other pose above still points 45 deg too low on the tilted arm.
+WEDGE_TABLE_STARE = {
+    "joints": {
+        "joint1": -90.0,
+        "joint2": -106.0,
+        "joint3": -106.0,
+        "joint4": 0.0,
+        "joint5": 77.4,
+        "joint6": 45.0,
+    },
+    "degrees": True,
+}
+
+WEDGE_FLOOR_STARE = {
+    "joints": {
+        "joint1": -90.0,
+        "joint2": -50.0,
+        "joint3": -20.0,
+        "joint4": 0.0,
+        "joint5": -20.3,
+        "joint6": 45.0,
+    },
+    "degrees": True,
+}
+
+if os.environ.get("FRIDA_ARM_WEDGE") == "true":
+    XARM_CONFIGURATIONS["table_stare"] = WEDGE_TABLE_STARE
+    XARM_CONFIGURATIONS["floor_stare"] = WEDGE_FLOOR_STARE

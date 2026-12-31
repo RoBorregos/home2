@@ -358,10 +358,10 @@ def _shelf_frontal_set(arm, perceived: Perceived, shelf) -> Optional[GraspSet]:
             f"cluster ({len(points)} points) does not fit; using GPD"
         )
         return None
-    # The cartesian approach drives the xArm TCP, whose frame is link_base.
-    poses = [arm.to_frame(pose, "link_base") for pose in poses]
+    # RobotArm takes cartesian directions in base_link.
+    poses = [arm.to_frame(pose, "base_link") for pose in poses]
     if None in poses:
-        arm.logger.warn("Shelf frontal grasp: no TF to link_base; using GPD")
+        arm.logger.warn("Shelf frontal grasp: no TF to base_link; using GPD")
         return None
     first = poses[0].pose.position
     arm.logger.info(

@@ -195,7 +195,7 @@ class FakeArm:
 
         return look_at(source, target)
 
-    def link_pose(self, link, frame="link_base"):
+    def link_pose(self, link, frame="base_link"):
         self.calls.append(f"link_pose:{link}")
         return self._link_pose
 

@@ -117,7 +117,7 @@ PEAK_GRID_RES = 0.05
 PEAK_NBR = 3
 
 TOP_DOWN = np.array([0.0, 0.0, -1.0])
-DEFAULT_CLOSING_AXIS = np.array([0.0, -1.0, 0.0])
+DEFAULT_CLOSING_AXIS = np.array([1.0, 0.0, 0.0])
 
 TILT_NAMES = {0: "top", 45: "diagonal", 90: "front"}
 SHAPE_CLASS = {
@@ -146,7 +146,7 @@ class Intrinsics:
 
 @dataclass(frozen=True)
 class Scene:
-    """One depth frame with its bbox and the transforms to work in link_base."""
+    """One depth frame with its bbox and the transforms to work in base_link."""
 
     depth: np.ndarray
     intrinsics: Intrinsics

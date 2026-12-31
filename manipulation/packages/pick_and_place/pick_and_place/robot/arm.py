@@ -65,6 +65,7 @@ from moveit_msgs.srv import GetPositionIK, GetStateValidity
 from rclpy.action import ActionClient
 from rclpy.duration import Duration
 from rclpy.qos import HistoryPolicy, QoSProfile, ReliabilityPolicy
+from scipy.spatial.transform import Rotation
 from sensor_msgs.msg import JointState
 from std_msgs.msg import Bool
 from std_srvs.srv import Empty, SetBool, Trigger
@@ -137,6 +138,7 @@ class RobotArm:
         self._latest_joint_state: Optional[JointState] = None
         self._latest_robot_state: Optional[RobotMsg] = None
         self._estop = False
+        self._mount = None  # link_base in base_link, read once from TF
         self._scene_snapshot = []
         # True while a velocity command is in flight (face follow sends one at a time)
         self.joint_velocity_busy = False
@@ -284,7 +286,7 @@ class RobotArm:
     def joint_state(self) -> Optional[JointState]:
         return self._latest_joint_state
 
-    def link_pose(self, link: str, frame: str = "link_base") -> Optional[PoseStamped]:
+    def link_pose(self, link: str, frame: str = "base_link") -> Optional[PoseStamped]:
         """Where ``link`` is now, in ``frame``; None without TF."""
         try:
             transform = self.tf_buffer.lookup_transform(
@@ -315,11 +317,29 @@ class RobotArm:
         """The pose at ``source`` whose x axis points at ``target``."""
         return look_at(source, target)
 
+    def _mount_transform(self) -> Optional[tuple]:
+        """(rotation, xyz) of the xArm's own frame (link_base) in base_link."""
+        if self._mount is None:
+            pose = self.link_pose("link_base")
+            if pose is None:
+                return None
+            p, q = pose.pose.position, pose.pose.orientation
+            self._mount = (
+                Rotation.from_quat([q.x, q.y, q.z, q.w]),
+                np.array([p.x, p.y, p.z]),
+            )
+        return self._mount
+
     def tcp_xyz(self) -> Optional[np.ndarray]:
-        """Current tool-centre-point XYZ in metres, or None if unknown."""
-        if self._latest_robot_state is None:
+        """Current tool-centre-point XYZ in base_link metres, or None if unknown."""
+        mount = self._mount_transform()
+        if self._latest_robot_state is None or mount is None:
             return None
-        return np.array(self._latest_robot_state.pose[:3]) / 1000.0
+        rotation, origin = mount
+        return (
+            rotation.apply(np.array(self._latest_robot_state.pose[:3]) / 1000.0)
+            + origin
+        )
 
     def tip_offset(self, param_name: str) -> float:
         """Read a tip-offset ROS parameter by name."""
@@ -713,8 +733,14 @@ class RobotArm:
         if not self._cartesian_velocity_client.wait_for_service(timeout_sec=2.0):
             raise PickHardwareError(f"[{label}] vc_set_cartesian_velocity unavailable")
 
+        mount = self._mount_transform()
+        if mount is None:
+            raise PickHardwareError(f"[{label}] no TF base_link -> link_base")
+
         request = MoveVelocity.Request()
-        request.speeds = [*(speed_mm_s * np.asarray(direction)), 0.0, 0.0, 0.0]
+        # ``direction`` is in base_link; the controller moves along the arm's own axes.
+        arm_direction = mount[0].inv().apply(direction)
+        request.speeds = [*(speed_mm_s * arm_direction), 0.0, 0.0, 0.0]
         request.is_tool_coord = False
         request.duration = 0.0
 
@@ -925,7 +951,7 @@ class RobotArm:
         speed_mm_s: float,
         close_on_reach: bool = False,
     ) -> bool:
-        """Drive distance_m along a unit direction, closed on the TCP position."""
+        """Drive distance_m along a unit direction in base_link, closed on the TCP."""
         label = "CartesianApproach"
         direction = np.asarray(direction)
         self._log.info(

@@ -319,6 +319,20 @@
     <disable_collisions link1="base_link" link2="link_base" reason="Adjacent"/>
     <disable_collisions link1="base_link" link2="link1" reason="Never"/>
 
+    <!-- 45 deg wedge between the chassis and the arm (urdf/omnibase/robot.xacro) -->
+    <xacro:arg name="arm_wedge" default="$(optenv FRIDA_ARM_WEDGE false)"/>
+    <xacro:if value="$(arg arm_wedge)">
+      <disable_collisions link1="arm_wedge" link2="base_link" reason="Adjacent"/>
+      <disable_collisions link1="arm_wedge" link2="link_base" reason="Adjacent"/>
+      <disable_collisions link1="arm_wedge" link2="link1" reason="Never"/>
+      <disable_collisions link1="arm_wedge" link2="wheel_FL" reason="Never"/>
+      <disable_collisions link1="arm_wedge" link2="wheel_FR" reason="Never"/>
+      <disable_collisions link1="arm_wedge" link2="wheel_RL" reason="Never"/>
+      <disable_collisions link1="arm_wedge" link2="wheel_RR" reason="Never"/>
+      <disable_collisions link1="arm_wedge" link2="lidar_front" reason="Never"/>
+      <disable_collisions link1="arm_wedge" link2="lidar_rear" reason="Never"/>
+    </xacro:if>
+
     <!-- wheels are at floor level under the chassis corners: unreachable by the
          arm, so disable against every arm link -->
     <disable_collisions link1="wheel_FL" link2="link_base" reason="Never"/>
