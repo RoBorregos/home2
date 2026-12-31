@@ -94,6 +94,13 @@ def strategies():
 SHELF_TUNING = load_profiles(PROFILES_PATH)[PICK_STRATEGY_SHELF].shelf
 
 
+@pytest.fixture(autouse=True)
+def no_wedge(monkeypatch):
+    """The arm without the 45 deg wedge, whatever the environment; wedge tests turn it on."""
+    monkeypatch.setattr(place_pipeline, "ARM_WEDGE", False)
+    monkeypatch.setattr(shelf_pipeline, "ARM_WEDGE", False)
+
+
 def candidate(z=0.3, score=0.9):
     return GraspCandidate(
         pose=make_pose(z=z), score=score, pose_index=0, alternative_index=0
@@ -710,7 +717,7 @@ def test_a_failed_shelf_place_climbs_a_rung_instead_of_releasing_short():
 
 @pytest.mark.parametrize("straight_in", [False, True])
 def test_shelf_place_goes_in_straight_only_when_asked(straight_in):
-    arm = FakeArm()
+    arm = FakeArm(link_pose=make_pose())
     place_pipeline.execute(
         arm,
         place_perception(),
@@ -722,6 +729,60 @@ def test_shelf_place_goes_in_straight_only_when_asked(straight_in):
     pre, final = arm.move_kwargs[:2]
     assert "planner_id" not in pre  # reaching the pre-place is a free plan
     assert (final.get("planner_id") == CARTESIAN_PLANNER) is straight_in
+    back = arm.move_kwargs[2:]  # after the release, back out along the same line
+    assert [b["planner_id"] for b in back] == [CARTESIAN_PLANNER] * straight_in
+
+
+def test_a_cut_way_back_still_returns_to_table_stare():
+    arm = FakeArm(move_to_pose_results=[True, True, False], link_pose=make_pose())
+    assert place_pipeline.execute(
+        arm,
+        place_perception(),
+        params(is_shelf=True),
+        held(),
+        straight_in=True,
+        shelf=make_shelf(),
+    )
+    assert arm.named_positions == ["table_stare"]
+
+
+@pytest.mark.parametrize(
+    "pitch, board, placed", [(0.0, 0.39, 0.0), (20.0, 0.39, 20.0), (10.0, 1.05, 0.0)]
+)
+def test_a_wedge_shelf_place_repeats_the_pick_angle(monkeypatch, pitch, board, placed):
+    monkeypatch.setattr(place_pipeline, "ARM_WEDGE", True)
+    q = Rotation.from_euler("y", 90 + pitch, degrees=True).as_quat()
+    pick = place_pipeline.set_quaternion(make_pose(z=0.5), q)
+    pick.header.frame_id = "base_link"
+    arm = FakeArm(link_pose=make_pose())
+    assert place_pipeline.execute(
+        arm,
+        place_perception(heatmap_point=make_point(z=board)),
+        params(is_shelf=True, table_height=board),
+        PickOutcome(pick_pose=pick, object_pick_height=0.1),
+        straight_in=True,
+        shelf=make_shelf(),
+    )
+    final = arm.poses["move_to_pose"][1].pose
+    o = final.orientation
+    aim = Rotation.from_quat([o.x, o.y, o.z, o.w]).apply([0, 0, 1])
+    assert np.degrees(np.arcsin(-aim[2])) == pytest.approx(placed, abs=1.0)
+    held_z = final.position.z + place_pipeline.SHELF_PLACE_OBJECT_OFFSET * aim[2]
+    assert held_z == pytest.approx(board + 0.1, abs=1e-6)  # same height at any angle
+    assert arm.named_positions == ["shelf_survey_low", "table_stare"]
+
+
+@pytest.mark.parametrize(
+    "height, pose", [(0.39, "shelf_survey_low"), (1.05, "shelf_survey_high")]
+)
+def test_a_wedge_place_looks_from_a_survey_pose(monkeypatch, height, pose):
+    monkeypatch.setattr(shelf_pipeline, "ARM_WEDGE", True)
+    arm = FakeArm(named_position_results=[False, True])  # a stray voxel, then clear
+    shelf = make_shelf()
+    shelf.levels = [make_board(height)]
+    assert shelf_pipeline.face_level(arm, shelf, 1, for_place=True)
+    assert arm.named_positions == [pose, pose]
+    assert "move_to_pose" not in arm.calls
 
 
 def test_a_cut_straight_place_falls_back_to_a_free_plan_on_the_same_rung():
@@ -735,7 +796,7 @@ def test_a_cut_straight_place_falls_back_to_a_free_plan_on_the_same_rung():
         straight_in=True,
         shelf=make_shelf(),
     )
-    pre, straight, free = arm.poses["move_to_pose"]
+    pre, straight, free = arm.poses["move_to_pose"][:3]
     assert straight.pose.position == free.pose.position
     assert "planner_id" not in arm.move_kwargs[2]
 

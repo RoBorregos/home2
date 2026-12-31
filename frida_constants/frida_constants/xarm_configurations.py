@@ -273,8 +273,8 @@ WEDGE_FLOOR_STARE = {
 WEDGE_NAV_POSE = {
     "joints": {
         "joint1": -90.0,
-        "joint2": -115.0,
-        "joint3": -73.0,
+        "joint2": -112.0,
+        "joint3": -76.0,
         "joint4": 0.0,
         "joint5": 38.0,
         "joint6": 45.0,
@@ -299,8 +299,8 @@ WEDGE_SHELF_SURVEY_HIGH = {
 WEDGE_SHELF_SURVEY_LOW = {
     "joints": {
         "joint1": -90.0,
-        "joint2": -115.0,
-        "joint3": -40.0,
+        "joint2": -112.0,
+        "joint3": -43.0,
         "joint4": 0.0,
         "joint5": 23.0,
         "joint6": 45.0,
@@ -321,7 +321,8 @@ WEDGE_FOLLOW_POSE = {
     "degrees": True,
 }
 
-if os.environ.get("FRIDA_ARM_WEDGE") == "true":
+ARM_WEDGE = os.environ.get("FRIDA_ARM_WEDGE") == "true"
+if ARM_WEDGE:
     XARM_CONFIGURATIONS["front_stare"] = WEDGE_FOLLOW_POSE
     XARM_CONFIGURATIONS["carry_pose"] = WEDGE_FOLLOW_POSE
     XARM_CONFIGURATIONS["table_stare"] = WEDGE_TABLE_STARE

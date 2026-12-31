@@ -24,18 +24,27 @@ from frida_constants.manipulation_constants import (
     SLOW_VELOCITY,
     TRASH_BIN_NAME,
 )
+from frida_constants.xarm_configurations import ARM_WEDGE
 from frida_interfaces.srv import HeatmapPlace, PlacePerceptionService
 from frida_motion_planning.utils.ros_utils import wait_for_future
 from geometry_msgs.msg import PoseStamped
+from scipy.spatial.transform import Rotation
 from sensor_msgs_py import point_cloud2
 from transforms3d.quaternions import quat2mat
 
 from pick_and_place.pipelines.strategies import PickOutcome
-from pick_and_place.robot.geometry import inset_extent, keep_up_quat, set_quaternion
+from pick_and_place.robot.geometry import (
+    approach_axis,
+    inset_extent,
+    keep_up_quat,
+    set_quaternion,
+)
 
 # Pull the shelf place toward the front so the arm and camera clear the ceiling.
 SHELF_PLACE_DEPTH_BACK = 0.07
 SHELF_PLACE_OBJECT_OFFSET = GRIPPER_REACH - 0.03  # held object ahead of link_eef
+SHELF_PLACE_LEVEL_ABOVE = 1.0  # m, wedge: a place point above this is entered level
+SHELF_PLACE_MAX_PITCH = 30.0  # deg, a steeper pick is placed level
 # URDF gripper_grasp_joint: grasp frame = link_eef rotated this much about Z.
 GRASP_FRAME_YAW_FROM_EEF = -np.pi / 4
 
@@ -102,7 +111,10 @@ def execute(
             log.error("Shelf place needs a shelf scan from where the robot stands")
             return False
         bounds = _shelf_place_bounds(arm, place_pose, shelf)
-        shelf_quat = _shelf_place_quat(arm, pick_outcome)
+        shelf_quat = _shelf_place_quat(arm, pick_outcome, place_pose.pose.position.z)
+        if ARM_WEDGE:  # tilted down, the held object hangs lower than the wrist
+            down = -Rotation.from_quat(shelf_quat).apply([0.0, 0.0, 1.0])[2]
+            place_pose.pose.position.z += SHELF_PLACE_OBJECT_OFFSET * down
 
     reached = _reach_place_pose(
         arm,
@@ -118,6 +130,8 @@ def execute(
         with arm.phase("release"):
             arm.detach_pick_objects()
             arm.open_gripper(settle_s=RELEASE_SETTLE)
+        if place_params.is_shelf and straight_in:
+            _back_out(arm)
 
     returned = False
     try:
@@ -166,7 +180,7 @@ def _shelf_place_bounds(arm, place_pose: PoseStamped, shelf) -> Optional[tuple]:
     return min_x, max_x, min_y, max_y
 
 
-def _shelf_place_quat(arm, pick_outcome: PickOutcome):
+def _shelf_place_quat(arm, pick_outcome: PickOutcome, height: float = 0.0):
     """EE-link orientation that keeps the object's "up" as held at the pick.
 
     Same approach as AIM_STRAIGHT_FRONT_QUAT, rolled about it; that quaternion as is
@@ -176,9 +190,14 @@ def _shelf_place_quat(arm, pick_outcome: PickOutcome):
     if pose is None or pose.header.frame_id not in ("base_link", "link_base"):
         return AIM_STRAIGHT_FRONT_QUAT
     q = pose.pose.orientation
-    quat = keep_up_quat(
-        [q.x, q.y, q.z, q.w], AIM_STRAIGHT_FRONT_QUAT, GRASP_FRAME_YAW_FROM_EEF
-    )
+    aim = AIM_STRAIGHT_FRONT_QUAT
+    # The tilted arm cannot enter a low board level, nor back out of a high one tilted.
+    low = height < SHELF_PLACE_LEVEL_ABOVE
+    if ARM_WEDGE and low and pose.header.frame_id == "base_link":
+        pitch = np.degrees(np.arcsin(np.clip(-approach_axis(pose)[2], -1.0, 1.0)))
+        if 0.0 < pitch <= SHELF_PLACE_MAX_PITCH + 1.0:
+            aim = Rotation.from_euler("y", 90 + pitch, degrees=True).as_quat()
+    quat = keep_up_quat([q.x, q.y, q.z, q.w], aim, GRASP_FRAME_YAW_FROM_EEF)
     if quat is None:
         return AIM_STRAIGHT_FRONT_QUAT
     arm.logger.info("Shelf place: orientation keeps the object as picked")
@@ -197,7 +216,8 @@ def _reach_place_pose(
     """Try a ladder of increasing heights until one is reachable.
 
     No retract afterwards (mirroring the shelf pick): the cartesian retract left
-    the wrist wound and the following table_stare then aborted.
+    the wrist wound and the following table_stare then aborted. ``straight_in``
+    does back out, the way it came in (``_back_out``).
     """
     log = arm.logger
     count, step = SHELF_LADDER if is_shelf else table_ladder
@@ -245,6 +265,28 @@ def _reach_place_pose(
 
     log.error("Failed to reach any place pose")
     return False
+
+
+def _back_out(arm) -> None:
+    """Straight back to the pre-place, so table_stare is not planned from inside the shelf."""
+    target = arm.link_pose(EEF_LINK_NAME)
+    if target is None:
+        return
+    with arm.phase("shelf_exit"):
+        for _ in range(2):
+            if arm.move_to_pose(
+                _offset_along_local_z(target, SHELF_POSITION_PREPLACE_POSE),
+                velocity=SLOW_VELOCITY,
+                planner_id=CARTESIAN_PLANNER,
+                target_link=EEF_LINK_NAME,
+            ):
+                if ARM_WEDGE:  # table_stare directly grazes the board above
+                    arm.move_to_named_position(
+                        "shelf_survey_low", velocity=FAST_VELOCITY
+                    )
+                return
+            arm.clear_octomap()  # a stray voxel cuts the line; the scan boxes stay
+        arm.logger.warn("No straight way back; the return plans around the boxes")
 
 
 def _place_pose_pair(

@@ -18,9 +18,13 @@ from frida_constants.manipulation_constants import (
     SHELF_SURVEY_POSES,
     SHELF_SURVEY_SETTLE,
 )
+from frida_constants.xarm_configurations import ARM_WEDGE
 from frida_pymoveit2.robots import xarm6
 from perception_3d.geometric_grasps import SHELF_BAND_DOWN_TOLERANCE
 from geometry_msgs.msg import PointStamped
+
+
+SURVEY_HIGH_ABOVE = 0.9  # m, shelf_survey_low cannot see the top of a higher board
 
 
 @dataclass
@@ -192,6 +196,8 @@ def face_level(arm, shelf: ShelfScan, level: int, for_place: bool = False) -> bo
     from near the base for a place."""
     board = shelf.levels[level - 1]
     with arm.phase(f"face_level_{level}"):
+        if for_place and ARM_WEDGE:
+            return _survey_view(arm, board.height)
         if for_place:
             # From a pick's viewing pose MoveIt finds no IK for the pre-place.
             arm.move_to_named_position("front_stare", velocity=FAST_VELOCITY)
@@ -213,6 +219,18 @@ def face_level(arm, shelf: ShelfScan, level: int, for_place: bool = False) -> bo
             velocity=FAST_VELOCITY,
             target_link=xarm6.camera_frame_name(),
         )
+
+
+def _survey_view(arm, height: float) -> bool:
+    """See a board for a place from a survey pose: the wedge reaches no view from the base."""
+    pose = SHELF_SURVEY_POSES[0 if height > SURVEY_HIGH_ABOVE else 1]
+    for _ in range(2):
+        arm.clear_octomap()  # a stray voxel stops the move; the scan boxes stay
+        if arm.move_to_named_position(pose, velocity=FAST_VELOCITY):
+            arm.clear_octomap()
+            arm.clock.sleep(SHELF_LEVEL_SETTLE)  # the octomap fills in again
+            return True
+    return False
 
 
 def _edge_view(board, centre, tuning) -> PointStamped:

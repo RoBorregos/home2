@@ -10,6 +10,7 @@ to a pipeline. The pipelines (``pipelines/pick.py``, ``place.py``, ``pour.py``,
 """
 
 import copy
+import os
 import threading
 
 import numpy as np
@@ -85,7 +86,10 @@ class ManipulationCore(Node):
         self.declare_parameter("pick_method", "auto")
         # Shelf speed-ups to try on the robot one at a time (defaults: as validated).
         self.declare_parameter("shelf_acceleration", SHELF_ACCELERATION)
-        self.declare_parameter("shelf_place_straight", False)
+        # Straight into the shelf and back out; on by default with the 45 deg wedge.
+        self.declare_parameter(
+            "shelf_place_straight", os.environ.get("FRIDA_ARM_WEDGE") == "true"
+        )
         self.add_on_set_parameters_callback(self._validate_parameters)
 
         self.arm = RobotArm(self)
