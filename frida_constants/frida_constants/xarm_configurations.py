@@ -243,8 +243,8 @@ XARM_CONFIGURATIONS = {
     "shelf_survey_low": SHELF_SURVEY_LOW,
 }
 
-# 45 deg arm wedge (FRIDA_ARM_WEDGE=true, see urdf/omnibase/robot.xacro). Only the ones
-# below are taught: every other pose above still points 45 deg too low on the tilted arm.
+# 45 deg arm wedge (FRIDA_ARM_WEDGE=true, see urdf/omnibase/robot.xacro). Every pose
+# above has one below except place_floor_left/right, still 45 deg too low on the tilted arm.
 WEDGE_TABLE_STARE = {
     "joints": {
         "joint1": -90.0,
@@ -378,6 +378,70 @@ WEDGE_FRONT_STARE_CARRY_BAG = {
     "degrees": True,
 }
 
+# Looks at 0.70 m from base_link on a 0.75 m table, where the tilted arm picks best
+WEDGE_PICK_STARE_AT_TABLE = {
+    "joints": {
+        "joint1": -90.0,
+        "joint2": -76.0,
+        "joint3": -132.0,
+        "joint4": 0.0,
+        "joint5": 84.0,
+        "joint6": 45.0,
+    },
+    "degrees": True,
+}
+
+# Handing poses: same tool angles as without the wedge, about 11 cm further forward
+WEDGE_TAKE_OBJECT = {
+    "joints": {
+        "joint1": -90.0,
+        "joint2": -92.0,
+        "joint3": -32.0,
+        "joint4": 0.0,
+        "joint5": 36.0,
+        "joint6": 45.0,
+    },
+    "degrees": True,
+}
+
+WEDGE_RECEIVE_OBJECT = {
+    "joints": {
+        "joint1": -90.0,
+        "joint2": -108.0,
+        "joint3": -60.0,
+        "joint4": 0.0,
+        "joint5": 28.0,
+        "joint6": 45.0,
+    },
+    "degrees": True,
+}
+
+# Right side: same camera angle, 24 cm further forward; turns the wrist, not joint1
+WEDGE_LOOK_SIDE_STARE = {
+    "joints": {
+        "joint1": -85.0,
+        "joint2": -94.0,
+        "joint3": -85.0,
+        "joint4": -91.0,
+        "joint5": 94.0,
+        "joint6": 90.0,
+    },
+    "degrees": True,
+}
+
+# Gripper straight down on the right, fingertips 0.92 m high to clear a table in front
+WEDGE_LOOK_SIDE_LOW_STARE = {
+    "joints": {
+        "joint1": -31.0,
+        "joint2": -95.0,
+        "joint3": -107.0,
+        "joint4": -80.0,
+        "joint5": 139.0,
+        "joint6": 16.0,
+    },
+    "degrees": True,
+}
+
 ARM_WEDGE = os.environ.get("FRIDA_ARM_WEDGE") == "true"
 if ARM_WEDGE:
     XARM_CONFIGURATIONS["front_stare"] = WEDGE_FOLLOW_POSE
@@ -390,5 +454,10 @@ if ARM_WEDGE:
     XARM_CONFIGURATIONS["table_stare"] = WEDGE_TABLE_STARE
     XARM_CONFIGURATIONS["floor_stare"] = WEDGE_FLOOR_STARE
     XARM_CONFIGURATIONS["nav_pose"] = WEDGE_NAV_POSE
+    XARM_CONFIGURATIONS["pick_stare_at_table"] = WEDGE_PICK_STARE_AT_TABLE
+    XARM_CONFIGURATIONS["take_object"] = WEDGE_TAKE_OBJECT
+    XARM_CONFIGURATIONS["receive_object"] = WEDGE_RECEIVE_OBJECT
+    XARM_CONFIGURATIONS["look_side_stare"] = WEDGE_LOOK_SIDE_STARE
+    XARM_CONFIGURATIONS["look_side_low_stare"] = WEDGE_LOOK_SIDE_LOW_STARE
     XARM_CONFIGURATIONS["shelf_survey_high"] = WEDGE_SHELF_SURVEY_HIGH
     XARM_CONFIGURATIONS["shelf_survey_low"] = WEDGE_SHELF_SURVEY_LOW
