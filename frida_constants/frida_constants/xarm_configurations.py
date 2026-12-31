@@ -321,10 +321,22 @@ WEDGE_FOLLOW_POSE = {
     "degrees": True,
 }
 
+# Same arm, camera angles of FRONT_LOW_STARE and FRONT_STARE_CARRY_BAG (camera upside down)
+WEDGE_FOLLOW_LOW_POSE = {
+    "joints": {**WEDGE_FOLLOW_POSE["joints"], "joint5": 80.0},
+    "degrees": True,
+}
+WEDGE_FOLLOW_CARRY_BAG_POSE = {
+    "joints": {**WEDGE_FOLLOW_POSE["joints"], "joint5": 141.0, "joint6": -134.9},
+    "degrees": True,
+}
+
 ARM_WEDGE = os.environ.get("FRIDA_ARM_WEDGE") == "true"
 if ARM_WEDGE:
     XARM_CONFIGURATIONS["front_stare"] = WEDGE_FOLLOW_POSE
     XARM_CONFIGURATIONS["carry_pose"] = WEDGE_FOLLOW_POSE
+    XARM_CONFIGURATIONS["front_low_stare"] = WEDGE_FOLLOW_LOW_POSE
+    XARM_CONFIGURATIONS["front_stare_carry_bag"] = WEDGE_FOLLOW_CARRY_BAG_POSE
     XARM_CONFIGURATIONS["table_stare"] = WEDGE_TABLE_STARE
     XARM_CONFIGURATIONS["floor_stare"] = WEDGE_FLOOR_STARE
     XARM_CONFIGURATIONS["nav_pose"] = WEDGE_NAV_POSE

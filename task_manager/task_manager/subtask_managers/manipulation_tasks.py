@@ -25,7 +25,7 @@ from frida_interfaces.srv import (
     RemoveCollisionObject,
     FixedDistanceMove,
 )
-from frida_constants.xarm_configurations import XARM_CONFIGURATIONS
+from frida_constants.xarm_configurations import ARM_WEDGE, XARM_CONFIGURATIONS
 from rclpy.action import ActionClient
 from action_msgs.msg import GoalStatus
 from typing import List, Union
@@ -64,8 +64,8 @@ SHELF_SCAN_TIMEOUT = 60.0
 RAD_TO_DEG = 180 / 3.14159265359
 DEG_TO_RAD = 3.14159265359 / 180
 
-# Front reference
-FORWARD_JOINT1_DEG = -90.0
+# Joint that pans the camera and its front reference (joint1 would roll it on the wedge)
+PAN_JOINT, PAN_FORWARD_DEG = ("joint4", 0.0) if ARM_WEDGE else ("joint1", -90.0)
 
 
 class ManipulationTasks:
@@ -143,7 +143,7 @@ class ManipulationTasks:
     def follow_person(self, follow: bool = True) -> int:
         """Enable/disable arm tracking of a person via manipulation_core.
 
-        When True, the xArm joint1 rotates to keep the tracked person
+        When True, the xArm joint1 (joint4 on the wedge) rotates to keep the tracked person
         centered in the camera image (PI + base-velocity feedforward).
         """
         Logger.info(self.node, f"Follow person (arm): {follow}")
@@ -690,7 +690,7 @@ class ManipulationTasks:
         if not isinstance(joint_positions, dict):
             Logger.error(self.node, f"Failed to get joint positions in pan_to: {joint_positions}")
             return Status.EXECUTION_ERROR
-        joint_positions["joint1"] = FORWARD_JOINT1_DEG - degrees
+        joint_positions[PAN_JOINT] = PAN_FORWARD_DEG - degrees
         self.move_joint_positions(joint_positions=joint_positions, velocity=0.75, degrees=True)
 
     def pan_sweep_start(self, to_degrees: float, velocity: float = 0.3):
@@ -702,7 +702,7 @@ class ManipulationTasks:
                 self.node, f"Failed to get joint positions in pan_sweep_start: {joint_positions}"
             )
             return None
-        joint_positions["joint1"] = FORWARD_JOINT1_DEG - to_degrees
+        joint_positions[PAN_JOINT] = PAN_FORWARD_DEG - to_degrees
         joint_names = list(joint_positions.keys())
         joint_vals = [v * DEG_TO_RAD for v in joint_positions.values()]
 
