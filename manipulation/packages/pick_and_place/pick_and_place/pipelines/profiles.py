@@ -5,6 +5,7 @@ validated eagerly, so a malformed value fails at launch rather than mid-descent
 with the arm in cartesian-velocity mode.
 """
 
+import math
 import os
 from dataclasses import MISSING, dataclass, fields, is_dataclass
 from pathlib import Path
@@ -23,6 +24,10 @@ KNOWN_STRATEGY_KINDS = (
     STRATEGY_DIRECT,
     STRATEGY_CARTESIAN,
 )
+
+XARM6_MAX_JOINT_SPEED = math.pi  # rad/s, uFactory: 180 deg/s on every joint
+JOINT_SPEED_MARGIN = 0.5  # the drive check averages 5 mm steps, real peaks are higher
+MAX_DRIVE_JOINT_SPEED = XARM6_MAX_JOINT_SPEED * JOINT_SPEED_MARGIN
 
 PROFILES_FILE_ENV_VAR = "FRIDA_PICK_PROFILES_FILE"
 
@@ -144,7 +149,7 @@ class PickProfile:
     force_guard: Optional[ForceGuardProfile] = None
     fallback_to_gpd: bool = False
     shelf: Optional[ShelfProfile] = None
-    max_drive_joint_speed: Optional[float] = None
+    max_drive_joint_speed: float = MAX_DRIVE_JOINT_SPEED  # a profile may only lower it
 
     @property
     def effective_descent_distance(self) -> float:
@@ -173,9 +178,13 @@ class PickProfile:
                 f"{self.name}.pre_grasp_height must be >= 0, got {self.pre_grasp_height}"
             )
         _require_positive(self.pre_grasp_velocity, f"{self.name}.pre_grasp_velocity")
-        if self.max_drive_joint_speed is not None:
-            _require_positive(
-                self.max_drive_joint_speed, f"{self.name}.max_drive_joint_speed"
+        _require_positive(
+            self.max_drive_joint_speed, f"{self.name}.max_drive_joint_speed"
+        )
+        if self.max_drive_joint_speed > MAX_DRIVE_JOINT_SPEED:
+            raise ProfileError(
+                f"{self.name}.max_drive_joint_speed must be <= "
+                f"{MAX_DRIVE_JOINT_SPEED:.2f}, got {self.max_drive_joint_speed}"
             )
         if self.close_settle < 0.0:
             raise ProfileError(

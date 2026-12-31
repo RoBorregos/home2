@@ -91,7 +91,7 @@ geometric:
   pre_grasp_velocity: 0.5
   post_grasp_height: 0.25
   descent_speed: 40.0 # mm/s
-  max_drive_joint_speed: 0.5 # rad/s, a faster joint risks xArm C24
+  # max_drive_joint_speed: 0.5 # rad/s, optional: stricter than the 1.57 always on
   validate_endpoint: true
   lift_after_grasp: false
   attach_collision_object: true
@@ -106,7 +106,7 @@ shelf:
   pre_grasp_height: 0.06
   pre_grasp_velocity: 0.5
   descent_speed: 40.0 # mm/s
-  max_drive_joint_speed: 0.5 # rad/s, a faster joint risks xArm C24
+  # max_drive_joint_speed: 0.5 # rad/s, optional: stricter than the 1.57 always on
   validate_endpoint: true
   attach_collision_object: true
   fallback_to_gpd: true

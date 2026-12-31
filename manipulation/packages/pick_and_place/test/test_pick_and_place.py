@@ -168,13 +168,19 @@ def test_cartesian_approach_backs_off_and_closes_in_along_the_grasp_axis():
 @pytest.mark.parametrize("rate", [None, 1000.0])
 def test_cartesian_approach_skips_a_drive_through_the_wrist_singularity(rate):
     """A wrist flip mid-drive is xArm C24, which aborts the whole task."""
-    profile = replace(
-        load_profiles(PROFILES_PATH)[PICK_STRATEGY_GEOMETRIC], max_drive_joint_speed=0.5
-    )
+    profile = load_profiles(PROFILES_PATH)[PICK_STRATEGY_GEOMETRIC]
     arm = FakeArm(drive_rates=[rate])
     with pytest.raises(PickAttemptFailed, match="singularity|no IK"):
         CartesianApproachPick(profile).attempt(arm, candidate())
     assert "move_to_pregrasp" not in arm.calls
+
+
+def test_a_profile_can_only_lower_the_joint_speed_limit():
+    profile = load_profiles(PROFILES_PATH)[PICK_STRATEGY_GEOMETRIC]
+    assert profile.max_drive_joint_speed == pytest.approx(np.pi / 2)
+    assert replace(profile, max_drive_joint_speed=0.5).max_drive_joint_speed == 0.5
+    with pytest.raises(ProfileError):
+        replace(profile, max_drive_joint_speed=2.0).validate()
 
 
 def test_other_arm_positions_are_only_tried_after_every_grasp_was_rejected():
@@ -185,8 +191,9 @@ def test_other_arm_positions_are_only_tried_after_every_grasp_was_rejected():
     assert pick_pipeline._run_strategy(arm, strategy, grasps)
     assert "find_drive_start" not in arm.calls
 
-    # Both too fast, then 25 rad/m (twice the limit) from the arm position found.
-    arm = FakeArm(drive_rates=[1000.0, 1000.0, 25.0])
+    # Both too fast, then twice the limit from the arm position found.
+    twice = 2 * strategy.profile.max_drive_joint_speed / 0.040  # rad/m at 40 mm/s
+    arm = FakeArm(drive_rates=[1000.0, 1000.0, twice])
     assert pick_pipeline._run_strategy(arm, strategy, grasps)
     assert arm.calls.count("find_drive_start") == 1
     assert arm.approaches[0][2] == pytest.approx(20.0)

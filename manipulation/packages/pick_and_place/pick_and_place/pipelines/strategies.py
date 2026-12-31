@@ -203,8 +203,6 @@ class CartesianApproachPick(PickStrategy):
     def _drive_speed(self, arm, candidate, pre_grasp, moved=False) -> float:
         """Speed (mm/s) that keeps every joint under the limit, or DriveTooFast."""
         profile = self.profile
-        if profile.max_drive_joint_speed is None:
-            return profile.descent_speed
         rate = arm.drive_joint_rate(
             pre_grasp,
             approach_axis(candidate.pose),
