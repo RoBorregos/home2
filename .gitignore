@@ -45,3 +45,6 @@ gpsr_runs/
 hri/benchmarks/*/results/*
 !hri/benchmarks/*/results/.gitkeep
 logs/evidence/
+
+# Imitation-learning demos (frida_il)
+il_data/

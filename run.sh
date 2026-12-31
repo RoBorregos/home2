@@ -65,6 +65,10 @@ Additional Flags:
   --recreate         Forces the recreation of containers (useful for network or .env changes).
   --clean            Deletes the build/, log/, and install/ folders and frida_interfaces_cache/.
 
+manipulation Flags:
+  --il               Records imitation-learning demos: ZED + arm driver + recorder and its
+                     web panel on port 8090 (no pick pipeline).
+
 frida_interfaces Module Flags (optional, default is all modules):
   --hri              Build hri (+ its dependencies).
   --vision           Build vision (+ its dependencies).
@@ -79,6 +83,7 @@ Examples:
   ./run.sh hri --receptionist
   ./run.sh simulation --nav
   ./run.sh vision --build
+  ./run.sh manipulation --il
   ./run.sh --gpsr --recreate
   ./run.sh --down
   ./run.sh frida_interfaces --vision --hri
@@ -101,6 +106,12 @@ case $INPUT in
     run_task "$@"
     ;;
   vision|manipulation|navigation|integration|hri|zed|display|roudi|simulation)
+    # The demo recorder needs the ZED
+    if [ "$1 $2" == "manipulation --il" ] && [[ ! "$*" =~ --(stop|down) ]]; then
+      INPUT=zed
+      run_area zed -d || exit 1
+      INPUT=manipulation
+    fi
     run_area "$@"
     ;;
   --update-map)
