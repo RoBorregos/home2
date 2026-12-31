@@ -243,8 +243,8 @@ XARM_CONFIGURATIONS = {
     "shelf_survey_low": SHELF_SURVEY_LOW,
 }
 
-# 45 deg arm wedge (FRIDA_ARM_WEDGE=true, see urdf/omnibase/robot.xacro). Only these three
-# are taught: every other pose above still points 45 deg too low on the tilted arm.
+# 45 deg arm wedge (FRIDA_ARM_WEDGE=true, see urdf/omnibase/robot.xacro). Only the ones
+# below are taught: every other pose above still points 45 deg too low on the tilted arm.
 WEDGE_TABLE_STARE = {
     "joints": {
         "joint1": -90.0,
@@ -282,7 +282,35 @@ WEDGE_NAV_POSE = {
     "degrees": True,
 }
 
+# Shelf front about 0.70 m from base_link: camera 1.44 m high, 23 degrees down
+WEDGE_SHELF_SURVEY_HIGH = {
+    "joints": {
+        "joint1": -90.0,
+        "joint2": -75.0,
+        "joint3": -150.0,
+        "joint4": 0.0,
+        "joint5": 68.0,
+        "joint6": 45.0,
+    },
+    "degrees": True,
+}
+
+# Camera 1.10 m high, 48 degrees down
+WEDGE_SHELF_SURVEY_LOW = {
+    "joints": {
+        "joint1": -90.0,
+        "joint2": -115.0,
+        "joint3": -40.0,
+        "joint4": 0.0,
+        "joint5": 23.0,
+        "joint6": 45.0,
+    },
+    "degrees": True,
+}
+
 if os.environ.get("FRIDA_ARM_WEDGE") == "true":
     XARM_CONFIGURATIONS["table_stare"] = WEDGE_TABLE_STARE
     XARM_CONFIGURATIONS["floor_stare"] = WEDGE_FLOOR_STARE
     XARM_CONFIGURATIONS["nav_pose"] = WEDGE_NAV_POSE
+    XARM_CONFIGURATIONS["shelf_survey_high"] = WEDGE_SHELF_SURVEY_HIGH
+    XARM_CONFIGURATIONS["shelf_survey_low"] = WEDGE_SHELF_SURVEY_LOW
