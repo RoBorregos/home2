@@ -321,13 +321,60 @@ WEDGE_FOLLOW_POSE = {
     "degrees": True,
 }
 
-# Same arm, camera angles of FRONT_LOW_STARE and FRONT_STARE_CARRY_BAG (camera upside down)
+# Same arm, camera angle of FRONT_LOW_STARE
 WEDGE_FOLLOW_LOW_POSE = {
     "joints": {**WEDGE_FOLLOW_POSE["joints"], "joint5": 80.0},
     "degrees": True,
 }
-WEDGE_FOLLOW_CARRY_BAG_POSE = {
-    "joints": {**WEDGE_FOLLOW_POSE["joints"], "joint5": 141.0, "joint6": -134.9},
+
+# Bag poses: same camera angles as the ones without the wedge, far enough forward that a
+# 34 cm bag hangs clear of the arm
+WEDGE_HAND_BAG_POSE = {
+    "joints": {
+        "joint1": -90.0,
+        "joint2": -108.0,
+        "joint3": -165.0,
+        "joint4": 0.0,
+        "joint5": 101.0,
+        "joint6": 45.0,
+    },
+    "degrees": True,
+}
+
+WEDGE_NAV_CARRY_BAG_POSE = {
+    "joints": {
+        "joint1": -90.0,
+        "joint2": -74.0,
+        "joint3": -104.0,
+        "joint4": 0.0,
+        "joint5": 137.0,
+        "joint6": -135.0,
+    },
+    "degrees": True,
+}
+
+WEDGE_SCAN_FLOOR_CARRY_BAG_POSE = {
+    "joints": {
+        "joint1": -90.0,
+        "joint2": -70.0,
+        "joint3": -96.0,
+        "joint4": 0.0,
+        "joint5": 143.0,
+        "joint6": -135.0,
+    },
+    "degrees": True,
+}
+
+# The bag needs the forearm tilted, so joint4 rolls the camera 18 deg at a 45 deg pan
+WEDGE_FRONT_STARE_CARRY_BAG = {
+    "joints": {
+        "joint1": -90.0,
+        "joint2": -72.0,
+        "joint3": -126.0,
+        "joint4": 0.0,
+        "joint5": 113.0,
+        "joint6": -135.0,
+    },
     "degrees": True,
 }
 
@@ -336,7 +383,10 @@ if ARM_WEDGE:
     XARM_CONFIGURATIONS["front_stare"] = WEDGE_FOLLOW_POSE
     XARM_CONFIGURATIONS["carry_pose"] = WEDGE_FOLLOW_POSE
     XARM_CONFIGURATIONS["front_low_stare"] = WEDGE_FOLLOW_LOW_POSE
-    XARM_CONFIGURATIONS["front_stare_carry_bag"] = WEDGE_FOLLOW_CARRY_BAG_POSE
+    XARM_CONFIGURATIONS["front_stare_carry_bag"] = WEDGE_FRONT_STARE_CARRY_BAG
+    XARM_CONFIGURATIONS["hand_bag_pose"] = WEDGE_HAND_BAG_POSE
+    XARM_CONFIGURATIONS["nav_carry_bag_pose"] = WEDGE_NAV_CARRY_BAG_POSE
+    XARM_CONFIGURATIONS["scan_floor_carry_bag_pose"] = WEDGE_SCAN_FLOOR_CARRY_BAG_POSE
     XARM_CONFIGURATIONS["table_stare"] = WEDGE_TABLE_STARE
     XARM_CONFIGURATIONS["floor_stare"] = WEDGE_FLOOR_STARE
     XARM_CONFIGURATIONS["nav_pose"] = WEDGE_NAV_POSE

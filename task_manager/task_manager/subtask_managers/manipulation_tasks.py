@@ -31,7 +31,7 @@ from action_msgs.msg import GoalStatus
 from typing import List, Union
 from task_manager.utils.decorators import mockable, service_check
 from task_manager.utils.status import Status
-from frida_interfaces.action import ManipulationAction, GoToHand
+from frida_interfaces.action import ManipulationAction, GoToHand, TakeFromHand
 from frida_interfaces.msg import ManipulationTask
 from geometry_msgs.msg import PointStamped, PoseStamped
 
@@ -41,6 +41,7 @@ from std_srvs.srv import Empty, SetBool
 from frida_constants.manipulation_constants import (
     MANIPULATION_ACTION_SERVER,
     GO_TO_HAND_ACTION_SERVER,
+    TAKE_FROM_HAND_ACTION_SERVER,
     FIXED_DISTANCE_MOVE_SERVICE,
     GRIPPER_SET_STATE_SERVICE,
     FOLLOW_FACE_ARM_SERVICE,
@@ -127,6 +128,9 @@ class ManipulationTasks:
             "/manipulation/get_optimal_pose_for_plane",
         )
         self._go_to_hand_action_client = ActionClient(self.node, GoToHand, GO_TO_HAND_ACTION_SERVER)
+        self._take_from_hand_action_client = ActionClient(
+            self.node, TakeFromHand, TAKE_FROM_HAND_ACTION_SERVER
+        )
         # Level of the last shelf pick (1 = lowest), from the action result.
         self.last_shelf_level = 0
 
@@ -792,6 +796,56 @@ class ManipulationTasks:
 
         Logger.error(self.node, "GoToHand failed to reach target pose")
         return Status.EXECUTION_ERROR
+
+    @mockable(return_value=Status.EXECUTION_SUCCESS)
+    @service_check(
+        client="_take_from_hand_action_client",
+        return_value=Status.EXECUTION_ERROR,
+        timeout=TIMEOUT,
+    )
+    def take_from_hand(
+        self,
+        point: PointStamped,
+        grasp_below_hand: float = 0.0,
+        timeout: float = 60.0,
+    ) -> Status:
+        """Grip the handle of a bag the person holds out, below their wrist.
+
+        The arm stays at the grip: ask the person whether they let go before
+        moving it away.
+
+        Args:
+            point: the wrist of the hand holding the handle (PointStamped)
+            grasp_below_hand: metres below the wrist to grip; <= 0 uses the default
+            timeout: seconds to wait for the result before cancelling the goal
+
+        Returns:
+            Status: EXECUTION_SUCCESS if the gripper closed on the handle
+        """
+        goal_msg = TakeFromHand.Goal()
+        goal_msg.hand_point = point
+        goal_msg.grasp_below_hand = float(grasp_below_hand)
+
+        future = self._take_from_hand_action_client.send_goal_async(goal_msg)
+        rclpy.spin_until_future_complete(self.node, future, timeout_sec=TIMEOUT)
+        if future.result() is None or not future.result().accepted:
+            Logger.error(self.node, "TakeFromHand goal was rejected")
+            return Status.EXECUTION_ERROR
+
+        Logger.info(self.node, "TakeFromHand goal accepted, waiting for result...")
+        result_future = future.result().get_result_async()
+        rclpy.spin_until_future_complete(self.node, result_future, timeout_sec=timeout)
+        if not result_future.done():
+            Logger.error(self.node, f"TakeFromHand timed out after {timeout:.0f}s")
+            future.result().cancel_goal_async()
+            return Status.EXECUTION_ERROR
+
+        result = result_future.result().result
+        if not result.success:
+            Logger.error(self.node, f"TakeFromHand failed: {result.message}")
+            return Status.EXECUTION_ERROR
+        Logger.success(self.node, "TakeFromHand: handle gripped")
+        return Status.EXECUTION_SUCCESS
 
     @mockable(return_value=Status.EXECUTION_SUCCESS)
     @service_check(
