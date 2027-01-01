@@ -97,8 +97,7 @@ class ContactResult:
     """Outcome of a force-guarded descent.
 
     ``descended_m`` is meaningful whether or not contact was detected; the
-    flat strategy uses it to retract from the true contact point rather than
-    a nominal target.
+    bowl strategy uses it to tell the rim from the table and to back out.
     """
 
     __slots__ = ("contact", "descended_m")
@@ -751,12 +750,16 @@ class RobotArm:
                 baseline = post_switch
 
             start_speed = guard.fast_descent_speed or guard.descent_speed
+            # Before the command: the arm already moves while the service replies.
+            start_xyz = self.tcp_xyz()
             self._send_cartesian_velocity(-start_speed, label)
             self._log.info(
                 f"[{label}] descending at {start_speed:.1f} mm/s "
                 f"(jump_trip={guard.jump_trip}N, ceiling={guard.hard_ceiling}N)"
             )
-            contact, descended = self._monitor_for_contact(guard, baseline, label)
+            contact, descended = self._monitor_for_contact(
+                guard, baseline, label, start_xyz
+            )
             if contact and on_contact is not None:
                 self._send_cartesian_velocity(0.0, label)
                 on_contact(descended)
@@ -807,10 +810,14 @@ class RobotArm:
         self._log.info(f"[{label}] effort baseline: {[f'{e:.2f}' for e in baseline]}")
         return baseline
 
-    def _monitor_for_contact(self, guard: ForceGuardProfile, baseline, label: str):
+    def _monitor_for_contact(
+        self, guard: ForceGuardProfile, baseline, label: str, start_xyz
+    ):
         """Watch joint effort at 50 Hz. Returns (contact, metres descended).
 
         Ramps from ``fast_descent_speed`` down to ``descent_speed`` near ``fast_until``.
+        Depth is the arm's own position; robot_states is only ~5 Hz on the robot, so the
+        commanded speed fills in between messages (and covers for lost ones).
         """
         history = deque()  # (timestamp, effort) inside the jump window
         consecutive = 0
@@ -832,6 +839,9 @@ class RobotArm:
 
         speed = target_speed(0.0)
         descended = 0.0
+        last_state = None
+        if start_xyz is None:
+            self._log.warn(f"[{label}] no robot_states, depth from commanded speed")
         entered_ramp = speed != fast_speed
 
         while (self.clock.time() - start_time) < guard.timeout:
@@ -840,8 +850,12 @@ class RobotArm:
             elapsed = now - start_time
             descended += (now - last_time) * speed / 1000.0
             last_time = now
+            if start_xyz is not None and self._latest_robot_state is not last_state:
+                last_state = self._latest_robot_state
+                descended = float(start_xyz[2] - self.tcp_xyz()[2])
 
-            new_speed = target_speed(descended)
+            # Never back up to speed when a position corrects the estimate.
+            new_speed = min(speed, target_speed(descended))
             if new_speed != speed:
                 speed = new_speed
                 self._send_cartesian_velocity(-speed, label)

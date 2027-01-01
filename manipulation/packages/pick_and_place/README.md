@@ -183,7 +183,7 @@ send it to `gpd` instead.
 
 | Profile | Objects | Class | How it grasps |
 |---|---|---|---|
-| `flat` | fork, knife, spoon, cutlery, plate, red_plate, toothpaste, sponge, dishwasher_tab | `ForceGuardedDescentPick` | Descends until joint effort jumps. A fixed descent onto a 3 mm object either stops short or drives into the table. |
+| `flat` | fork, knife, spoon, cutlery, plate, red_plate, toothpaste, sponge, dishwasher_tab | `ForceGuardedDescentPick` | Descends until joint effort jumps and closes right there. A fixed descent onto a 3 mm object either stops short or drives into the table. |
 | `rim` | basket, laundry_basket | `FixedDistanceDescentPick` | Straddles the rim; fingers close around the wall. |
 | `bowl` | bowl | `ForceGuardedRimPick` | Straddles the rim and descends until contact. See [below](#bowl-pick-and-place). |
 | `peak` | clothes | `FixedDistanceDescentPick` | Descends onto the highest content in a cavity. |

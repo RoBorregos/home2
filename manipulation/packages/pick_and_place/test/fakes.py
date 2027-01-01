@@ -224,9 +224,12 @@ class FakeArm:
     def force_guarded_descent(self, guard, on_contact=None):
         self.calls.append("force_guarded_descent")
         self.guards.append(guard)
-        return self._next(
+        result = self._next(
             self._contact_results, ContactResult(contact=True, descended_m=0.12)
         )
+        if result.contact and on_contact is not None:
+            on_contact(result.descended_m)
+        return result
 
     def rise(self, distance_m, speed_mm_s):
         self.calls.append("rise")
