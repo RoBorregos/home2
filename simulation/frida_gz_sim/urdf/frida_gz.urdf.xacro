@@ -192,4 +192,40 @@
       </camera>
     </sensor>
   </gazebo>
+
+  <!-- Simulated fixed RealSense D435 on the mast of the round base (color field of view, depth aligned to it) -->
+  <xacro:if value="$(arg arm_wedge)">
+    <link name="realsense_color_optical_frame"/>
+    <joint name="realsense_color_optical_joint" type="fixed">
+      <parent link="realsense_link"/>
+      <child link="realsense_color_optical_frame"/>
+      <origin xyz="0 0 0" rpy="${-pi/2} 0 ${-pi/2}"/>
+    </joint>
+    <gazebo reference="realsense_link">
+      <sensor name="realsense_rgbd" type="rgbd_camera">
+        <always_on>true</always_on>
+        <update_rate>$(arg camera_rate)</update_rate>
+        <topic>realsense_rgbd</topic>
+        <gz_frame_id>realsense_color_optical_frame</gz_frame_id>
+        <camera>
+          <horizontal_fov>1.204</horizontal_fov>
+          <image>
+            <width>$(arg image_width)</width>
+            <height>$(arg image_height)</height>
+            <format>R8G8B8</format>
+          </image>
+          <clip>
+            <near>0.02</near>
+            <far>10.0</far>
+          </clip>
+          <depth_camera>
+            <clip>
+              <near>0.2</near>
+              <far>10.0</far>
+            </clip>
+          </depth_camera>
+        </camera>
+      </sensor>
+    </gazebo>
+  </xacro:if>
 </robot>

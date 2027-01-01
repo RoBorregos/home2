@@ -443,7 +443,7 @@ WEDGE_LOOK_SIDE_LOW_STARE = {
     "degrees": True,
 }
 
-# Beside the base, above the floor: fails to plan when that side is blocked.
+# Gripper 35-48 cm in front of the base at 0.7 m: a table right in front blocks both sides.
 WEDGE_PLACE_FLOOR_LEFT_WAYPOINT = {
     "joints": {
         "joint1": -25.0,

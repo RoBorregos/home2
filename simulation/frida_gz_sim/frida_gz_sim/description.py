@@ -30,6 +30,8 @@ BASE_COLLISION_LINKS = (
     "wheel_front",
     "wheel_rear_left",
     "wheel_rear_right",
+    "camera_mast",
+    "realsense_link",
     "lidar_front",
     "lidar_rear",
 )

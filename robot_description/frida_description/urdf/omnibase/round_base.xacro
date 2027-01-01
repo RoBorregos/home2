@@ -50,6 +50,41 @@
     <child link="lidar_rear"/>
   </joint>
 
+  <!-- Mast on the right rear post with a boom over the arm, for the fixed RealSense: 30 mm extrusion, clear of
+       every arm pose. Not in the CAD; sizes and masses are estimates. Heights over base_link, floor is -0.0385 -->
+  <xacro:property name="mast_x" value="-0.19"/>
+  <xacro:property name="mast_y" value="-0.27"/>
+  <xacro:property name="mast_bottom" value="0.40"/>
+  <xacro:property name="boom_z" value="1.8115"/>
+  <xacro:property name="camera_x" value="0.10"/>
+  <xacro:property name="camera_z" value="1.7615"/>
+  <xacro:property name="boom_length" value="${hypot(camera_x - mast_x, mast_y)}"/>
+  <xacro:macro name="mast_bar" params="xyz rpy size">
+    <visual><origin xyz="${xyz}" rpy="${rpy}"/><geometry><box size="${size}"/></geometry><material name="home_base_gray"/></visual>
+    <collision><origin xyz="${xyz}" rpy="${rpy}"/><geometry><box size="${size}"/></geometry></collision>
+  </xacro:macro>
+  <link name="camera_mast">
+    <inertial><origin xyz="-0.155 -0.235 1.24" rpy="0 0 0"/><mass value="1.9"/><inertia ixx="0.40" ixy="0" ixz="0" iyy="0.40" iyz="0" izz="0.03"/></inertial>
+    <!-- bracket to the post, mast, boom, camera holder -->
+    <xacro:mast_bar xyz="${mast_x} ${(mast_y - 0.165)/2} ${mast_bottom + 0.015}" rpy="0 0 0" size="0.03 ${-0.165 - mast_y} 0.03"/>
+    <xacro:mast_bar xyz="${mast_x} ${mast_y} ${(mast_bottom + boom_z + 0.015)/2}" rpy="0 0 0" size="0.03 0.03 ${boom_z + 0.015 - mast_bottom}"/>
+    <xacro:mast_bar xyz="${(mast_x + camera_x)/2} ${mast_y/2} ${boom_z}" rpy="0 0 ${atan2(-mast_y, camera_x - mast_x)}" size="${boom_length} 0.03 0.03"/>
+    <xacro:mast_bar xyz="${camera_x} 0 ${(boom_z + camera_z)/2}" rpy="0 0 0" size="0.02 0.02 ${boom_z - camera_z}"/>
+  </link>
+  <joint name="camera_mast_joint" type="fixed"><parent link="base_link"/><child link="camera_mast"/></joint>
+  <!-- D435, 53 degrees down: a 0.60 x 0.90 m table with its edge 0.42 m from base_link fills the image. The
+       driver publishes its optical frames from this link -->
+  <link name="realsense_link">
+    <inertial><mass value="0.072"/><inertia ixx="0.00005" ixy="0" ixz="0" iyy="0.00001" iyz="0" izz="0.00005"/></inertial>
+    <visual><geometry><box size="0.025 0.09 0.025"/></geometry><material name="home_base_lidar"/></visual>
+    <collision><geometry><box size="0.025 0.09 0.025"/></geometry></collision>
+  </link>
+  <joint name="realsense_joint" type="fixed">
+    <origin xyz="${camera_x} 0 ${camera_z}" rpy="0 ${radians(53)} 0"/>
+    <parent link="camera_mast"/>
+    <child link="realsense_link"/>
+  </joint>
+
   <!-- Cable connector to the robot's right, like the square base; the CAD draws the arm turned 120 deg -->
   <xacro:property name="arm_mount_xyz" value="-0.0428 0.0043 0.5535"/>
   <xacro:property name="arm_mount_rpy" value="0 ${pi/4} 0"/>
