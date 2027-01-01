@@ -350,6 +350,8 @@ On the Orin, start the ZED container (or the wrapper directly):
 ros2 launch zed_wrapper zed_camera.launch.py camera_model:=zed2 publish_tf:=false
 ```
 
+The fixed RealSense D435 also runs on the Orin, with `./run.sh realsense`; its topics are the `REALSENSE_*` constants, but its `realsense_link` pose in the URDF is still a placeholder.
+
 Anywhere else, publish a webcam onto the same topics. `video_id` is the `/dev/videoN` index:
 
 ```bash

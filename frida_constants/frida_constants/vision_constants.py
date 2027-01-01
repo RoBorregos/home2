@@ -12,6 +12,14 @@ CAMERA_INFO_TOPIC = "/zed/zed_node/depth/camera_info"
 CAMERA_FRAME = "zed_left_camera_frame_optical"
 RIGHT_CAMERA_FRAME = "zed_right_camera_frame_optical"
 
+# FIXED REALSENSE D435 (depth in meters and aligned to color, like the ZED)
+REALSENSE_CAMERA_TOPIC = "/realsense/realsense_node/color/image_raw"
+REALSENSE_DEPTH_IMAGE_TOPIC = "/realsense/realsense_node/depth/depth_registered"
+REALSENSE_CAMERA_INFO_TOPIC = (
+    "/realsense/realsense_node/aligned_depth_to_color/camera_info"
+)
+REALSENSE_CAMERA_FRAME = "realsense_color_optical_frame"
+
 # OBJECT 2D TOPICS
 DETECTIONS_TOPIC = "/vision/detections"
 DETECTIONS_IMAGE_TOPIC = "/vision/detections_image"
