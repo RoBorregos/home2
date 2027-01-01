@@ -17,3 +17,6 @@ export CYCLONEDDS_URI="${CYCLONEDDS_URI:-file:///workspace/src/docker/manipulati
 # setup_vamp.sh exports this at entrypoint, but interactive shells need it
 # too — `ros2 run vamp_moveit_plugin vamp_server.py` relies on it.
 export PYTHONPATH="/workspace/src/manipulation/packages/vamp/src:$PYTHONPATH"
+
+# Same for ufactory_teleop (submodule, not pip-installed).
+export PYTHONPATH="/workspace/src/manipulation/packages/ufactory_teleop/src:$PYTHONPATH"

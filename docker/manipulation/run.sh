@@ -62,6 +62,9 @@ case $TASK in
         # Logs in the mounted log/ so they outlive the container
         RUN="ROS_LOG_DIR=/workspace/log/il ros2 launch frida_il il.launch.py"
         ;;
+    "--teleop")
+        RUN="bash /workspace/src/docker/manipulation/teleop.sh"
+        ;;
     *)
         RUN="bash"
         ;;
@@ -74,7 +77,7 @@ if [ "$UPLOAD_IMAGE" == "true" ]; then
   ensure_and_upload_image "roborregos/home2:manipulation-${ENV_TYPE}" "$COMPOSE"
 fi
 
-if [ "$RUN" = "bash" ] && [ -z "$DETACHED" ]; then
+if [ "$TASK" = "--teleop" ] || { [ "$RUN" = "bash" ] && [ -z "$DETACHED" ]; }; then
     ALREADY_RUNNING=$(docker ps -q -f name="manipulation")
     if [ -z "$ALREADY_RUNNING" ] || [ -n "$BUILD_IMAGE" ]; then
         docker compose -f "$COMPOSE" up -d $BUILD_IMAGE
