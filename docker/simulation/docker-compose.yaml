@@ -37,6 +37,7 @@ services:
       CYCLONEDDS_URI: file:///workspace/src/docker/simulation/cyclonedds_local.xml
       GZ_IP: 127.0.0.1
       GPD_INSTALL_DIR: /usr/local
+      FRIDA_ARM_WEDGE: ${FRIDA_ARM_WEDGE:-false}
       YOLO_CONFIG_DIR: /home/ros/.config/Ultralytics
     tty: true
     stdin_open: true

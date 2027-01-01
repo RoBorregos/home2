@@ -53,7 +53,7 @@ from perception_3d.geometric_grasps import (
 )
 from perception_3d.shelf_service import ShelfService
 
-BASE_FRAME = "link_base"  # every grasp pose is expressed here (z up)
+BASE_FRAME = "base_link"  # every grasp pose is expressed here (z up)
 DEBUG_POSE_TOPIC = "/manipulation/generated_grasp_pose"
 MARKERS_TOPIC = "/manipulation/generated_grasps"
 DEFAULT_SAMPLES = 1  # frames to collect when the caller passes <= 0
@@ -355,7 +355,7 @@ class GraspGenerator(Node):
         )
 
     def _to_base(self, frame: str) -> np.ndarray:
-        """Latest frame -> link_base transform as a 4x4 matrix."""
+        """Latest frame -> base_link transform as a 4x4 matrix."""
         try:
             transform = self._tf_buffer.lookup_transform(
                 BASE_FRAME,

@@ -40,6 +40,7 @@ services:
       NVIDIA_DRIVER_CAPABILITIES: all
       QT_X11_NO_MITSHM: 1
       CYCLONE_INTERFACE: ${CYCLONE_INTERFACE:-}
+      FRIDA_ARM_WEDGE: ${FRIDA_ARM_WEDGE:-false}
     # Memory limits for non-Ubuntu distributions
     ulimits:
       nofile:

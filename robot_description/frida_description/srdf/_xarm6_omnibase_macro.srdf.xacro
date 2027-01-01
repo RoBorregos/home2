@@ -291,6 +291,8 @@
       the chassis (base_link) so the planner still avoids driving into it.
     ====================================================================== -->
 
+    <xacro:arg name="arm_wedge" default="$(optenv FRIDA_ARM_WEDGE false)"/>
+    <xacro:unless value="$(arg arm_wedge)">
     <!-- base structure (all fixed joints -> permanent) -->
     <disable_collisions link1="base_link" link2="wheel_FL" reason="Adjacent"/>
     <disable_collisions link1="base_link" link2="wheel_FR" reason="Adjacent"/>
@@ -314,11 +316,55 @@
     <disable_collisions link1="wheel_RR" link2="lidar_rear" reason="Never"/>
     <disable_collisions link1="lidar_front" link2="lidar_rear" reason="Never"/>
 
+    </xacro:unless>
+
     <!-- chassis <-> arm mount: link_base is fixed on the chassis, link1 sits
          directly above it (only rotates about the vertical axis) -->
     <disable_collisions link1="base_link" link2="link_base" reason="Adjacent"/>
     <disable_collisions link1="base_link" link2="link1" reason="Never"/>
 
+    <!-- round base and 45 deg wedge (urdf/omnibase/round_base.xacro) -->
+    <xacro:if value="$(arg arm_wedge)">
+      <disable_collisions link1="arm_wedge" link2="base_link" reason="Adjacent"/>
+      <disable_collisions link1="arm_wedge" link2="link_base" reason="Adjacent"/>
+      <disable_collisions link1="arm_wedge" link2="link1" reason="Never"/>
+      <disable_collisions link1="wheel_front" link2="base_link" reason="Adjacent"/>
+      <disable_collisions link1="wheel_front" link2="arm_wedge" reason="Never"/>
+      <disable_collisions link1="wheel_front" link2="link_base" reason="Never"/>
+      <disable_collisions link1="wheel_front" link2="link1" reason="Never"/>
+      <disable_collisions link1="wheel_front" link2="link2" reason="Never"/>
+      <disable_collisions link1="wheel_front" link2="wheel_rear_right" reason="Never"/>
+      <disable_collisions link1="wheel_front" link2="wheel_rear_left" reason="Never"/>
+      <disable_collisions link1="wheel_rear_right" link2="base_link" reason="Adjacent"/>
+      <disable_collisions link1="wheel_rear_right" link2="arm_wedge" reason="Never"/>
+      <disable_collisions link1="wheel_rear_right" link2="link_base" reason="Never"/>
+      <disable_collisions link1="wheel_rear_right" link2="link1" reason="Never"/>
+      <disable_collisions link1="wheel_rear_right" link2="link2" reason="Never"/>
+      <disable_collisions link1="wheel_rear_right" link2="wheel_rear_left" reason="Never"/>
+      <disable_collisions link1="wheel_rear_left" link2="base_link" reason="Adjacent"/>
+      <disable_collisions link1="wheel_rear_left" link2="arm_wedge" reason="Never"/>
+      <disable_collisions link1="wheel_rear_left" link2="link_base" reason="Never"/>
+      <disable_collisions link1="wheel_rear_left" link2="link1" reason="Never"/>
+      <disable_collisions link1="wheel_rear_left" link2="link2" reason="Never"/>
+      <!-- camera mast: fixed to the base, link2 and up are checked against it -->
+      <disable_collisions link1="camera_mast" link2="base_link" reason="Adjacent"/>
+      <disable_collisions link1="camera_mast" link2="arm_wedge" reason="Never"/>
+      <disable_collisions link1="camera_mast" link2="wheel_front" reason="Never"/>
+      <disable_collisions link1="camera_mast" link2="wheel_rear_right" reason="Never"/>
+      <disable_collisions link1="camera_mast" link2="wheel_rear_left" reason="Never"/>
+      <disable_collisions link1="camera_mast" link2="link_base" reason="Never"/>
+      <disable_collisions link1="camera_mast" link2="link1" reason="Never"/>
+      <disable_collisions link1="realsense_link" link2="base_link" reason="Never"/>
+      <disable_collisions link1="realsense_link" link2="arm_wedge" reason="Never"/>
+      <disable_collisions link1="realsense_link" link2="wheel_front" reason="Never"/>
+      <disable_collisions link1="realsense_link" link2="wheel_rear_right" reason="Never"/>
+      <disable_collisions link1="realsense_link" link2="wheel_rear_left" reason="Never"/>
+      <disable_collisions link1="realsense_link" link2="link_base" reason="Never"/>
+      <disable_collisions link1="realsense_link" link2="link1" reason="Never"/>
+      <disable_collisions link1="camera_mast" link2="realsense_link" reason="Adjacent"/>
+    </xacro:if>
+
+    <xacro:unless value="$(arg arm_wedge)">
     <!-- wheels are at floor level under the chassis corners: unreachable by the
          arm, so disable against every arm link -->
     <disable_collisions link1="wheel_FL" link2="link_base" reason="Never"/>
@@ -363,5 +409,6 @@
     <disable_collisions link1="lidar_rear" link2="link2" reason="Never"/>
     <disable_collisions link1="lidar_rear" link2="link3" reason="Never"/>
     <disable_collisions link1="lidar_rear" link2="link4" reason="Never"/>
+    </xacro:unless>
   </xacro:macro>
 </robot>

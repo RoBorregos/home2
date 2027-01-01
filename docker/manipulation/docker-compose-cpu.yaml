@@ -28,6 +28,7 @@ services:
       DISPLAY: :0
       TERM: xterm-256color
       CYCLONE_INTERFACE: ${CYCLONE_INTERFACE:-}
+      FRIDA_ARM_WEDGE: ${FRIDA_ARM_WEDGE:-false}
     # Memory limits for non-Ubuntu distributions
     ulimits:
       nofile:

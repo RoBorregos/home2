@@ -73,7 +73,7 @@ grasp, the exit, facing a level, the place margins and how far the base may move
 
 ```bash
 ros2 param set /manipulation_core shelf_acceleration 0.3    # default 0.5
-ros2 param set /manipulation_core shelf_place_straight true # default false
+ros2 param set /manipulation_core shelf_place_straight true # straight in and back out; default false, true with the wedge
 ```
 
 ## Known limits

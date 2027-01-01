@@ -43,7 +43,7 @@ from frida_interfaces.msg import ManipulationTask, PlaceParams
 from geometry_msgs.msg import PointStamped
 from pathlib import Path
 from rclpy.action import GoalResponse
-from perception_3d.geometric_grasps import approaches, compartment_band
+from perception_3d.geometric_grasps import Scene, approaches, compartment_band, solid
 from frida_pymoveit2.robots import xarm6
 from pick_and_place.manipulation_core import ManipulationCore
 from pick_and_place.pipelines import shelf as shelf_pipeline
@@ -92,6 +92,13 @@ def strategies():
 
 # The geometric profile's shelf tuning: the frontal grasp and the way out.
 SHELF_TUNING = load_profiles(PROFILES_PATH)[PICK_STRATEGY_SHELF].shelf
+
+
+@pytest.fixture(autouse=True)
+def no_wedge(monkeypatch):
+    """The arm without the 45 deg wedge, whatever the environment; wedge tests turn it on."""
+    monkeypatch.setattr(place_pipeline, "ARM_WEDGE", False)
+    monkeypatch.setattr(shelf_pipeline, "ARM_WEDGE", False)
 
 
 def candidate(z=0.3, score=0.9):
@@ -191,6 +198,31 @@ def test_cartesian_approach_fails_when_the_gripper_never_closed(mode1_restored):
     assert closes == ([0.0] if mode1_restored else [])
 
 
+def test_cartesian_motion_is_in_base_link_on_a_tilted_mount():
+    """45 deg wedge: "down" must stay vertical, whatever way the arm's base points."""
+    mount = Rotation.from_euler("y", 45, degrees=True) * Rotation.from_euler(
+        "z", 90, degrees=True
+    )
+    sent = []
+    arm = RobotArm.__new__(RobotArm)
+    arm._mount = (mount, np.array([0.1, 0.0, 0.6]))
+    arm._cartesian_velocity_client = SimpleNamespace(
+        wait_for_service=lambda timeout_sec: True,
+        call_async=lambda request: (
+            sent.append(request) or SimpleNamespace(result=lambda: True)
+        ),
+    )
+    arm.wait_for_future = lambda future, timeout: True
+
+    arm._send_cartesian_velocity(20.0, "test", (0.0, 0.0, -1.0))
+    in_base = mount.apply(list(sent[0].speeds)[:3])
+    assert in_base == pytest.approx([0.0, 0.0, -20.0], abs=1e-4)
+
+    in_arm = mount.inv().apply([0.4, 0.1, 0.2]) * 1000.0
+    arm._latest_robot_state = SimpleNamespace(pose=[*in_arm, 0.0, 0.0, 0.0])
+    assert arm.tcp_xyz() == pytest.approx([0.5, 0.1, 0.8])
+
+
 def test_cylinders_stay_top_down_by_default():
     away, tangent = np.array([1.0, 0.0]), np.array([0.0, 1.0])
     found = approaches("cylindrical", away, tangent, away)
@@ -202,6 +234,30 @@ def test_diagonal_cylinders_close_across_the_approach():
     found = approaches("cylindrical", away, tangent, away, True)
     assert [label for label, *_ in found] == ["diagonal"]
     assert found[0][2] @ found[0][3] == pytest.approx(0.0)
+
+
+@pytest.mark.parametrize("support_z, label", [(-0.04, "top"), (0.75, "diagonal")])
+def test_floor_cylinders_are_grasped_top_down_only(support_z, label):
+    """On the floor the camera sees little more than the lid; tables keep the diagonal."""
+    turns = np.linspace(0, 2 * np.pi, 60)
+    ring = 0.032 * np.column_stack((np.cos(turns), np.sin(turns))) + [0.5, 0.0]
+    lid = [
+        np.column_stack((k * (ring - [0.5, 0]) + [0.5, 0], np.full(60, 0.10)))
+        for k in np.linspace(0, 1, 9)
+    ]
+    side = (
+        []
+        if label == "top"
+        else [
+            np.column_stack((ring, np.full(60, z))) for z in np.linspace(0.02, 0.10, 9)
+        ]
+    )
+    points = np.vstack(lid + side) + [0.0, 0.0, support_z]
+    camera = np.eye(4)
+    camera[:3, 3] = [0.45, 0.0, support_z + 0.8]
+    scene = Scene(None, None, camera, camera, (1, 1, 2, 2), cylinder_diagonal=True)
+    _, grasps = solid(scene, "cylindrical", (support_z, points, np.empty((0, 3))))
+    assert grasps and all(g.approach.startswith(label) for g in grasps)
 
 
 def test_gpd_still_reports_the_pick_when_attaching_fails(strategies):
@@ -386,7 +442,7 @@ def test_a_shelf_pick_tries_the_frontal_grasp_and_backs_out(strategies):
     )
     assert success
     assert "detect_grasps" not in perception.calls  # GPD never needed
-    assert outcome.pick_pose.header.frame_id == "link_base"
+    assert outcome.pick_pose.header.frame_id == "base_link"
     # pre-grasp, straight in along the (tilted) approach, then a MoveIt path out
     ((direction, _, _),) = arm.approaches
     tilt = np.radians(SHELF_TUNING.pitches[0])
@@ -685,7 +741,7 @@ def test_a_failed_shelf_place_climbs_a_rung_instead_of_releasing_short():
 
 @pytest.mark.parametrize("straight_in", [False, True])
 def test_shelf_place_goes_in_straight_only_when_asked(straight_in):
-    arm = FakeArm()
+    arm = FakeArm(link_pose=make_pose())
     place_pipeline.execute(
         arm,
         place_perception(),
@@ -697,6 +753,60 @@ def test_shelf_place_goes_in_straight_only_when_asked(straight_in):
     pre, final = arm.move_kwargs[:2]
     assert "planner_id" not in pre  # reaching the pre-place is a free plan
     assert (final.get("planner_id") == CARTESIAN_PLANNER) is straight_in
+    back = arm.move_kwargs[2:]  # after the release, back out along the same line
+    assert [b["planner_id"] for b in back] == [CARTESIAN_PLANNER] * straight_in
+
+
+def test_a_cut_way_back_still_returns_to_table_stare():
+    arm = FakeArm(move_to_pose_results=[True, True, False], link_pose=make_pose())
+    assert place_pipeline.execute(
+        arm,
+        place_perception(),
+        params(is_shelf=True),
+        held(),
+        straight_in=True,
+        shelf=make_shelf(),
+    )
+    assert arm.named_positions == ["table_stare"]
+
+
+@pytest.mark.parametrize(
+    "pitch, board, placed", [(0.0, 0.39, 0.0), (20.0, 0.39, 20.0), (10.0, 1.05, 0.0)]
+)
+def test_a_wedge_shelf_place_repeats_the_pick_angle(monkeypatch, pitch, board, placed):
+    monkeypatch.setattr(place_pipeline, "ARM_WEDGE", True)
+    q = Rotation.from_euler("y", 90 + pitch, degrees=True).as_quat()
+    pick = place_pipeline.set_quaternion(make_pose(z=0.5), q)
+    pick.header.frame_id = "base_link"
+    arm = FakeArm(link_pose=make_pose())
+    assert place_pipeline.execute(
+        arm,
+        place_perception(heatmap_point=make_point(z=board)),
+        params(is_shelf=True, table_height=board),
+        PickOutcome(pick_pose=pick, object_pick_height=0.1),
+        straight_in=True,
+        shelf=make_shelf(),
+    )
+    final = arm.poses["move_to_pose"][1].pose
+    o = final.orientation
+    aim = Rotation.from_quat([o.x, o.y, o.z, o.w]).apply([0, 0, 1])
+    assert np.degrees(np.arcsin(-aim[2])) == pytest.approx(placed, abs=1.0)
+    held_z = final.position.z + place_pipeline.SHELF_PLACE_OBJECT_OFFSET * aim[2]
+    assert held_z == pytest.approx(board + 0.1, abs=1e-6)  # same height at any angle
+    assert arm.named_positions == ["shelf_survey_low", "table_stare"]
+
+
+@pytest.mark.parametrize(
+    "height, pose", [(0.39, "shelf_survey_low"), (1.05, "shelf_survey_high")]
+)
+def test_a_wedge_place_looks_from_a_survey_pose(monkeypatch, height, pose):
+    monkeypatch.setattr(shelf_pipeline, "ARM_WEDGE", True)
+    arm = FakeArm(named_position_results=[False, True])  # a stray voxel, then clear
+    shelf = make_shelf()
+    shelf.levels = [make_board(height)]
+    assert shelf_pipeline.face_level(arm, shelf, 1, for_place=True)
+    assert arm.named_positions == [pose, pose]
+    assert "move_to_pose" not in arm.calls
 
 
 def test_a_cut_straight_place_falls_back_to_a_free_plan_on_the_same_rung():
@@ -710,7 +820,7 @@ def test_a_cut_straight_place_falls_back_to_a_free_plan_on_the_same_rung():
         straight_in=True,
         shelf=make_shelf(),
     )
-    pre, straight, free = arm.poses["move_to_pose"]
+    pre, straight, free = arm.poses["move_to_pose"][:3]
     assert straight.pose.position == free.pose.position
     assert "planner_id" not in arm.move_kwargs[2]
 

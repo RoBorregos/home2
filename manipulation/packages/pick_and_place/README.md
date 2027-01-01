@@ -222,6 +222,7 @@ The tip offsets stay ROS parameters because they are physical properties of the 
 
 `grasp_generator`'s `cylinder_diagonal` parameter (default `True`) replaces the top-down cylinder
 grasps with a 45 degree one. The place then turns the gripper straight down, so the can hangs upright.
+Objects on the floor are always grasped top-down.
 
 ## Adding or tuning a pick behavior
 

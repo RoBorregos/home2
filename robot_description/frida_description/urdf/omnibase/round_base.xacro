@@ -1,0 +1,91 @@
+<?xml version="1.0"?>
+<!-- Three-wheel round base with the 45 deg arm wedge, from "Big (1).step" (Onshape); robot.xacro loads it
+     with FRIDA_ARM_WEDGE=true. Meshes are in the base_link frame: origin on the wheel centre, 38.5 mm
+     above the floor, x over the front wheel. Masses are estimates. -->
+<robot xmlns:xacro="http://ros.org/wiki/xacro">
+  <xacro:property name="round_base_dir" value="file://$(find frida_description)/urdf/meshes/round_base"/>
+
+  <link name="base_link">
+    <inertial><origin xyz="0 0 0.17" rpy="0 0 0"/><mass value="33"/><inertia ixx="1.2" ixy="0" ixz="0" iyy="1.2" iyz="0" izz="1.2"/></inertial>
+    <visual><geometry><mesh filename="${round_base_dir}/base_link.stl"/></geometry><material name="home_base_gray"/></visual>
+    <collision><geometry><mesh filename="${round_base_dir}/base_link_collision.stl"/></geometry></collision>
+  </link>
+  <link name="wheel_front">
+    <inertial><origin xyz="0.2926 -0.0008 0.0616" rpy="0 0 0"/><mass value="0.9"/><inertia ixx="0.005" ixy="0" ixz="0" iyy="0.005" iyz="0" izz="0.005"/></inertial>
+    <visual><geometry><mesh filename="${round_base_dir}/wheel_front.stl"/></geometry><material name="home_base_gray"/></visual>
+    <collision><geometry><mesh filename="${round_base_dir}/wheel_front_collision.stl"/></geometry></collision>
+  </link>
+  <joint name="wheel_front_joint" type="fixed"><parent link="base_link"/><child link="wheel_front"/></joint>
+  <link name="wheel_rear_right">
+    <inertial><origin xyz="-0.1463 -0.2528 0.0616" rpy="0 0 0"/><mass value="0.9"/><inertia ixx="0.005" ixy="0" ixz="0" iyy="0.005" iyz="0" izz="0.005"/></inertial>
+    <visual><geometry><mesh filename="${round_base_dir}/wheel_rear_right.stl"/></geometry><material name="home_base_gray"/></visual>
+    <collision><geometry><mesh filename="${round_base_dir}/wheel_rear_right_collision.stl"/></geometry></collision>
+  </link>
+  <joint name="wheel_rear_right_joint" type="fixed"><parent link="base_link"/><child link="wheel_rear_right"/></joint>
+  <link name="wheel_rear_left">
+    <inertial><origin xyz="-0.1463 0.2536 0.0616" rpy="0 0 0"/><mass value="0.9"/><inertia ixx="0.005" ixy="0" ixz="0" iyy="0.005" iyz="0" izz="0.005"/></inertial>
+    <visual><geometry><mesh filename="${round_base_dir}/wheel_rear_left.stl"/></geometry><material name="home_base_gray"/></visual>
+    <collision><geometry><mesh filename="${round_base_dir}/wheel_rear_left_collision.stl"/></geometry></collision>
+  </link>
+  <joint name="wheel_rear_left_joint" type="fixed"><parent link="base_link"/><child link="wheel_rear_left"/></joint>
+  <link name="arm_wedge">
+    <inertial><origin xyz="-0.064 0.002 0.537" rpy="0 0 0"/><mass value="1.94"/><inertia ixx="0.015" ixy="0" ixz="0" iyy="0.015" iyz="0" izz="0.015"/></inertial>
+    <visual><geometry><mesh filename="${round_base_dir}/arm_wedge.stl"/></geometry><material name="home_base_gray"/></visual>
+    <collision><geometry><mesh filename="${round_base_dir}/arm_wedge_collision.stl"/></geometry></collision>
+  </link>
+  <joint name="arm_wedge_joint" type="fixed"><parent link="base_link"/><child link="arm_wedge"/></joint>
+
+  <!-- Frames only, the lidars are part of the base_link mesh. Positions from the CAD; the yaw is the one
+       of the square base, measure it on the robot. -->
+  <link name="lidar_front"/>
+  <joint name="lidar_front_joint" type="fixed">
+    <origin xyz="0.0529 -0.2197 0.1493" rpy="0 0 1.57"/>
+    <parent link="base_link"/>
+    <child link="lidar_front"/>
+  </joint>
+  <link name="lidar_rear"/>
+  <joint name="lidar_rear_joint" type="fixed">
+    <origin xyz="0.0529 0.2203 0.1493" rpy="0 0 -1.57"/>
+    <parent link="base_link"/>
+    <child link="lidar_rear"/>
+  </joint>
+
+  <!-- Mast on the right rear post with a boom over the arm, for the fixed RealSense: 30 mm extrusion, clear of
+       every arm pose. Not in the CAD; sizes and masses are estimates. Heights over base_link, floor is -0.0385 -->
+  <xacro:property name="mast_x" value="-0.19"/>
+  <xacro:property name="mast_y" value="-0.27"/>
+  <xacro:property name="mast_bottom" value="0.40"/>
+  <xacro:property name="boom_z" value="1.8115"/>
+  <xacro:property name="camera_x" value="0.10"/>
+  <xacro:property name="camera_z" value="1.7615"/>
+  <xacro:property name="boom_length" value="${hypot(camera_x - mast_x, mast_y)}"/>
+  <xacro:macro name="mast_bar" params="xyz rpy size">
+    <visual><origin xyz="${xyz}" rpy="${rpy}"/><geometry><box size="${size}"/></geometry><material name="home_base_gray"/></visual>
+    <collision><origin xyz="${xyz}" rpy="${rpy}"/><geometry><box size="${size}"/></geometry></collision>
+  </xacro:macro>
+  <link name="camera_mast">
+    <inertial><origin xyz="-0.155 -0.235 1.24" rpy="0 0 0"/><mass value="1.9"/><inertia ixx="0.40" ixy="0" ixz="0" iyy="0.40" iyz="0" izz="0.03"/></inertial>
+    <!-- bracket to the post, mast, boom, camera holder -->
+    <xacro:mast_bar xyz="${mast_x} ${(mast_y - 0.165)/2} ${mast_bottom + 0.015}" rpy="0 0 0" size="0.03 ${-0.165 - mast_y} 0.03"/>
+    <xacro:mast_bar xyz="${mast_x} ${mast_y} ${(mast_bottom + boom_z + 0.015)/2}" rpy="0 0 0" size="0.03 0.03 ${boom_z + 0.015 - mast_bottom}"/>
+    <xacro:mast_bar xyz="${(mast_x + camera_x)/2} ${mast_y/2} ${boom_z}" rpy="0 0 ${atan2(-mast_y, camera_x - mast_x)}" size="${boom_length} 0.03 0.03"/>
+    <xacro:mast_bar xyz="${camera_x} 0 ${(boom_z + camera_z)/2}" rpy="0 0 0" size="0.02 0.02 ${boom_z - camera_z}"/>
+  </link>
+  <joint name="camera_mast_joint" type="fixed"><parent link="base_link"/><child link="camera_mast"/></joint>
+  <!-- D435, 53 degrees down: a 0.60 x 0.90 m table with its edge 0.42 m from base_link fills the image. The
+       driver publishes its optical frames from this link -->
+  <link name="realsense_link">
+    <inertial><mass value="0.072"/><inertia ixx="0.00005" ixy="0" ixz="0" iyy="0.00001" iyz="0" izz="0.00005"/></inertial>
+    <visual><geometry><box size="0.025 0.09 0.025"/></geometry><material name="home_base_lidar"/></visual>
+    <collision><geometry><box size="0.025 0.09 0.025"/></geometry></collision>
+  </link>
+  <joint name="realsense_joint" type="fixed">
+    <origin xyz="${camera_x} 0 ${camera_z}" rpy="0 ${radians(53)} 0"/>
+    <parent link="camera_mast"/>
+    <child link="realsense_link"/>
+  </joint>
+
+  <!-- Cable connector to the robot's right, like the square base; the CAD draws the arm turned 120 deg -->
+  <xacro:property name="arm_mount_xyz" value="-0.0428 0.0043 0.5535"/>
+  <xacro:property name="arm_mount_rpy" value="0 ${pi/4} 0"/>
+</robot>

@@ -25,13 +25,13 @@ from frida_interfaces.srv import (
     RemoveCollisionObject,
     FixedDistanceMove,
 )
-from frida_constants.xarm_configurations import XARM_CONFIGURATIONS
+from frida_constants.xarm_configurations import ARM_WEDGE, XARM_CONFIGURATIONS
 from rclpy.action import ActionClient
 from action_msgs.msg import GoalStatus
 from typing import List, Union
 from task_manager.utils.decorators import mockable, service_check
 from task_manager.utils.status import Status
-from frida_interfaces.action import ManipulationAction, GoToHand
+from frida_interfaces.action import ManipulationAction, GoToHand, TakeFromHand
 from frida_interfaces.msg import ManipulationTask
 from geometry_msgs.msg import PointStamped, PoseStamped
 
@@ -41,6 +41,7 @@ from std_srvs.srv import Empty, SetBool
 from frida_constants.manipulation_constants import (
     MANIPULATION_ACTION_SERVER,
     GO_TO_HAND_ACTION_SERVER,
+    TAKE_FROM_HAND_ACTION_SERVER,
     FIXED_DISTANCE_MOVE_SERVICE,
     GRIPPER_SET_STATE_SERVICE,
     FOLLOW_FACE_ARM_SERVICE,
@@ -64,8 +65,8 @@ SHELF_SCAN_TIMEOUT = 60.0
 RAD_TO_DEG = 180 / 3.14159265359
 DEG_TO_RAD = 3.14159265359 / 180
 
-# Front reference
-FORWARD_JOINT1_DEG = -90.0
+# Joint that pans the camera and its front reference (joint1 would roll it on the wedge)
+PAN_JOINT, PAN_FORWARD_DEG = ("joint4", 0.0) if ARM_WEDGE else ("joint1", -90.0)
 
 
 class ManipulationTasks:
@@ -127,6 +128,9 @@ class ManipulationTasks:
             "/manipulation/get_optimal_pose_for_plane",
         )
         self._go_to_hand_action_client = ActionClient(self.node, GoToHand, GO_TO_HAND_ACTION_SERVER)
+        self._take_from_hand_action_client = ActionClient(
+            self.node, TakeFromHand, TAKE_FROM_HAND_ACTION_SERVER
+        )
         # Level of the last shelf pick (1 = lowest), from the action result.
         self.last_shelf_level = 0
 
@@ -143,7 +147,7 @@ class ManipulationTasks:
     def follow_person(self, follow: bool = True) -> int:
         """Enable/disable arm tracking of a person via manipulation_core.
 
-        When True, the xArm joint1 rotates to keep the tracked person
+        When True, the xArm joint1 (joint4 on the wedge) rotates to keep the tracked person
         centered in the camera image (PI + base-velocity feedforward).
         """
         Logger.info(self.node, f"Follow person (arm): {follow}")
@@ -535,8 +539,32 @@ class ManipulationTasks:
             Logger.warning(self.node, f"Error scanning {direction.value}: {e}")
             return True
 
+    def _place_on_floor_tilted(self, named_position: str) -> int:
+        """Floor place of the tilted arm: down beside the base and back through a waypoint,
+        left side first. A waypoint that cannot be reached means that side is blocked."""
+        ok = Status.EXECUTION_SUCCESS
+        for side in self.Direction:
+            place = f"place_floor_{side.value}"
+            if self.move_joint_positions(named_position=named_position, velocity=0.2) != ok:
+                Logger.error(self.node, "Failed to reach start position")
+                return Status.EXECUTION_ERROR
+            if self.move_joint_positions(named_position=f"{place}_waypoint", velocity=0.2) != ok:
+                Logger.warn(self.node, f"Path to {side.value} is BLOCKED")
+                continue
+            placed = self.move_joint_positions(named_position=place, velocity=0.3) == ok
+            if placed and self.open_gripper() != ok:
+                Logger.error(self.node, "Failed to open gripper")
+            self.move_joint_positions(named_position=f"{place}_waypoint", velocity=0.3)
+            if placed:
+                self.move_joint_positions(named_position="pick_stare_at_table", velocity=0.3)
+                return ok
+        Logger.error(self.node, "CRITICAL: Could not place on either side")
+        return Status.EXECUTION_ERROR
+
     @mockable(return_value=Status.EXECUTION_SUCCESS)
     def place_on_floor(self, named_position: str = "pick_stare_at_table") -> int:
+        if ARM_WEDGE:
+            return self._place_on_floor_tilted(named_position)
         try:
             Logger.info(self.node, f"Moving to {named_position}...")
             result = self.move_joint_positions(named_position=named_position, velocity=0.2)
@@ -690,7 +718,7 @@ class ManipulationTasks:
         if not isinstance(joint_positions, dict):
             Logger.error(self.node, f"Failed to get joint positions in pan_to: {joint_positions}")
             return Status.EXECUTION_ERROR
-        joint_positions["joint1"] = FORWARD_JOINT1_DEG - degrees
+        joint_positions[PAN_JOINT] = PAN_FORWARD_DEG - degrees
         self.move_joint_positions(joint_positions=joint_positions, velocity=0.75, degrees=True)
 
     def pan_sweep_start(self, to_degrees: float, velocity: float = 0.3):
@@ -702,7 +730,7 @@ class ManipulationTasks:
                 self.node, f"Failed to get joint positions in pan_sweep_start: {joint_positions}"
             )
             return None
-        joint_positions["joint1"] = FORWARD_JOINT1_DEG - to_degrees
+        joint_positions[PAN_JOINT] = PAN_FORWARD_DEG - to_degrees
         joint_names = list(joint_positions.keys())
         joint_vals = [v * DEG_TO_RAD for v in joint_positions.values()]
 
@@ -792,6 +820,56 @@ class ManipulationTasks:
 
         Logger.error(self.node, "GoToHand failed to reach target pose")
         return Status.EXECUTION_ERROR
+
+    @mockable(return_value=Status.EXECUTION_SUCCESS)
+    @service_check(
+        client="_take_from_hand_action_client",
+        return_value=Status.EXECUTION_ERROR,
+        timeout=TIMEOUT,
+    )
+    def take_from_hand(
+        self,
+        point: PointStamped,
+        grasp_below_hand: float = 0.0,
+        timeout: float = 60.0,
+    ) -> Status:
+        """Grip the handle of a bag the person holds out, below their wrist.
+
+        The arm stays at the grip: ask the person whether they let go before
+        moving it away.
+
+        Args:
+            point: the wrist of the hand holding the handle (PointStamped)
+            grasp_below_hand: metres below the wrist to grip; <= 0 uses the default
+            timeout: seconds to wait for the result before cancelling the goal
+
+        Returns:
+            Status: EXECUTION_SUCCESS if the gripper closed on the handle
+        """
+        goal_msg = TakeFromHand.Goal()
+        goal_msg.hand_point = point
+        goal_msg.grasp_below_hand = float(grasp_below_hand)
+
+        future = self._take_from_hand_action_client.send_goal_async(goal_msg)
+        rclpy.spin_until_future_complete(self.node, future, timeout_sec=TIMEOUT)
+        if future.result() is None or not future.result().accepted:
+            Logger.error(self.node, "TakeFromHand goal was rejected")
+            return Status.EXECUTION_ERROR
+
+        Logger.info(self.node, "TakeFromHand goal accepted, waiting for result...")
+        result_future = future.result().get_result_async()
+        rclpy.spin_until_future_complete(self.node, result_future, timeout_sec=timeout)
+        if not result_future.done():
+            Logger.error(self.node, f"TakeFromHand timed out after {timeout:.0f}s")
+            future.result().cancel_goal_async()
+            return Status.EXECUTION_ERROR
+
+        result = result_future.result().result
+        if not result.success:
+            Logger.error(self.node, f"TakeFromHand failed: {result.message}")
+            return Status.EXECUTION_ERROR
+        Logger.success(self.node, "TakeFromHand: handle gripped")
+        return Status.EXECUTION_SUCCESS
 
     @mockable(return_value=Status.EXECUTION_SUCCESS)
     @service_check(

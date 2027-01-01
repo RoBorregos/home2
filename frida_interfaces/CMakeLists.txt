@@ -51,6 +51,7 @@ set(manipulation_files
   "manipulation/action/MoveJoints.action"
   "manipulation/action/MoveToPose.action"
   "manipulation/action/GoToHand.action"
+  "manipulation/action/TakeFromHand.action"
   "manipulation/action/PickTask.action"
   "manipulation/msg/CollisionObject.msg"
   "manipulation/msg/ManipulationTask.msg"

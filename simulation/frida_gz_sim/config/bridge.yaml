@@ -37,6 +37,28 @@
   direction: GZ_TO_ROS
   lazy: true
 
+# Fixed RealSense, only with FRIDA_ARM_WEDGE=true
+- ros_topic_name: /realsense/realsense_node/color/image_raw
+  gz_topic_name: /realsense_rgbd/image
+  ros_type_name: sensor_msgs/msg/Image
+  gz_type_name: gz.msgs.Image
+  direction: GZ_TO_ROS
+  lazy: true
+
+- ros_topic_name: /realsense/realsense_node/depth/depth_registered
+  gz_topic_name: /realsense_rgbd/depth_image
+  ros_type_name: sensor_msgs/msg/Image
+  gz_type_name: gz.msgs.Image
+  direction: GZ_TO_ROS
+  lazy: true
+
+- ros_topic_name: /realsense/realsense_node/aligned_depth_to_color/camera_info
+  gz_topic_name: /realsense_rgbd/camera_info
+  ros_type_name: sensor_msgs/msg/CameraInfo
+  gz_type_name: gz.msgs.CameraInfo
+  direction: GZ_TO_ROS
+  lazy: true
+
 - ros_topic_name: /sim/overview_camera/image
   gz_topic_name: /overview_camera/image
   ros_type_name: sensor_msgs/msg/Image

@@ -145,6 +145,7 @@ shelf:
     place_side_margin: 0.08 # m
     max_base_shift: 0.03 # m the base may move before the scan is stale...
     max_base_turn: 3.0 # deg ...or turn
+    wedge: {view_distance: 0.25, view_height: 0.3} # replace the ones above with FRIDA_ARM_WEDGE=true
 
 # Default: plan straight to a GPD-generated grasp, no descent phase.
 gpd:

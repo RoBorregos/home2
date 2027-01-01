@@ -11,6 +11,7 @@ from launch.actions import (
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import Node, SetParameter, SetRemap
+from launch_ros.parameter_descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
 
 OCTOMAP_CLOUD_TOPIC = "/sim/octomap_cloud"
@@ -33,6 +34,8 @@ def generate_launch_description():
     return LaunchDescription(
         [
             DeclareLaunchArgument("show_rviz", default_value="false"),
+            # Octomap points above this are dropped (m): just over the surface being picked from
+            DeclareLaunchArgument("octomap_max_z", default_value="0.76"),
             # pick_and_place.launch.py no longer takes a use_sim_time argument, so set it
             # for every node launched from here; they must read TF against /clock
             SetParameter(name="use_sim_time", value=True),
@@ -40,6 +43,13 @@ def generate_launch_description():
                 package="frida_gz_sim",
                 executable="octomap_cloud_filter.py",
                 output="screen",
+                parameters=[
+                    {
+                        "max_z": ParameterValue(
+                            LaunchConfiguration("octomap_max_z"), value_type=float
+                        )
+                    }
+                ],
             ),
             # xArm driver mode/velocity API the pick pipeline calls for its final approach
             Node(
