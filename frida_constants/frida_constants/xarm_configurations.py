@@ -243,8 +243,8 @@ XARM_CONFIGURATIONS = {
     "shelf_survey_low": SHELF_SURVEY_LOW,
 }
 
-# 45 deg arm wedge (FRIDA_ARM_WEDGE=true, see urdf/omnibase/robot.xacro). Every pose
-# above has one below except place_floor_left/right, still 45 deg too low on the tilted arm.
+# 45 deg arm wedge (FRIDA_ARM_WEDGE=true, see urdf/omnibase/round_base.xacro). Every pose
+# above has one below.
 WEDGE_TABLE_STARE = {
     "joints": {
         "joint1": -90.0,
@@ -443,6 +443,56 @@ WEDGE_LOOK_SIDE_LOW_STARE = {
     "degrees": True,
 }
 
+# Beside the base, above the floor: fails to plan when that side is blocked.
+WEDGE_PLACE_FLOOR_LEFT_WAYPOINT = {
+    "joints": {
+        "joint1": -25.0,
+        "joint2": -36.0,
+        "joint3": -9.0,
+        "joint4": -99.0,
+        "joint5": 119.0,
+        "joint6": -44.0,
+    },
+    "degrees": True,
+}
+
+# Gripper straight down, fingertips 12 cm above the floor and 43 cm from the base centre.
+WEDGE_PLACE_FLOOR_LEFT = {
+    "joints": {
+        "joint1": -34.7,
+        "joint2": 79.0,
+        "joint3": -98.3,
+        "joint4": -104.2,
+        "joint5": 36.8,
+        "joint6": -71.9,
+    },
+    "degrees": True,
+}
+
+WEDGE_PLACE_FLOOR_RIGHT_WAYPOINT = {
+    "joints": {
+        "joint1": -144.0,
+        "joint2": -35.0,
+        "joint3": -29.0,
+        "joint4": 79.0,
+        "joint5": 99.0,
+        "joint6": -45.0,
+    },
+    "degrees": True,
+}
+
+WEDGE_PLACE_FLOOR_RIGHT = {
+    "joints": {
+        "joint1": -145.9,
+        "joint2": 79.8,
+        "joint3": -100.1,
+        "joint4": 102.3,
+        "joint5": 36.8,
+        "joint6": -16.4,
+    },
+    "degrees": True,
+}
+
 ARM_WEDGE = os.environ.get("FRIDA_ARM_WEDGE") == "true"
 if ARM_WEDGE:
     XARM_CONFIGURATIONS["front_stare"] = WEDGE_FOLLOW_POSE
@@ -462,3 +512,7 @@ if ARM_WEDGE:
     XARM_CONFIGURATIONS["look_side_low_stare"] = WEDGE_LOOK_SIDE_LOW_STARE
     XARM_CONFIGURATIONS["shelf_survey_high"] = WEDGE_SHELF_SURVEY_HIGH
     XARM_CONFIGURATIONS["shelf_survey_low"] = WEDGE_SHELF_SURVEY_LOW
+    XARM_CONFIGURATIONS["place_floor_left_waypoint"] = WEDGE_PLACE_FLOOR_LEFT_WAYPOINT
+    XARM_CONFIGURATIONS["place_floor_left"] = WEDGE_PLACE_FLOOR_LEFT
+    XARM_CONFIGURATIONS["place_floor_right_waypoint"] = WEDGE_PLACE_FLOOR_RIGHT_WAYPOINT
+    XARM_CONFIGURATIONS["place_floor_right"] = WEDGE_PLACE_FLOOR_RIGHT

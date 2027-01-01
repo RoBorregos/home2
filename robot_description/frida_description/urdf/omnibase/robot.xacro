@@ -4,7 +4,7 @@
 
   <!-- Launch arguments -->
   <xacro:arg name="robot_type" default="real"/>
-  <!-- 45 deg wedge under the arm; set FRIDA_ARM_WEDGE=true for every launch that loads the robot -->
+  <!-- Round base with the arm tilted 45 deg; set FRIDA_ARM_WEDGE=true for every launch that loads the robot -->
   <xacro:arg name="arm_wedge" default="$(optenv FRIDA_ARM_WEDGE false)"/>
 
   <xacro:property name="mesh_dir" value="file://$(find frida_description)/urdf/meshes/omnibase"/>
@@ -16,6 +16,10 @@
     <color rgba="0.792156862745098 0.819607843137255 0.933333333333333 1"/>
   </material>
 
+  <xacro:if value="$(arg arm_wedge)">
+    <xacro:include filename="$(find frida_description)/urdf/omnibase/round_base.xacro"/>
+  </xacro:if>
+  <xacro:unless value="$(arg arm_wedge)">
   <!-- =================== base_link =================== -->
   <link name="base_link">
     <inertial>
@@ -213,32 +217,6 @@
     <child link="lidar_rear"/>
   </joint>
 
-  <!-- Wedge parts and arm pose from frida_fixed_frame.step (cheeks, plate, brace, adapter) -->
-  <xacro:if value="$(arg arm_wedge)">
-    <link name="arm_wedge">
-      <inertial>
-        <!-- aluminium assumed -->
-        <origin xyz="-0.0348 0.0102 0.0320" rpy="0 0 0"/>
-        <mass value="1.94"/>
-        <inertia ixx="0.015727" ixy="0" ixz="0.001386" iyy="0.006404" iyz="0" izz="0.016301"/>
-      </inertial>
-      <visual>
-        <geometry><mesh filename="${mesh_dir}/arm_wedge.stl"/></geometry>
-        <material name="home_base_gray"/>
-      </visual>
-      <collision>
-        <geometry><mesh filename="${mesh_dir}/arm_wedge_collision.stl"/></geometry>
-      </collision>
-    </link>
-    <joint name="arm_wedge_joint" type="fixed">
-      <origin xyz="0.0410000000000036 -0.00367166302995694 0.520695984178765" rpy="0 0 0"/>
-      <parent link="base_link"/>
-      <child link="arm_wedge"/>
-    </joint>
-    <xacro:property name="arm_mount_xyz" value="0.029502 -0.00367166302995694 0.582691"/>
-    <xacro:property name="arm_mount_rpy" value="0 ${pi/4} 0"/>
-  </xacro:if>
-  <xacro:unless value="$(arg arm_wedge)">
     <xacro:property name="arm_mount_xyz" value="0.0410000000000036 -0.00367166302995694 0.520695984178765"/>
     <xacro:property name="arm_mount_rpy" value="0 0 0"/>
   </xacro:unless>

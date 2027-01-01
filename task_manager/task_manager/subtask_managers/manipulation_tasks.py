@@ -539,8 +539,32 @@ class ManipulationTasks:
             Logger.warning(self.node, f"Error scanning {direction.value}: {e}")
             return True
 
+    def _place_on_floor_tilted(self, named_position: str) -> int:
+        """Floor place of the tilted arm: down beside the base and back through a waypoint,
+        left side first. A waypoint that cannot be reached means that side is blocked."""
+        ok = Status.EXECUTION_SUCCESS
+        for side in self.Direction:
+            place = f"place_floor_{side.value}"
+            if self.move_joint_positions(named_position=named_position, velocity=0.2) != ok:
+                Logger.error(self.node, "Failed to reach start position")
+                return Status.EXECUTION_ERROR
+            if self.move_joint_positions(named_position=f"{place}_waypoint", velocity=0.2) != ok:
+                Logger.warn(self.node, f"Path to {side.value} is BLOCKED")
+                continue
+            placed = self.move_joint_positions(named_position=place, velocity=0.3) == ok
+            if placed and self.open_gripper() != ok:
+                Logger.error(self.node, "Failed to open gripper")
+            self.move_joint_positions(named_position=f"{place}_waypoint", velocity=0.3)
+            if placed:
+                self.move_joint_positions(named_position="pick_stare_at_table", velocity=0.3)
+                return ok
+        Logger.error(self.node, "CRITICAL: Could not place on either side")
+        return Status.EXECUTION_ERROR
+
     @mockable(return_value=Status.EXECUTION_SUCCESS)
     def place_on_floor(self, named_position: str = "pick_stare_at_table") -> int:
+        if ARM_WEDGE:
+            return self._place_on_floor_tilted(named_position)
         try:
             Logger.info(self.node, f"Moving to {named_position}...")
             result = self.move_joint_positions(named_position=named_position, velocity=0.2)

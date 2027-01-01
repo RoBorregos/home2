@@ -27,6 +27,9 @@
     <xacro:include filename="$(find xarm_description)/urdf/xarm6/xarm6.transmission.xacro" />
     <xacro:include filename="$(find xarm_description)/urdf/xarm6/xarm6.gazebo.xacro" />
 
+    <!-- the tilted arm's look_side_low_stare needs joint1 at -195 deg, same limit as joint_limits.yaml -->
+    <xacro:property name="tilted_arm" value="$(optenv FRIDA_ARM_WEDGE false)"/>
+    <xacro:property name="joint1_lower" value="${-4.71 if tilted_arm else -pi*0.99}"/>
     <xacro:if value="${limited}">
       <xacro:if value="${is_ros2}">
         <xacro:xarm6_ros2_control prefix="${prefix}"
@@ -35,7 +38,7 @@
           hw_ns="${hw_ns}" add_gripper="${add_gripper}" add_bio_gripper="${add_bio_gripper}"
           robot_ip="${robot_ip}" report_type="${report_type}"
           baud_checkset="${baud_checkset}" default_gripper_baud="${default_gripper_baud}"
-          joint1_lower_limit="${-pi*0.99}" joint1_upper_limit="${pi*0.99}"
+          joint1_lower_limit="${joint1_lower}" joint1_upper_limit="${pi*0.99}"
           joint2_lower_limit="${-2.059}" joint2_upper_limit="${2.0944}"
           joint3_lower_limit="${-pi*0.99}" joint3_upper_limit="${0.19198}"
           joint4_lower_limit="${-pi*0.99}" joint4_upper_limit="${pi*0.99}"
@@ -43,7 +46,7 @@
           joint6_lower_limit="${-pi*0.99}" joint6_upper_limit="${pi*0.99}"/>
       </xacro:if>
       <xacro:xarm6_urdf prefix="${prefix}"
-        joint1_lower_limit="${-pi*0.99}" joint1_upper_limit="${pi*0.99}"
+        joint1_lower_limit="${joint1_lower}" joint1_upper_limit="${pi*0.99}"
         joint2_lower_limit="${-2.059}" joint2_upper_limit="${2.0944}"
         joint3_lower_limit="${-pi*0.99}" joint3_upper_limit="${0.19198}"
         joint4_lower_limit="${-pi*0.99}" joint4_upper_limit="${pi*0.99}"

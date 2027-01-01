@@ -27,6 +27,9 @@ BASE_COLLISION_LINKS = (
     "wheel_FR",
     "wheel_RL",
     "wheel_RR",
+    "wheel_front",
+    "wheel_rear_left",
+    "wheel_rear_right",
     "lidar_front",
     "lidar_rear",
 )

@@ -1,0 +1,56 @@
+<?xml version="1.0"?>
+<!-- Three-wheel round base with the 45 deg arm wedge, from "Big (1).step" (Onshape); robot.xacro loads it
+     with FRIDA_ARM_WEDGE=true. Meshes are in the base_link frame: origin on the wheel centre, 38.5 mm
+     above the floor, x over the front wheel. Masses are estimates. -->
+<robot xmlns:xacro="http://ros.org/wiki/xacro">
+  <xacro:property name="round_base_dir" value="file://$(find frida_description)/urdf/meshes/round_base"/>
+
+  <link name="base_link">
+    <inertial><origin xyz="0 0 0.17" rpy="0 0 0"/><mass value="33"/><inertia ixx="1.2" ixy="0" ixz="0" iyy="1.2" iyz="0" izz="1.2"/></inertial>
+    <visual><geometry><mesh filename="${round_base_dir}/base_link.stl"/></geometry><material name="home_base_gray"/></visual>
+    <collision><geometry><mesh filename="${round_base_dir}/base_link_collision.stl"/></geometry></collision>
+  </link>
+  <link name="wheel_front">
+    <inertial><origin xyz="0.2926 -0.0008 0.0616" rpy="0 0 0"/><mass value="0.9"/><inertia ixx="0.005" ixy="0" ixz="0" iyy="0.005" iyz="0" izz="0.005"/></inertial>
+    <visual><geometry><mesh filename="${round_base_dir}/wheel_front.stl"/></geometry><material name="home_base_gray"/></visual>
+    <collision><geometry><mesh filename="${round_base_dir}/wheel_front_collision.stl"/></geometry></collision>
+  </link>
+  <joint name="wheel_front_joint" type="fixed"><parent link="base_link"/><child link="wheel_front"/></joint>
+  <link name="wheel_rear_right">
+    <inertial><origin xyz="-0.1463 -0.2528 0.0616" rpy="0 0 0"/><mass value="0.9"/><inertia ixx="0.005" ixy="0" ixz="0" iyy="0.005" iyz="0" izz="0.005"/></inertial>
+    <visual><geometry><mesh filename="${round_base_dir}/wheel_rear_right.stl"/></geometry><material name="home_base_gray"/></visual>
+    <collision><geometry><mesh filename="${round_base_dir}/wheel_rear_right_collision.stl"/></geometry></collision>
+  </link>
+  <joint name="wheel_rear_right_joint" type="fixed"><parent link="base_link"/><child link="wheel_rear_right"/></joint>
+  <link name="wheel_rear_left">
+    <inertial><origin xyz="-0.1463 0.2536 0.0616" rpy="0 0 0"/><mass value="0.9"/><inertia ixx="0.005" ixy="0" ixz="0" iyy="0.005" iyz="0" izz="0.005"/></inertial>
+    <visual><geometry><mesh filename="${round_base_dir}/wheel_rear_left.stl"/></geometry><material name="home_base_gray"/></visual>
+    <collision><geometry><mesh filename="${round_base_dir}/wheel_rear_left_collision.stl"/></geometry></collision>
+  </link>
+  <joint name="wheel_rear_left_joint" type="fixed"><parent link="base_link"/><child link="wheel_rear_left"/></joint>
+  <link name="arm_wedge">
+    <inertial><origin xyz="-0.064 0.002 0.537" rpy="0 0 0"/><mass value="1.94"/><inertia ixx="0.015" ixy="0" ixz="0" iyy="0.015" iyz="0" izz="0.015"/></inertial>
+    <visual><geometry><mesh filename="${round_base_dir}/arm_wedge.stl"/></geometry><material name="home_base_gray"/></visual>
+    <collision><geometry><mesh filename="${round_base_dir}/arm_wedge_collision.stl"/></geometry></collision>
+  </link>
+  <joint name="arm_wedge_joint" type="fixed"><parent link="base_link"/><child link="arm_wedge"/></joint>
+
+  <!-- Frames only, the lidars are part of the base_link mesh. Positions from the CAD; the yaw is the one
+       of the square base, measure it on the robot. -->
+  <link name="lidar_front"/>
+  <joint name="lidar_front_joint" type="fixed">
+    <origin xyz="0.0529 -0.2197 0.1493" rpy="0 0 1.57"/>
+    <parent link="base_link"/>
+    <child link="lidar_front"/>
+  </joint>
+  <link name="lidar_rear"/>
+  <joint name="lidar_rear_joint" type="fixed">
+    <origin xyz="0.0529 0.2203 0.1493" rpy="0 0 -1.57"/>
+    <parent link="base_link"/>
+    <child link="lidar_rear"/>
+  </joint>
+
+  <!-- Cable connector to the robot's right, like the square base; the CAD draws the arm turned 120 deg -->
+  <xacro:property name="arm_mount_xyz" value="-0.0428 0.0043 0.5535"/>
+  <xacro:property name="arm_mount_rpy" value="0 ${pi/4} 0"/>
+</robot>
