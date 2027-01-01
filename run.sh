@@ -67,8 +67,9 @@ Additional Flags:
   --clean            Deletes the build/, log/, and install/ folders and frida_interfaces_cache/.
 
 manipulation Flags:
-  --il               Records imitation-learning demos: ZED + arm driver + recorder and its
+  --il [--xbox]      Records imitation-learning demos: ZED + arm driver + recorder and its
                      web panel on port 8090 (no pick pipeline).
+                     --xbox: with the Xbox controller and the RealSense.
 
 frida_interfaces Module Flags (optional, default is all modules):
   --hri              Build hri (+ its dependencies).
@@ -107,10 +108,14 @@ case $INPUT in
     run_task "$@"
     ;;
   vision|manipulation|navigation|integration|hri|zed|realsense|display|roudi|simulation)
-    # The demo recorder needs the ZED
+    # The demo recorder needs the ZED, and with the controller the RealSense too
     if [ "$1 $2" == "manipulation --il" ] && [[ ! "$*" =~ --(stop|down) ]]; then
       INPUT=zed
       run_area zed -d || exit 1
+      if [[ " $* " == *" --xbox "* ]]; then
+        INPUT=realsense
+        run_area realsense -d || exit 1
+      fi
       INPUT=manipulation
     fi
     run_area "$@"

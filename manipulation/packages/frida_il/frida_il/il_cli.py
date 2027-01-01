@@ -34,16 +34,16 @@ class Cli(Node):
         }
         self.gripper = self.create_client(SetBool, "/il/gripper")
         self.cancel = self.create_client(Trigger, "/il/cancel")
-        self.aborted = ""
+        self.problem = ""
         self.create_subscription(String, "/il/status", self._on_status, 1)
         self.replay = self.create_client(SetInt16, "/il/replay")
         self.params = self.create_client(SetParameters, "/demo_recorder/set_parameters")
 
     def _on_status(self, msg: String):
-        aborted = json.loads(msg.data).get("aborted", "")
-        if aborted and aborted != self.aborted:
-            print(f"DROPPED: {aborted}. [d] locks the arm")
-        self.aborted = aborted
+        problem = json.loads(msg.data).get("problem", "")
+        if problem and problem != self.problem:
+            print(f"DROPPED: {problem}. If the arm is still loose, [d] locks it")
+        self.problem = problem
 
     def call(self, client, request, timeout: float = 120.0) -> str:
         if not client.wait_for_service(timeout_sec=2.0):

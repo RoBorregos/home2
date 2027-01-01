@@ -17,6 +17,7 @@ import episode_io
 
 STILL = 0.002  # rad per frame, below this the arm is not moving
 MARGIN = 5  # frames kept before and after the motion
+GRIPPER_TIME = 1.0  # s the gripper gets to open or close
 
 
 def pick_frames(state: np.ndarray, step: int) -> np.ndarray:
@@ -31,8 +32,38 @@ def pick_frames(state: np.ndarray, step: int) -> np.ndarray:
     )
 
 
-def select(root: str, kind: str, task: str, speed: float):
-    """Yields (index, state, frame numbers) of the usable episodes, and prints why the others are not."""
+def cut_pauses(state: np.ndarray, keep: np.ndarray, rate: float) -> np.ndarray:
+    """Drops the frames where the arm waits, common in teleoperated demos, or the policy learns to stop."""
+    kept, since, limit = [], keep[0], MARGIN
+    for k in keep:
+        if state[k, 6] != state[since, 6]:
+            since, limit = k, round(GRIPPER_TIME * rate)
+        elif np.abs(state[k, :6] - state[since, :6]).max() > STILL:
+            since, limit = k, max(MARGIN, limit - (k - since))
+        if k - since <= limit:
+            kept.append(k)
+    return np.array(kept)
+
+
+def load_points(root: str, indexes: list[int]):
+    """(points per episode, their names) as policy inputs, ([], []) if no episode has them."""
+    files = [
+        os.path.join(episode_io.episode_dir(root, i), "points.npz") for i in indexes
+    ]
+    data = [np.load(f) if os.path.exists(f) else None for f in files]
+    weights = {str(d["weights"]) if d else "no points" for d in data}
+    if weights == {"no points"}:
+        return [], []
+    if len(weights) > 1:
+        sys.exit(
+            f"Points from {', '.join(sorted(weights))}: run add_tshirt_points.py again"
+        )
+    names = [f"{name}.{v}" for name in data[0]["names"] for v in ("x", "y", "seen")]
+    return [episode_io.points_state(d["points"]) for d in data], names
+
+
+def select(root: str, kind: str, task: str, speed: float, control: str):
+    """Yields (index, state, frame numbers, rate) of the usable episodes, and prints why the others are not."""
     for index in range(episode_io.next_index(root)):
         try:
             t, state, meta = episode_io.load(root, index)
@@ -41,9 +72,25 @@ def select(root: str, kind: str, task: str, speed: float):
             continue
         if meta["kind"] != kind or meta["instruction"].strip() != task:
             continue
-        frames = os.path.join(episode_io.episode_dir(root, index), "frames")
-        if not os.path.isdir(frames) or len(os.listdir(frames)) < len(state):
+        # Hand-guided demos show the hands and move unlike the arm does by itself
+        if kind == "demo" and meta.get("control", "hand") != control:
+            print(f"skip {index}: control is {meta.get('control', 'hand')}")
+            continue
+        folder = episode_io.episode_dir(root, index)
+        # Episodes recorded without the RealSense have no fixed/
+        folders = [
+            f for f in ("frames", "fixed") if f in ("frames", *os.listdir(folder))
+        ]
+        if any(
+            not os.path.isdir(os.path.join(folder, f))
+            or len(os.listdir(os.path.join(folder, f))) < len(state)
+            for f in folders
+        ):
             print(f"skip {index}: frames missing, copy it again")
+            continue
+        uneven = episode_io.timing_problem(t, meta["rate"])
+        if uneven:
+            print(f"skip {index}: {uneven}")
             continue
         step = 1
         if kind == "replay":
@@ -64,7 +111,17 @@ def select(root: str, kind: str, task: str, speed: float):
         if len(keep) < 2:
             print(f"skip {index}: the arm never moved")
             continue
-        yield index, state, keep
+        if kind == "demo":
+            keep = cut_pauses(state, keep, meta["rate"])
+        yield index, state, keep, meta["rate"]
+
+
+def one_rate(chosen) -> int:
+    """A dataset has a single fps: mixed rates would play some demos at the wrong speed."""
+    rates = {rate: index for index, _, _, rate in chosen}
+    if len(rates) > 1:
+        sys.exit(f"Episodes with different rate {rates} (Hz: episode): use --exclude")
+    return round(next(iter(rates)))
 
 
 def main():
@@ -73,6 +130,12 @@ def main():
     parser.add_argument("out", help="new folder for the dataset")
     parser.add_argument("--task", required=True, help="exact task text of the episodes")
     parser.add_argument("--kind", default="replay", choices=["replay", "demo"])
+    parser.add_argument(
+        "--control",
+        default="xbox",
+        choices=["xbox", "hand", "none"],
+        help="how the demos of --kind demo were recorded",
+    )
     # Same default as replay_speed in demo_recorder. Frames can be dropped but not
     # invented, so replays faster than this are skipped
     parser.add_argument(
@@ -85,11 +148,24 @@ def main():
 
     chosen = [
         e
-        for e in select(args.root, args.kind, args.task, args.speed)
+        for e in select(args.root, args.kind, args.task, args.speed, args.control)
         if e[0] not in args.exclude
     ]
     if not chosen:
         sys.exit(f"No usable {args.kind} with task '{args.task}'")
+    fps = one_rate(chosen)
+    indexes = [e[0] for e in chosen]
+    fixed = [
+        i
+        for i in indexes
+        if os.path.isdir(os.path.join(episode_io.episode_dir(args.root, i), "fixed"))
+    ]
+    if fixed and fixed != indexes:
+        missing = sorted(set(indexes) - set(fixed))
+        sys.exit(f"No RealSense in {missing}: leave them out with --exclude")
+    points, point_names = load_points(args.root, indexes)
+    if fixed and not points:
+        print("No T-shirt points in these episodes, see add_tshirt_points.py")
 
     from lerobot.datasets.lerobot_dataset import LeRobotDataset
 
@@ -101,34 +177,52 @@ def main():
     )
     names = [*meta["joints"], "gripper"]
     vector = {"dtype": "float32", "shape": (7,), "names": names}
+    # ACT needs every camera at the same size
+    camera = {
+        "dtype": "video",
+        "shape": first.shape,
+        "names": ["height", "width", "channels"],
+    }
+    features = {
+        "observation.state": vector,
+        "action": vector,
+        "observation.images.wrist": camera,
+    }
+    if fixed:
+        features["observation.images.fixed"] = camera
+    if points:
+        features["observation.environment_state"] = {
+            "dtype": "float32",
+            "shape": (len(point_names),),
+            "names": point_names,
+        }
     dataset = LeRobotDataset.create(
         repo_id="frida/il",
         root=args.out,
-        fps=round(meta["rate"]),
+        fps=fps,
         robot_type="frida_xarm6",
-        features={
-            "observation.state": vector,
-            "action": vector,
-            "observation.images.wrist": {
-                "dtype": "video",
-                "shape": first.shape,
-                "names": ["height", "width", "channels"],
-            },
-        },
+        features=features,
     )
-    for index, state, keep in chosen:
-        frames = os.path.join(episode_io.episode_dir(args.root, index), "frames")
+    for n, (index, state, keep, _) in enumerate(chosen):
+        folder = episode_io.episode_dir(args.root, index)
         # The action is the next kept state, so it has to be rebuilt after dropping frames
         for now, after in zip(keep, [*keep[1:], keep[-1]]):
-            image = cv2.imread(os.path.join(frames, f"{now:06d}.jpg"))
-            dataset.add_frame(
-                {
-                    "observation.state": state[now].astype(np.float32),
-                    "action": state[after].astype(np.float32),
-                    "observation.images.wrist": cv2.cvtColor(image, cv2.COLOR_BGR2RGB),
-                    "task": args.task,
-                }
-            )
+            image = cv2.imread(os.path.join(folder, "frames", f"{now:06d}.jpg"))
+            row = {
+                "observation.state": state[now].astype(np.float32),
+                "action": state[after].astype(np.float32),
+                "observation.images.wrist": cv2.cvtColor(image, cv2.COLOR_BGR2RGB),
+                "task": args.task,
+            }
+            if fixed:
+                image = cv2.imread(os.path.join(folder, "fixed", f"{now:06d}.jpg"))
+                image = cv2.resize(
+                    image, first.shape[1::-1], interpolation=cv2.INTER_AREA
+                )
+                row["observation.images.fixed"] = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+            if points:
+                row["observation.environment_state"] = points[n][now]
+            dataset.add_frame(row)
         dataset.save_episode()
         print(f"episode {index}: {len(keep)} of {len(state)} frames")
     dataset.finalize()

@@ -16,7 +16,9 @@ XARM_MOTION_ENABLE_SERVICE = "/xarm/motion_enable"
 XARM_SET_SERVO_ANGLE_SERVICE = "/xarm/set_servo_angle"
 XARM_POSITION_MODE = 0  # mode 0: direct position control, bypasses MoveIt
 MOVEIT_MODE = 1
+XARM_TEACH_MODE = 2  # the arm is moved by hand
 JOINT_VELOCITY_MODE = 4
+CARTESIAN_VELOCITY_MODE = 5
 
 # xArm arm state values (from xArm SDK)
 XARM_STATE_READY = 1
@@ -66,6 +68,8 @@ PICK_PERCEPTION_SERVICE = "/manipulation/pick_perception_service"
 GRASP_DETECTION_SERVICE = "/manipulation/detect_grasps"
 GRIPPER_SET_STATE_SERVICE = "/manipulation/gripper/set_state"
 XARM_SET_DIGITAL_TGPIO_SERVICE = "/xarm/set_tgpio_digital"
+XARM_TGPIO_RESET_SERVICE = "/xarm/config_tgpio_reset_when_stop"
+GRIPPER_IO = 1  # tool digital output of the gripper: 1 closes, 0 opens
 GRIPPER_GRASP_STATE_TOPIC = "/gripper/grasp_state"
 SAFETY_HEIGHT = 0.05
 SAFETY_HEIGHT_GEOMETRIC = 0.005

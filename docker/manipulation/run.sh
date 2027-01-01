@@ -61,6 +61,10 @@ case $TASK in
     "--il")
         # Logs in the mounted log/ so they outlive the container
         RUN="ROS_LOG_DIR=/workspace/log/il ros2 launch frida_il il.launch.py"
+        if [[ " ${ARGS[*]} " == *" --xbox "* ]]; then
+            TASK="--teleop"  # needs a terminal of its own, see below
+            RUN="ROS_LOG_DIR=/workspace/log/il bash /workspace/src/docker/manipulation/teleop.sh ros2 launch frida_il il.launch.py xbox:=true"
+        fi
         ;;
     "--teleop")
         RUN="bash /workspace/src/docker/manipulation/teleop.sh"

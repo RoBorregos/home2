@@ -40,6 +40,7 @@ CUSTOM_MODELS = [
     "dishwasher_layout.pt",
     "dishwasher_rack.pt",
     "dishwasher_tablet.pt",
+    "tshirt_keypoints_7tb7b4bv.pt",
 ]
 
 # Weights the object_detector registry expects beside detectors/registry.py.

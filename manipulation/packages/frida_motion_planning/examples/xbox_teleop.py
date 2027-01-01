@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 """Xbox teleop through the xArm ROS driver: Cartesian velocity (mode 5), back to mode 1 when it is off."""
 
+import json
 import math
 import signal
 import time
 
 import rclpy
 from frida_constants.manipulation_constants import (
+    CARTESIAN_VELOCITY_MODE,
     GRASP_LINK_FRAME,
+    GRIPPER_IO,
     GRIPPER_REACH,
     MOVEIT_MODE,
     XARM_POSITION_MODE,
@@ -16,25 +19,27 @@ from frida_constants.manipulation_constants import (
     XARM_SET_SERVO_ANGLE_SERVICE,
     XARM_SETMODE_SERVICE,
     XARM_SETSTATE_SERVICE,
+    XARM_TGPIO_RESET_SERVICE,
 )
 from frida_constants.xarm_configurations import TABLE_STARE
 from rclpy.node import Node
 from rclpy.signals import SignalHandlerOptions
-from std_srvs.srv import Trigger
+from std_msgs.msg import String
+from std_srvs.srv import SetBool, Trigger
 from tf2_ros import Buffer, TransformException, TransformListener
 from uf_teleop_core.teleop import XboxTeleopDevice
 from xarm_msgs.msg import RobotMsg
 from xarm_msgs.srv import MoveJoint, MoveVelocity, SetDigitalIO, SetInt16
 
-CARTESIAN_VELOCITY_MODE = 5
 PERIOD = 1 / 30  # s
 WATCHDOG = 0.2  # s without commands until the arm stops itself (firmware >= 1.8)
 LONG_PRESS = 0.5  # s
+DISCARD_PRESS = 1.0  # s holding A + B; one alone is held to tilt
 STALE = 1.0  # s without robot_states before teleop turns off
 MAX_SPEEDS = (200, 200, 200, 30, 30, 30)  # mm/s and deg/s at full stick
+JOG_SPEED = 50  # mm/s while the D-pad is pressed
 DIRECTION = 90  # FRIDA's front is the arm's -y
 HOME_SPEED = math.radians(45)
-GRIPPER_IO = 1  # tool digital output: 1 closes, 0 opens
 BRAKE_GAIN = 2.0  # 1/s, descent speed allowed per metre above min_height
 
 
@@ -50,9 +55,7 @@ class XboxTeleop(Node):
         self.create_subscription(RobotMsg, XARM_ROBOT_STATES_TOPIC, self._on_robot, 10)
         self.set_mode = self.create_client(SetInt16, XARM_SETMODE_SERVICE)
         self.set_state = self.create_client(SetInt16, XARM_SETSTATE_SERVICE)
-        self.tgpio_reset = self.create_client(
-            SetInt16, "/xarm/config_tgpio_reset_when_stop"
-        )
+        self.tgpio_reset = self.create_client(SetInt16, XARM_TGPIO_RESET_SERVICE)
         self.velocity = self.create_client(
             MoveVelocity, "/xarm/vc_set_cartesian_velocity"
         )
@@ -60,12 +63,22 @@ class XboxTeleop(Node):
         self.gripper_io = self.create_client(
             SetDigitalIO, XARM_SET_DIGITAL_TGPIO_SERVICE
         )
-        # The demo recorder toggles the gripper itself, so the demo stores it
-        self.recorder_gripper = self.create_client(Trigger, "/il/gripper")
+        # The demo recorder moves the gripper itself, so the demo stores it
+        self.recorder_gripper = self.create_client(SetBool, "/il/gripper")
+        self.create_subscription(String, "/il/status", self._on_recorder, 1)
+        self.recorder = {
+            name: self.create_client(Trigger, f"/il/{name}")
+            for name in ("start", "stop", "discard")
+        }
+        self.command = None  # (name, future) of the last one, until its reply is shown
+        self.recording, self.task = False, ""
+        self.bad_demo = ""  # why the recorder dropped the running demo
         self.active = False
         self.homing = False
         self.combo_done = False  # one toggle per View + Menu press
         self.z_sign = 1
+        self.dpad_mode = False  # tap B: D-pad = plane, right stick = height
+        self.used = set()  # buttons held to lock an axis: releasing them is not a tap
         self.closed = 0
         self.last = {}  # buttons of the previous cycle
         self.pressed_at = {}
@@ -73,6 +86,15 @@ class XboxTeleop(Node):
 
     def _on_robot(self, msg):
         self.robot, self.robot_time = msg, time.monotonic()
+
+    def _on_recorder(self, msg):
+        status = json.loads(msg.data)
+        if status["gripper"] is not None:  # the panel can move it too
+            self.closed = status["gripper"]
+        if self.recording and not status["recording"]:
+            self.bad_demo = status["problem"]  # step() lets go: no services from here
+        self.recording = bool(status["recording"])
+        self.task = status["instruction"].strip()
 
     # --- arm --------------------------------------------------------------
     def _wait(self, done, seconds):
@@ -120,6 +142,7 @@ class XboxTeleop(Node):
         # Otherwise every mode switch resets the tool output and opens the gripper
         if self._call(self.tgpio_reset, SetInt16.Request(data=0)) is None:
             return
+        self.dpad_mode = False
         self.active, self.z_sign = True, 1  # before the switch: Ctrl+C has to undo it
         if not self._enter_mode(XARM_POSITION_MODE, CARTESIAN_VELOCITY_MODE):
             self.deactivate("could not enter velocity mode")
@@ -158,28 +181,56 @@ class XboxTeleop(Node):
 
     def toggle_gripper(self):
         if self.recorder_gripper.service_is_ready():
-            reply = self._call(self.recorder_gripper, Trigger.Request())
+            request = SetBool.Request(data=not self.closed)
+            reply = self._call(self.recorder_gripper, request)
             if reply is not None and reply.success:
-                self.closed = int(reply.message == "closed")
+                self.closed = int(request.data)
+            else:
+                self.get_logger().error("the recorder did not move the gripper")
             return
         request = SetDigitalIO.Request(ionum=GRIPPER_IO, value=1 - self.closed)
         if self._call(self.gripper_io, request) is not None:
             self.closed = 1 - self.closed
 
     # --- minimum height ---------------------------------------------------
-    def tip_height(self):
-        """Fingertip height over base_link (m); None without a fresh TF."""
+    def _fresh_tf(self, target, source):
         try:
-            tf = self.tf_buffer.lookup_transform(
-                "base_link", GRASP_LINK_FRAME, rclpy.time.Time()
-            )
+            tf = self.tf_buffer.lookup_transform(target, source, rclpy.time.Time())
         except TransformException:
             return None
         age = self.get_clock().now() - rclpy.time.Time.from_msg(tf.header.stamp)
-        if age.nanoseconds / 1e9 > STALE:
+        return None if age.nanoseconds / 1e9 > STALE else tf.transform
+
+    def tip_height(self):
+        """Fingertip height over base_link (m); None without a fresh TF."""
+        tf = self._fresh_tf("base_link", GRASP_LINK_FRAME)
+        if tf is None:
             return None
-        q = tf.transform.rotation
-        return tf.transform.translation.z + GRIPPER_REACH * (1 - 2 * (q.x**2 + q.y**2))
+        q = tf.rotation
+        return tf.translation.z + GRIPPER_REACH * (1 - 2 * (q.x**2 + q.y**2))
+
+    def tilt_lift(self, wx, wy):
+        """Vertical fingertip speed (mm/s) that tilting (rad/s) adds; None without a fresh TF."""
+        if not wx and not wy:
+            return 0.0
+        tf = self._fresh_tf("link_base", "link_eef")
+        if tf is None:
+            return None
+        # The arm turns about the TCP saved in its controller, not about the fingertips
+        x, y, z = (-o for o in self.robot.offset[:3])
+        z += GRIPPER_REACH * 1000
+        q = tf.rotation
+        arm_x = (
+            (1 - 2 * (q.y**2 + q.z**2)) * x
+            + 2 * (q.x * q.y - q.w * q.z) * y
+            + 2 * (q.x * q.z + q.w * q.y) * z
+        )
+        arm_y = (
+            2 * (q.x * q.y + q.w * q.z) * x
+            + (1 - 2 * (q.x**2 + q.z**2)) * y
+            + 2 * (q.y * q.z - q.w * q.x) * z
+        )
+        return wx * arm_y - wy * arm_x
 
     def limit_descent(self, vz):
         """Slow the descent (mm/s) near min_height; without a height, no descent at all."""
@@ -202,7 +253,51 @@ class XboxTeleop(Node):
             return 0.0
         return time.monotonic() - self.pressed_at.setdefault(name, time.monotonic())
 
+    def _tap(self, name, buttons, last, idle):
+        """True when a button is released and nothing else moved the arm meanwhile."""
+        if buttons[name]:
+            if not idle or not last:
+                self.used.add(name)
+            elif not last.get(name):
+                self.used.discard(name)
+        return bool(
+            last.get(name) and not buttons[name] and idle and name not in self.used
+        )
+
+    # --- demo recorder ----------------------------------------------------
+    def ask_recorder(self, name):
+        """Does not wait for the reply: saving takes a while and the arm can go on."""
+        client, log = self.recorder[name], self.get_logger()
+        if self.command is not None:
+            log.warn(f"Wait, the recorder is still busy with {self.command[0]}")
+        elif not client.service_is_ready():
+            log.error(
+                "The demo recorder is not running: ./run.sh manipulation --il --xbox"
+            )
+        elif name == "start" and not self.task:
+            log.error("Write the task in the panel first")
+        else:
+            self.command = name, client.call_async(Trigger.Request())
+
+    def show_reply(self):
+        if self.command is None:
+            return
+        if not self.recorder[self.command[0]].service_is_ready():
+            self.command = None  # the recorder closed: its reply will never come
+            self.get_logger().error("The demo recorder closed")
+            return
+        if not self.command[1].done():
+            return
+        reply, self.command = self.command[1].result(), None
+        log = self.get_logger()
+        (log.warn if reply.success else log.error)(f"Recorder: {reply.message}")
+
     def step(self):
+        if self.bad_demo:
+            reason, self.bad_demo = f"demo dropped, {self.bad_demo}", ""
+            if self.active:
+                self.deactivate(reason)
+        self.show_reply()
         data = self.device.get_data()
         fresh = time.monotonic() - self.robot_time < STALE
         if data is None or not fresh or self.robot.err != 0:
@@ -224,12 +319,29 @@ class XboxTeleop(Node):
         if last and buttons["LB"] and not last["LB"]:
             self.toggle_gripper()
 
+        idle = not any(data.axes.values()) and not (
+            buttons["DPAD_X"] or buttons["DPAD_Y"]
+        )
+        tap_b = self._tap("B", buttons, last, idle)
+        if self._tap("A", buttons, last, idle):
+            self.ask_recorder("stop" if self.recording else "start")
+        both = buttons["A"] and buttons["B"]
+        if both:
+            self.used |= {"A", "B"}  # releasing them is not a tap
+        else:
+            self.used.discard("A+B")
+        held = self._held("A+B", {"A+B": both and idle})
+        if held >= DISCARD_PRESS and "A+B" not in self.used:
+            self.used.add("A+B")  # once per press
+            if self.recording:
+                self.ask_recorder("discard")
+
         if view > LONG_PRESS and menu > LONG_PRESS and not self.combo_done:
             self.combo_done = True
             if self.active:
                 self.deactivate("View + Menu")
-            elif any(data.axes.values()):
-                self.get_logger().warn("Release the sticks and triggers first")
+            elif not idle:
+                self.get_logger().warn("Release the sticks, triggers and D-pad first")
             else:
                 self.activate()
             return
@@ -256,11 +368,37 @@ class XboxTeleop(Node):
             self.z_sign = -self.z_sign
             self.get_logger().warn(f"Z/yaw {'up' if self.z_sign > 0 else 'down'}")
 
+        if tap_b:
+            self.dpad_mode = not self.dpad_mode
+            self.get_logger().warn(
+                "D-pad mode: D-pad = forward / back / left / right, right stick = up / down"
+                if self.dpad_mode
+                else "Stick mode"
+            )
+        if self.dpad_mode:
+            speeds = [0.0] * 6
+            speeds[0] = -buttons["DPAD_X"] * JOG_SPEED
+            speeds[1] = (
+                buttons["DPAD_Y"] * JOG_SPEED
+            )  # up is -1, forward is the arm's -y
+            speeds[2] = self.limit_descent(data.axes["RY"] * MAX_SPEEDS[2])
+            self.send_velocity(speeds)
+            return
+
         speeds = list(data.delta)  # MAX_SPEEDS stand in for the max distances
         z_sign = -buttons["DPAD_Y"] or self.z_sign  # D-pad up is -1
-        speeds[2] = self.limit_descent(speeds[2] * z_sign)
+        speeds[2] *= z_sign
+        # D-pad: slow moves; with a trigger pulled, up / down only picks its direction
+        speeds[0] -= buttons["DPAD_X"] * JOG_SPEED  # right is +1, the arm's +x is left
+        if not data.axes["Z"] and not data.axes["RZ"]:
+            speeds[2] -= buttons["DPAD_Y"] * JOG_SPEED
         speeds[3:] = [math.radians(s) for s in speeds[3:]]
         speeds[5] *= z_sign
+        lift = self.tilt_lift(speeds[3], speeds[4])
+        if lift is None:  # how much it lowers the fingertips is unknown
+            speeds[3] = speeds[4] = lift = 0.0
+        # Limits the fingertips, not the TCP: near min_height the arm rises as they tilt down
+        speeds[2] = self.limit_descent(speeds[2] + lift) - lift
         self.send_velocity(speeds)
 
 

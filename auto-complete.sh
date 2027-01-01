@@ -18,7 +18,7 @@ _run_sh_autocomplete() {
             flags="$flags --backup"
             ;;
         manipulation)
-            flags="$flags --il"
+            flags="$flags --teleop --il --xbox"
             ;;
         integration)
             # TODO: add other important scripts
