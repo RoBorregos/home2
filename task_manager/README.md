@@ -60,6 +60,7 @@ pick_and_place
 │       ├── navigate_to_table
 │       ├── ensure_gripper_empty
 │       ├── pick_object
+│       ├── optional(request_dishwasher_help)   # only before the first trip there
 │       ├── navigate_to_placement
 │       └── place_object
 ├── ForEach breakfast              # pending breakfast items
@@ -68,6 +69,7 @@ pick_and_place
 │       ├── navigate_to_item_source
 │       ├── pick_breakfast_item
 │       ├── navigate_to_dining
+│       ├── optional(request_milk_help)   # only milk, before its first pour
 │       ├── optional(pour_into_bowl)   # only if its container was placed
 │       └── place_breakfast_item
 └── ForEach retry                  # pending items first, then skipped ones
@@ -75,6 +77,8 @@ pick_and_place
 
 An item goes `pending → picked → placed`. If its subtree fails it becomes `skipped`, gets
 one more try in `retry`, and ends as `failed` if that fails too.
+
+`help_timeout_s` in the spec sets how long FRIDA waits for a "yes" after each help request before it continues.
 
 The file has four parts:
 
