@@ -197,23 +197,19 @@ class PickAndPlace:
         return self.sm.manipulation.pour(item.name, container, object_already_grasped=True)
 
     def ask_help(self, key: str) -> Status:
-        """Ask a person for HELP_REQUESTS[key] until they say yes or its timeout ends."""
+        """Ask a person for HELP_REQUESTS[key]; without a yes the task continues."""
         self.state.help_asked.append(key)
-        deadline = self.clock() + self.spec["help_timeout_s"][key]
-        while (left := deadline - self.clock()) > 0:
-            # A "no" means not yet, so only a yes ends the wait early
-            _, answer = self.sm.hri.confirm(
-                HELP_REQUESTS[key], retries=1, wait_between_retries=min(10.0, left)
-            )
-            if answer == "yes":
-                self.say("Thank you.")
-                return OK
+        _, answer = self.sm.hri.confirm(
+            HELP_REQUESTS[key], use_keyword=True, retries=3, wait_between_retries=5
+        )
+        if answer == "yes":
+            return OK
         self.say("I did not hear a confirmation, so I will continue.")
-        return Status.TIMEOUT
+        return Status.TARGET_NOT_FOUND
 
     def help_step(self, key: str) -> list:
         """Leaf that asks for help with key, only the first time; the task continues without an answer."""
-        if key not in self.spec.get("help_timeout_s", {}) or key in self.state.help_asked:
+        if key not in self.spec.get("ask_help", []) or key in self.state.help_asked:
             return []
         return [optional(Action(f"request_{key}_help", lambda: self.ask_help(key)))]
 

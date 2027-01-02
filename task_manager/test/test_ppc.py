@@ -35,7 +35,7 @@ class World:
 
     def __init__(self, tm, answers=(), spec=SPEC):
         self.tm, self.answers = tm, list(answers)
-        self.now, self.did = 0.0, []
+        self.did = []
         self.sm = MagicMock()
         self.sm.hri.confirm.side_effect = self.confirm
         self.sm.hri.deterministic_categorization.return_value = "dish"
@@ -45,17 +45,16 @@ class World:
         self.sm.manipulation.pour.side_effect = lambda n, *_, **__: self.do(f"pour {n}")
         self.sm.manipulation.place.side_effect = lambda **_: self.do("place")
         self.state = tm.PPCState(started_at=0.0)
-        self.ppc = tm.PickAndPlace(self.sm, spec, self.state, None, clock=lambda: self.now)
+        self.ppc = tm.PickAndPlace(self.sm, spec, self.state, None, clock=lambda: 0.0)
 
     def do(self, what):
         self.did.append(what)
         return self.tm.OK
 
-    def confirm(self, question, retries, wait_between_retries, **_):
-        assert retries == 1
+    def confirm(self, question, use_keyword, retries, wait_between_retries):
+        assert (use_keyword, retries, wait_between_retries) == (True, 3, 5)
         self.did.append("ask milk" if "milk" in question else "ask dishwasher")
         answer = self.answers.pop(0) if self.answers else ""
-        self.now += 2 if answer else 5 + wait_between_retries
         return (self.tm.OK if answer else self.tm.Status.TARGET_NOT_FOUND), answer
 
     def run(self, tmp_path, subtree):
@@ -103,24 +102,13 @@ def test_no_milk_help_without_a_bowl_to_pour_into(tm, tmp_path):
     assert "ask milk" not in world.did and "pour milk" not in world.did
 
 
-def test_no_means_not_yet(tm, tmp_path):
-    world = World(tm, ["no", "", "yes"])
+@pytest.mark.parametrize("answer", ["", "no"])
+def test_the_task_continues_without_a_yes(tm, tmp_path, answer):
+    world = World(tm, [answer, answer])
+    world.clean(tmp_path, "plate")
+    assert world.did[-3:] == ["ask dishwasher", "go dishwasher", "place"]
     world.serve_milk(tmp_path)
-    assert world.did.count("ask milk") == 3
-    assert world.did[-2:] == ["pour milk", "place"]
-
-
-@pytest.mark.parametrize("key", ["milk", "dishwasher"])
-def test_silence_ends_at_the_timeout_and_the_task_continues(tm, tmp_path, key):
-    world = World(tm)
-    if key == "milk":
-        world.serve_milk(tmp_path)
-    else:
-        world.clean(tmp_path, "plate")
-    timeout = SPEC["help_timeout_s"][key]
-    # The last question may start just before the deadline
-    assert timeout <= world.now <= timeout + 5
-    assert world.did[-1] == "place"
+    assert world.did[-3:] == ["ask milk", "pour milk", "place"]
 
 
 def test_a_failing_speech_stack_does_not_stop_the_task(tm, tmp_path):
@@ -131,7 +119,7 @@ def test_a_failing_speech_stack_does_not_stop_the_task(tm, tmp_path):
 
 
 def test_a_spec_without_help_asks_nothing(tm, tmp_path):
-    world = World(tm, spec={k: v for k, v in SPEC.items() if k != "help_timeout_s"})
+    world = World(tm, spec={k: v for k, v in SPEC.items() if k != "ask_help"})
     world.clean(tmp_path, "plate")
     world.serve_milk(tmp_path)
     assert not [d for d in world.did if d.startswith("ask")]

@@ -78,8 +78,6 @@ pick_and_place
 An item goes `pending → picked → placed`. If its subtree fails it becomes `skipped`, gets
 one more try in `retry`, and ends as `failed` if that fails too.
 
-`help_timeout_s` in the spec sets how long FRIDA waits for a "yes" after each help request before it continues.
-
 The file has four parts:
 
 1. **State** (`PPCState`, `Item`): dataclasses with everything the task remembers. They must
