@@ -35,7 +35,7 @@ class World:
 
     def __init__(self, tm, answers=(), spec=SPEC):
         self.tm, self.answers = tm, list(answers)
-        self.did, self.listened = [], []
+        self.did, self.now = [], 0.0
         self.sm = MagicMock()
         self.sm.hri.say.side_effect = self.say
         self.sm.hri.interpret_keyword.side_effect = self.listen
@@ -46,7 +46,7 @@ class World:
         self.sm.manipulation.pour.side_effect = lambda n, *_, **__: self.do(f"pour {n}")
         self.sm.manipulation.place.side_effect = lambda **_: self.do("place")
         self.state = tm.PPCState(started_at=0.0)
-        self.ppc = tm.PickAndPlace(self.sm, spec, self.state, None, clock=lambda: 0.0)
+        self.ppc = tm.PickAndPlace(self.sm, spec, self.state, None, clock=lambda: self.now)
 
     def do(self, what):
         self.did.append(what)
@@ -56,11 +56,10 @@ class World:
         if text in self.tm.HELP_REQUESTS.values():
             self.did.append("ask milk" if "milk" in text else "ask dishwasher")
 
-    def listen(self, keywords, timeout):
-        self.listened.append(timeout)
+    def listen(self, keywords, timeout, play_chime):
         answer = self.answers.pop(0) if self.answers else ""
-        heard = answer in keywords
-        return (self.tm.OK if heard else self.tm.Status.TARGET_NOT_FOUND), answer if heard else ""
+        self.now += 1 if answer else timeout
+        return (self.tm.OK if answer in keywords else self.tm.Status.TARGET_NOT_FOUND), answer
 
     def run(self, tmp_path, subtree):
         log = self.tm.RunLog(str(tmp_path), snapshot=lambda: {})
@@ -107,25 +106,22 @@ def test_no_milk_help_without_a_bowl_to_pour_into(tm, tmp_path):
     assert "ask milk" not in world.did and "pour milk" not in world.did
 
 
-def test_silence_is_asked_three_times_and_the_task_continues(tm, tmp_path):
-    world = World(tm)
+@pytest.mark.parametrize("answers", [[], ["no"], ["", "no", "", "no"]])
+def test_without_a_yes_it_asks_once_and_continues_at_the_timeout(tm, tmp_path, answers):
+    world = World(tm, answers)
     world.clean(tmp_path, "plate")
-    assert world.did[-5:] == ["ask dishwasher"] * 3 + ["go dishwasher", "place"]
-    assert world.listened == [5, 5, 5]
+    assert world.did[-3:] == ["ask dishwasher", "go dishwasher", "place"]
+    assert world.did.count("ask dishwasher") == 1
+    silence = SPEC["help_timeout_s"]["dishwasher"]
+    assert world.now == (tm.HELP_WAIT_AFTER_NO_S if answers else silence)
 
 
-@pytest.mark.parametrize("answer", ["no", "not"])
-def test_not_yet_gives_more_time(tm, tmp_path, answer):
+@pytest.mark.parametrize("answer", ["no", ""])
+def test_a_later_yes_ends_the_wait_early(tm, tmp_path, answer):
     world = World(tm, [answer, "yes"])
     world.serve_milk(tmp_path)
-    assert world.listened == [5, 10]
     assert world.did[-3:] == ["ask milk", "pour milk", "place"]
-
-
-def test_not_yet_every_time_still_ends(tm, tmp_path):
-    world = World(tm, ["not", ""] * 3)
-    world.serve_milk(tmp_path)
-    assert world.did[-5:] == ["ask milk"] * 3 + ["pour milk", "place"]
+    assert world.now < SPEC["help_timeout_s"]["milk"]
 
 
 def test_a_failing_speech_stack_does_not_stop_the_task(tm, tmp_path):
@@ -136,7 +132,7 @@ def test_a_failing_speech_stack_does_not_stop_the_task(tm, tmp_path):
 
 
 def test_a_spec_without_help_asks_nothing(tm, tmp_path):
-    world = World(tm, spec={k: v for k, v in SPEC.items() if k != "ask_help"})
+    world = World(tm, spec={k: v for k, v in SPEC.items() if k != "help_timeout_s"})
     world.clean(tmp_path, "plate")
     world.serve_milk(tmp_path)
     assert not [d for d in world.did if d.startswith("ask")]

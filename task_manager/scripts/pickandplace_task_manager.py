@@ -26,9 +26,11 @@ from task_manager.utils.task import Task
 OK = Status.EXECUTION_SUCCESS
 PPC_STEP_TOPIC = "/pickandplace/display/task_step"
 HELP_REQUESTS = {
-    "dishwasher": "Please open the dishwasher and pull out the rack. Say yes when done.",
-    "milk": "Please open the milk container in my gripper. Say yes when done.",
+    "dishwasher": "Please open the dishwasher and pull out the rack. Say yes when done, or no if you need more time.",
+    "milk": "Please open the milk container in my gripper. Say yes when done, or no if you need more time.",
 }
+# Total wait once the person answers "no", so they have time to finish
+HELP_WAIT_AFTER_NO_S = 30.0
 DISPLAY_ALIASES = {
     "wait_start": "wait_for_button",
     "navigate_to_table": "cleanup_loop",
@@ -195,24 +197,30 @@ class PickAndPlace:
         return self.sm.manipulation.pour(item.name, container, object_already_grasped=True)
 
     def ask_help(self, key: str) -> Status:
-        """Ask a person for HELP_REQUESTS[key]; without a yes the task continues."""
+        """Ask once for HELP_REQUESTS[key] and wait for a yes until the timeout."""
         self.state.help_asked.append(key)
-        for _ in range(3):
-            self.sm.hri.say(HELP_REQUESTS[key])
-            _, answer = self.sm.hri.interpret_keyword(["yes", "no", "not"], timeout=5)
-            # "No" or "not yet": someone is on it, so give them longer before asking again
-            if answer in ("no", "not"):
-                self.sm.hri.say("Okay, I will wait. Say yes when done.")
-                _, answer = self.sm.hri.interpret_keyword(["yes"], timeout=10)
+        self.sm.hri.say(HELP_REQUESTS[key])
+        start = self.clock()
+        deadline = start + self.spec["help_timeout_s"][key]
+        chime = True
+        while (left := deadline - self.clock()) > 0:
+            # Short listens, because the STT gives up after a few seconds of silence
+            _, answer = self.sm.hri.interpret_keyword(
+                ["yes", "no"], timeout=min(5.0, left), play_chime=chime
+            )
+            chime = False
             if answer == "yes":
                 self.say("Thank you.")
                 return OK
+            if answer == "no":
+                self.sm.hri.say("Okay, I will wait.")
+                deadline = start + HELP_WAIT_AFTER_NO_S
         self.say("I will continue.")
-        return Status.TARGET_NOT_FOUND
+        return Status.TIMEOUT
 
     def help_step(self, key: str) -> list:
         """Leaf that asks for help with key, only the first time; the task continues without an answer."""
-        if key not in self.spec.get("ask_help", []) or key in self.state.help_asked:
+        if key not in self.spec.get("help_timeout_s", {}) or key in self.state.help_asked:
             return []
         return [optional(Action(f"request_{key}_help", lambda: self.ask_help(key)))]
 

@@ -11,7 +11,7 @@
   "shelves": ["cabinet"],
   "trash": ["trashbin"],
   "dock_offsets": {"cabinet": 0.30, "dishwasher": 0.32},
-  "ask_help": ["dishwasher", "milk"],
+  "help_timeout_s": {"dishwasher": 12, "milk": 12},
   "breakfast": [
     {"object": "bowl", "from": "dishwasher"},
     {"object": "cornflakes", "from": "cabinet", "pour_into": "bowl", "next_to": "bowl"},
