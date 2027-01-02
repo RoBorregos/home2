@@ -26,10 +26,8 @@ from task_manager.utils.task import Task
 OK = Status.EXECUTION_SUCCESS
 PPC_STEP_TOPIC = "/pickandplace/display/task_step"
 HELP_REQUESTS = {
-    "dishwasher": "I need help, please. Could someone open the dishwasher door and pull out the rack, "
-    "so I can place the dishes? Say yes when it is done.",
-    "milk": "I need help, please. Could someone open the milk container that is in my gripper, "
-    "so I can pour it? Say yes when it is open.",
+    "dishwasher": "Please open the dishwasher and pull out the rack. Say yes when done.",
+    "milk": "Please open the milk container in my gripper. Say yes when done.",
 }
 DISPLAY_ALIASES = {
     "wait_start": "wait_for_button",
@@ -199,12 +197,17 @@ class PickAndPlace:
     def ask_help(self, key: str) -> Status:
         """Ask a person for HELP_REQUESTS[key]; without a yes the task continues."""
         self.state.help_asked.append(key)
-        _, answer = self.sm.hri.confirm(
-            HELP_REQUESTS[key], use_keyword=True, retries=3, wait_between_retries=5
-        )
-        if answer == "yes":
-            return OK
-        self.say("I did not hear a confirmation, so I will continue.")
+        for _ in range(3):
+            self.sm.hri.say(HELP_REQUESTS[key])
+            _, answer = self.sm.hri.interpret_keyword(["yes", "no", "not"], timeout=5)
+            # "No" or "not yet": someone is on it, so give them longer before asking again
+            if answer in ("no", "not"):
+                self.sm.hri.say("Okay, I will wait. Say yes when done.")
+                _, answer = self.sm.hri.interpret_keyword(["yes"], timeout=10)
+            if answer == "yes":
+                self.say("Thank you.")
+                return OK
+        self.say("I will continue.")
         return Status.TARGET_NOT_FOUND
 
     def help_step(self, key: str) -> list:

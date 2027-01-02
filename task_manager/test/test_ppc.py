@@ -31,13 +31,14 @@ def tm(monkeypatch):
 
 
 class World:
-    """Records what the robot does in order; answers holds the replies to confirm()."""
+    """Records what the robot does in order; answers holds what the person says."""
 
     def __init__(self, tm, answers=(), spec=SPEC):
         self.tm, self.answers = tm, list(answers)
-        self.did = []
+        self.did, self.listened = [], []
         self.sm = MagicMock()
-        self.sm.hri.confirm.side_effect = self.confirm
+        self.sm.hri.say.side_effect = self.say
+        self.sm.hri.interpret_keyword.side_effect = self.listen
         self.sm.hri.deterministic_categorization.return_value = "dish"
         self.sm.composite.navigate_and_dock.side_effect = lambda p, **_: self.do(f"go {p}")
         self.sm.composite.pick_confirmed.side_effect = lambda n: self.do(f"pick {n}")
@@ -51,11 +52,15 @@ class World:
         self.did.append(what)
         return self.tm.OK
 
-    def confirm(self, question, use_keyword, retries, wait_between_retries):
-        assert (use_keyword, retries, wait_between_retries) == (True, 3, 5)
-        self.did.append("ask milk" if "milk" in question else "ask dishwasher")
+    def say(self, text, **_):
+        if text in self.tm.HELP_REQUESTS.values():
+            self.did.append("ask milk" if "milk" in text else "ask dishwasher")
+
+    def listen(self, keywords, timeout):
+        self.listened.append(timeout)
         answer = self.answers.pop(0) if self.answers else ""
-        return (self.tm.OK if answer else self.tm.Status.TARGET_NOT_FOUND), answer
+        heard = answer in keywords
+        return (self.tm.OK if heard else self.tm.Status.TARGET_NOT_FOUND), answer if heard else ""
 
     def run(self, tmp_path, subtree):
         log = self.tm.RunLog(str(tmp_path), snapshot=lambda: {})
@@ -102,18 +107,30 @@ def test_no_milk_help_without_a_bowl_to_pour_into(tm, tmp_path):
     assert "ask milk" not in world.did and "pour milk" not in world.did
 
 
-@pytest.mark.parametrize("answer", ["", "no"])
-def test_the_task_continues_without_a_yes(tm, tmp_path, answer):
-    world = World(tm, [answer, answer])
+def test_silence_is_asked_three_times_and_the_task_continues(tm, tmp_path):
+    world = World(tm)
     world.clean(tmp_path, "plate")
-    assert world.did[-3:] == ["ask dishwasher", "go dishwasher", "place"]
+    assert world.did[-5:] == ["ask dishwasher"] * 3 + ["go dishwasher", "place"]
+    assert world.listened == [5, 5, 5]
+
+
+@pytest.mark.parametrize("answer", ["no", "not"])
+def test_not_yet_gives_more_time(tm, tmp_path, answer):
+    world = World(tm, [answer, "yes"])
     world.serve_milk(tmp_path)
+    assert world.listened == [5, 10]
     assert world.did[-3:] == ["ask milk", "pour milk", "place"]
+
+
+def test_not_yet_every_time_still_ends(tm, tmp_path):
+    world = World(tm, ["not", ""] * 3)
+    world.serve_milk(tmp_path)
+    assert world.did[-5:] == ["ask milk"] * 3 + ["pour milk", "place"]
 
 
 def test_a_failing_speech_stack_does_not_stop_the_task(tm, tmp_path):
     world = World(tm)
-    world.sm.hri.confirm.side_effect = RuntimeError("no speech")
+    world.sm.hri.interpret_keyword.side_effect = RuntimeError("no speech")
     assert world.serve_milk(tmp_path).status == "placed"
     assert "pour milk" in world.did
 
