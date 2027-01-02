@@ -25,13 +25,22 @@ from task_manager.utils.task import Task
 
 OK = Status.EXECUTION_SUCCESS
 PPC_STEP_TOPIC = "/pickandplace/display/task_step"
-DISPLAY_ALIASES = {"wait_start": "wait_for_button", "navigate_to_table": "cleanup_loop"}
+HELP_REQUESTS = {
+    "dishwasher": "Please open the dishwasher and pull out the rack. Say yes when done, or no if you need more time.",
+    "milk": "Please open the milk container in my gripper. Say yes when done, or no if you need more time.",
+}
+DISPLAY_ALIASES = {
+    "wait_start": "wait_for_button",
+    "navigate_to_table": "cleanup_loop",
+    "request_milk_help": "pour_into_bowl",
+}
 DISPLAY_STEPS = {
     "wait_for_button",
     "start",
     "perceive_table",
     "cleanup_loop",
     "pick_object",
+    "request_dishwasher_help",
     "navigate_to_placement",
     "place_object",
     "navigate_to_item_source",
@@ -58,6 +67,7 @@ class PPCState:
     holding: str | None = None
     objects: list = field(default_factory=list)
     breakfast: list = field(default_factory=list)
+    help_asked: list = field(default_factory=list)
 
     @classmethod
     def from_dict(cls, d: dict) -> "PPCState":
@@ -184,6 +194,34 @@ class PickAndPlace:
         self.say(f"Pouring the {item.name}.")
         return self.sm.manipulation.pour(item.name, container, object_already_grasped=True)
 
+    def ask_help(self, key: str) -> Status:
+        """Ask once for HELP_REQUESTS[key] and wait for a yes until the timeout."""
+        self.state.help_asked.append(key)
+        self.sm.hri.say(HELP_REQUESTS[key])
+        deadline = self.clock() + self.spec["help_timeout_s"][key]
+        extended = deadline + self.spec["help_extra_after_no_s"]
+        chime = True
+        while (left := deadline - self.clock()) > 0:
+            # Short listens, because the STT gives up after a few seconds of silence
+            _, answer = self.sm.hri.interpret_keyword(
+                ["yes", "no"], timeout=min(5.0, left), play_chime=chime
+            )
+            chime = False
+            if answer == "yes":
+                self.say("Thank you.")
+                return OK
+            if answer == "no":
+                self.sm.hri.say("Okay, I will wait.")
+                deadline = extended
+        self.say("I will continue.")
+        return Status.TIMEOUT
+
+    def help_step(self, key: str) -> list:
+        """Leaf that asks for help with key, only the first time; the task continues without an answer."""
+        if key not in self.spec.get("help_timeout_s", {}) or key in self.state.help_asked:
+            return []
+        return [optional(Action(f"request_{key}_help", lambda: self.ask_help(key)))]
+
     # ── Loops ──
 
     def next_object(self):
@@ -222,6 +260,8 @@ class PickAndPlace:
             Action("navigate_to_table", lambda: self.go(table)),
             Action("ensure_gripper_empty", self.free_gripper),
             Action("pick_object", lambda: self.pick(obj, table)),
+            # Before driving, so the door does not open onto the docked robot
+            *self.help_step(dest),
             Action("navigate_to_placement", lambda: self.go(dest)),
             Action("place_object", lambda: self.place(obj, dest)),
         )
@@ -238,6 +278,7 @@ class PickAndPlace:
             Action("navigate_to_dining", lambda: self.go(table)),
         ]
         if container and container.status == "placed":
+            steps += self.help_step(item.name)
             steps.append(
                 optional(Action("pour_into_bowl", lambda: self.pour(item, container.name)))
             )
