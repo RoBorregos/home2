@@ -29,8 +29,6 @@ HELP_REQUESTS = {
     "dishwasher": "Please open the dishwasher and pull out the rack. Say yes when done, or no if you need more time.",
     "milk": "Please open the milk container in my gripper. Say yes when done, or no if you need more time.",
 }
-# Total wait once the person answers "no", so they have time to finish
-HELP_WAIT_AFTER_NO_S = 30.0
 DISPLAY_ALIASES = {
     "wait_start": "wait_for_button",
     "navigate_to_table": "cleanup_loop",
@@ -200,8 +198,8 @@ class PickAndPlace:
         """Ask once for HELP_REQUESTS[key] and wait for a yes until the timeout."""
         self.state.help_asked.append(key)
         self.sm.hri.say(HELP_REQUESTS[key])
-        start = self.clock()
-        deadline = start + self.spec["help_timeout_s"][key]
+        deadline = self.clock() + self.spec["help_timeout_s"][key]
+        extended = deadline + self.spec["help_extra_after_no_s"]
         chime = True
         while (left := deadline - self.clock()) > 0:
             # Short listens, because the STT gives up after a few seconds of silence
@@ -214,7 +212,7 @@ class PickAndPlace:
                 return OK
             if answer == "no":
                 self.sm.hri.say("Okay, I will wait.")
-                deadline = start + HELP_WAIT_AFTER_NO_S
+                deadline = extended
         self.say("I will continue.")
         return Status.TIMEOUT
 

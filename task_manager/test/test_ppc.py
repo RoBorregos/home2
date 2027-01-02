@@ -113,7 +113,7 @@ def test_without_a_yes_it_asks_once_and_continues_at_the_timeout(tm, tmp_path, a
     assert world.did[-3:] == ["ask dishwasher", "go dishwasher", "place"]
     assert world.did.count("ask dishwasher") == 1
     silence = SPEC["help_timeout_s"]["dishwasher"]
-    assert world.now == (tm.HELP_WAIT_AFTER_NO_S if answers else silence)
+    assert world.now == silence + (SPEC["help_extra_after_no_s"] if answers else 0)
 
 
 @pytest.mark.parametrize("answer", ["no", ""])
