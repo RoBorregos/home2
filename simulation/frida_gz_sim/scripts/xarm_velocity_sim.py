@@ -181,7 +181,12 @@ class XArmVelocitySim(Node):
         result = future.result()
         if result is None or not self.velocity.any():
             return
-        points = result.solution.joint_trajectory.points
+        points = []  # without repeats: the controller rejects two points at the same time
+        for point in result.solution.joint_trajectory.points:
+            if not points or not np.allclose(
+                point.positions, points[-1].positions, rtol=0.0, atol=1e-6
+            ):
+                points.append(point)
         if len(points) < 2:
             self.get_logger().warn("No straight-line path for the velocity command")
             return

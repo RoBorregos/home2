@@ -39,7 +39,7 @@ flat:
   force_guard: &flat_guard
     descent_speed: 10.0 # mm/s, slow: the gripper closes pressed on the table
     fast_descent_speed: 75.0 # mm/s, used until fast_until
-    fast_until: 0.100 # m; contact seen as shallow as 0.1116m, keeps more margin
+    fast_until: 0.090 # m; contact seen as shallow as 0.1116m, and a lagging arm slows down late
     ramp_distance: 0.015 # m; smooth the speed drop instead of an instant step
     timeout: 16.0 # s, must cover the 0.15 m pre-grasp at the speed above
     contact_settle: 1.0 # s, skip the motion-onset spike before detecting

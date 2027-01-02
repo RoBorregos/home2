@@ -145,10 +145,11 @@ def test_flat_without_contact_never_closes(strategies):
 
 
 class DescendingArm:
-    """A real RobotArm guarded descent on a simulated arm, table contact at 0.12 m."""
+    """A real RobotArm guarded descent on a simulated arm that lags its commands."""
 
-    def __init__(self, tracking: float, feedback_s: float, reply_s: float = 0.0):
-        self.now = self.real = self.speed = 0.0
+    def __init__(self, tracking, feedback_s, reply_s=0.0, lag_s=0.0, table=0.12):
+        self.now = self.real = self.speed = self.velocity = 0.0
+        self.lag_s, self.table, self.contact_speed = lag_s, table, None
         self.tracking, self.feedback_s, self.next_feedback = tracking, feedback_s, 0.0
         self.reply_s = reply_s  # the arm already moves while the service replies
         self.sent = []
@@ -172,13 +173,17 @@ class DescendingArm:
 
     def sleep(self, seconds):
         self.now += seconds
-        self.real += seconds * self.speed * self.tracking
+        follow = min(1.0, seconds / self.lag_s) if self.lag_s else 1.0
+        self.velocity += (self.speed * self.tracking - self.velocity) * follow
+        self.real += seconds * self.velocity
+        if self.real >= self.table and self.contact_speed is None:
+            self.contact_speed = self.velocity * 1000.0
         if self.now >= self.next_feedback:
             self.next_feedback += self.feedback_s
             self.arm._latest_robot_state = SimpleNamespace(
                 pose=[0.0, 0.0, 500.0 - self.real * 1000.0]
             )
-        effort = [0.0, 0.0, 20.0 if self.real >= 0.12 else 0.0, 0.0, 0.0, 0.0]
+        effort = [0.0, 0.0, 20.0 if self.real >= self.table else 0.0, 0.0, 0.0, 0.0]
         self.arm._latest_joint_state = SimpleNamespace(effort=effort)
 
     def descend(self, guard):
@@ -211,6 +216,15 @@ def test_guarded_descent_measures_depth_on_the_arm(
     assert slow_at[0] == pytest.approx(guard.fast_until, abs=0.01)
     # Never speeds up again when a position corrects the estimate
     assert sim.sent == sorted(sim.sent, reverse=True)
+
+
+@pytest.mark.parametrize("feedback_s", [0.02, 0.2])
+def test_flat_reaches_a_shallow_table_slowly_on_a_lagging_arm(strategies, feedback_s):
+    guard = strategies["flat"].profile.force_guard
+    sim = DescendingArm(1.0, feedback_s, lag_s=0.2, table=0.112)
+    contact, _ = sim.descend(guard)
+    assert contact
+    assert sim.contact_speed < 1.25 * guard.descent_speed
 
 
 def test_guarded_descent_still_slows_down_without_position_feedback(strategies):
