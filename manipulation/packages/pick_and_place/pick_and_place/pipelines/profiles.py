@@ -253,7 +253,7 @@ class PickProfile:
                     "force_guard block was given"
                 )
             self.force_guard.validate(self.name)
-            # The guarded descent is open-loop on time; the timeout has to cover
+            # The guarded descent also ends on a timeout, which has to cover
             # the full pre-grasp height or a valid contact can be cut short.
             reachable = (
                 self.force_guard.timeout * self.force_guard.descent_speed / 1000.0

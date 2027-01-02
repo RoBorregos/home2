@@ -35,11 +35,11 @@ flat:
   alternative_step: -0.005
   close_settle: 2.5 # let the gripper fully close before lifting
   lift_after_grasp: true
-  post_contact_retract: 0.004 # m upward, relieves Z pressure so the gripper can close
+  place_clearance: 0.004 # m above the surface to release at; 0 would drop from 10 cm
   force_guard: &flat_guard
-    descent_speed: 12.0 # mm/s (lowered from 20 for less impact force)
+    descent_speed: 10.0 # mm/s, slow: the gripper closes pressed on the table
     fast_descent_speed: 75.0 # mm/s, used until fast_until
-    fast_until: 0.095 # m; contact seen as shallow as 0.1116m, keeps more margin
+    fast_until: 0.090 # m; contact seen as shallow as 0.1116m, and a lagging arm slows down late
     ramp_distance: 0.015 # m; smooth the speed drop instead of an instant step
     timeout: 16.0 # s, must cover the 0.15 m pre-grasp at the speed above
     contact_settle: 1.0 # s, skip the motion-onset spike before detecting
@@ -49,7 +49,7 @@ flat:
     # Jump-based contact: trip on a sudden effort rise vs a trailing reference,
     # which is robust to the several-N gravity drift seen during a clean descent
     # (an absolute-vs-rest threshold false-trips).
-    jump_window: 0.3 # s, age of the trailing effort reference
+    jump_window: 0.36 # s, age of the trailing effort reference; 3.6 mm at descent_speed
     jump_trip: 2.5 # N over the window that counts as contact
     jump_sustain: 3 # consecutive samples (~0.06 s) the jump must hold
     hard_ceiling: 15.0 # N, last-resort stop
@@ -85,6 +85,7 @@ bowl:
     fast_until: 0.05 # m, about the rim
     ramp_distance: 0.010
     descent_speed: 25.0
+    jump_window: 0.3 # s
     timeout: 7.0 # s, about 0.20 m
 
 # Clothes: descend onto the highest content inside a cavity.

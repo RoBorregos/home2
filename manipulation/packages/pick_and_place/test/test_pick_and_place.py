@@ -16,7 +16,7 @@ import threading
 from types import SimpleNamespace
 import pytest
 import yaml
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from scipy.spatial.transform import Rotation
 
 from fakes import (
@@ -127,14 +127,112 @@ def test_estop_during_descent_aborts_rather_than_retrying(strategies):
         strategies["rim"].attempt(arm, candidate())
 
 
-def test_flat_retract_is_always_above_the_contact_point(strategies):
-    for descended in (0.09, 0.12, 0.15):
-        arm = FakeArm(
-            contact_results=[ContactResult(contact=True, descended_m=descended)]
-        )
-        strategies["flat"].attempt(arm, candidate(z=0.30))
-        contact_z = 0.45 - descended
-        assert arm.poses["move_to_pose"][1].pose.position.z > contact_z
+def test_flat_closes_at_contact_without_backing_off(strategies):
+    arm = FakeArm()
+    outcome = strategies["flat"].attempt(arm, candidate(z=0.30))
+    after_contact = arm.calls[arm.calls.index("force_guarded_descent") + 1 :]
+    assert after_contact == ["close_gripper", "move_to_pose"]
+    assert arm.poses["move_to_pose"][0].pose.position.z == pytest.approx(0.45)
+    # 0 would read as an unknown height and drop the object from 10 cm.
+    assert outcome.object_pick_height == pytest.approx(0.004)
+
+
+def test_flat_without_contact_never_closes(strategies):
+    arm = FakeArm(contact_results=[ContactResult(contact=False, descended_m=0.16)])
+    with pytest.raises(PickAttemptFailed, match="no contact"):
+        strategies["flat"].attempt(arm, candidate())
+    assert "close_gripper" not in arm.calls
+
+
+class DescendingArm:
+    """A real RobotArm guarded descent on a simulated arm that lags its commands."""
+
+    def __init__(self, tracking, feedback_s, reply_s=0.0, lag_s=0.0, table=0.12):
+        self.now = self.real = self.speed = self.velocity = 0.0
+        self.lag_s, self.table, self.contact_speed = lag_s, table, None
+        self.tracking, self.feedback_s, self.next_feedback = tracking, feedback_s, 0.0
+        self.reply_s = reply_s  # the arm already moves while the service replies
+        self.sent = []
+        arm = self.arm = RobotArm.__new__(RobotArm)
+        arm._log = FakeLogger()
+        arm._estop = False
+        arm._latest_robot_state = None
+        arm.clock = self
+        arm._send_cartesian_velocity = self.command
+        arm.cartesian_velocity_mode = lambda label: nullcontext()
+        arm._sample_effort_baseline = lambda label, **kwargs: np.zeros(6)
+        self.sleep(0.0)
+
+    def time(self):
+        return self.now
+
+    def command(self, speed_mm_s, label):
+        self.speed = -speed_mm_s / 1000.0
+        self.sent.append(-speed_mm_s)
+        self.sleep(self.reply_s)
+
+    def sleep(self, seconds):
+        self.now += seconds
+        follow = min(1.0, seconds / self.lag_s) if self.lag_s else 1.0
+        self.velocity += (self.speed * self.tracking - self.velocity) * follow
+        self.real += seconds * self.velocity
+        if self.real >= self.table and self.contact_speed is None:
+            self.contact_speed = self.velocity * 1000.0
+        if self.now >= self.next_feedback:
+            self.next_feedback += self.feedback_s
+            self.arm._latest_robot_state = SimpleNamespace(
+                pose=[0.0, 0.0, 500.0 - self.real * 1000.0]
+            )
+        effort = [0.0, 0.0, 20.0 if self.real >= self.table else 0.0, 0.0, 0.0, 0.0]
+        self.arm._latest_joint_state = SimpleNamespace(effort=effort)
+
+    def descend(self, guard):
+        result = self.arm.force_guarded_descent(guard)
+        return result.contact, result.descended_m
+
+
+@pytest.mark.parametrize(
+    "tracking, feedback_s, reply_s",
+    [(1.0, 0.2, 0.0), (0.5, 0.05, 0.0), (0.5, 0.2, 0.0), (1.0, 0.02, 0.1)],
+    ids=["5 Hz feedback", "lagging arm", "lagging arm, 5 Hz", "slow command reply"],
+)
+def test_guarded_descent_measures_depth_on_the_arm(
+    strategies, tracking, feedback_s, reply_s
+):
+    guard = strategies["flat"].profile.force_guard
+    sim = DescendingArm(tracking, feedback_s, reply_s)
+    slow_at = []
+    command = sim.command
+
+    def spy(speed_mm_s, label):
+        if -speed_mm_s == guard.descent_speed:
+            slow_at.append(sim.real)
+        command(speed_mm_s, label)
+
+    sim.arm._send_cartesian_velocity = spy
+    contact, descended = sim.descend(guard)
+    assert contact
+    assert descended == pytest.approx(0.12, abs=0.004)
+    assert slow_at[0] == pytest.approx(guard.fast_until, abs=0.01)
+    # Never speeds up again when a position corrects the estimate
+    assert sim.sent == sorted(sim.sent, reverse=True)
+
+
+@pytest.mark.parametrize("feedback_s", [0.02, 0.2])
+def test_flat_reaches_a_shallow_table_slowly_on_a_lagging_arm(strategies, feedback_s):
+    guard = strategies["flat"].profile.force_guard
+    sim = DescendingArm(1.0, feedback_s, lag_s=0.2, table=0.112)
+    contact, _ = sim.descend(guard)
+    assert contact
+    assert sim.contact_speed < 1.25 * guard.descent_speed
+
+
+def test_guarded_descent_still_slows_down_without_position_feedback(strategies):
+    guard = strategies["flat"].profile.force_guard
+    sim = DescendingArm(tracking=1.0, feedback_s=1e9)
+    contact, _ = sim.descend(guard)
+    assert contact
+    assert sim.sent[-1] == guard.descent_speed
 
 
 def test_cartesian_approach_backs_off_and_closes_in_along_the_grasp_axis():

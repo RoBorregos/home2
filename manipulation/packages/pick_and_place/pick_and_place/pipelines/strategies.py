@@ -217,32 +217,26 @@ class ForceGuardedDescentPick(PickStrategy):
     def attempt(self, arm, candidate: GraspCandidate) -> PickOutcome:
         profile = self.profile
 
-        pre_grasp, result = self._descend(arm, candidate)
+        def on_contact(_descended):
+            # Close where it touched: backing off first would miss thin objects.
+            with arm.phase("close_gripper"):
+                arm.close_gripper(settle_s=profile.close_settle)
+
+        pre_grasp, result = self._descend(arm, candidate, on_contact)
         if not result.contact:
             raise PickAttemptFailed(
                 f"no contact after descending {result.descended_m * 1000:.0f} mm"
             )
 
-        with arm.phase("retract"):
-            # Retract from the measured contact point, never the nominal target.
-            contact_z = pre_grasp.pose.position.z - result.descended_m
-            retract_pose = offset_z(pre_grasp, 0.0)
-            retract_pose.pose.position.z = contact_z + profile.post_contact_retract
-            arm.move_to_pose(retract_pose, velocity=0.1)
-
-        with arm.phase("close_gripper"):
-            arm.close_gripper(settle_s=profile.close_settle)
-
         if profile.lift_after_grasp:
             with arm.phase("lift"):
                 arm.move_to_pose(pre_grasp, velocity=0.35)
 
-        # Grasp point's height above the measured contact: how far retract
-        # moved it up, so place knows how high to release above the surface.
+        # Gripped at the table, so place releases just above the surface.
         return PickOutcome(
             pick_pose=candidate.pose,
             grasp_score=candidate.score,
-            object_pick_height=profile.post_contact_retract,
+            object_pick_height=profile.place_clearance,
         )
 
 
