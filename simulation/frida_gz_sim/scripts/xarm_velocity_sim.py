@@ -192,9 +192,14 @@ class XArmVelocitySim(Node):
         names = result.solution.joint_trajectory.joint_names
         order = [names.index(j) for j in JOINTS]
         travelled = result.fraction * MAX_TRAVEL
+        # MoveIt samples the line in time, accelerating from rest: space by distance instead
+        path = np.array([p.positions for p in points])
+        done = np.concatenate(
+            [[0.0], np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))]
+        )
         trajectory = JointTrajectory(joint_names=JOINTS)
         for i, point in enumerate(points[1:], start=1):
-            seconds = travelled * i / (len(points) - 1) / speed
+            seconds = travelled * done[i] / done[-1] / speed
             step = JointTrajectoryPoint(positions=[point.positions[k] for k in order])
             step.time_from_start = Duration(
                 sec=int(seconds), nanosec=int((seconds % 1.0) * 1e9)
