@@ -209,6 +209,8 @@ Rim and peak are one algorithm with two parameter sets. The descent distance is 
 Every tuned number lives in [`config/pick_profiles.yaml`](config/pick_profiles.yaml) — pre-grasp
 heights, descent distances and speeds, gripper settle times, and the flat and bowl strategies'
 contact-force thresholds. Retuning is a YAML edit, not a code change.
+`force_guard` depths (`fast_until`, `min_contact_descent`, `early_contact_descent`) are measured on
+the arm's position, and a lagging arm slows down late, so end the slowdown well before the table.
 
 Profiles are loaded and **validated at startup**, so a bad value fails at launch rather than
 mid-descent with the arm in cartesian-velocity mode. Validation catches unknown and missing keys,
